@@ -84,7 +84,14 @@ async function enter(go) {
   const buttons = document.querySelectorAll('#join .btn');
   buttons.forEach((b) => { b.disabled = true; });
   document.body.classList.add('joining');
-  try { await go(p); } catch (e) { if (e.type !== 'old') $('#error').textContent = e.message; }
+  try {
+    const t = performance.now();
+    try { await go(p); } catch (e) { // 바로 끊긴 접속은 잠깐 쉬고 한 번 더
+      if (e.type !== 'net' || performance.now() - t > 4000) throw e;
+      await new Promise((r) => setTimeout(r, 800));
+      await go(p);
+    }
+  } catch (e) { if (e.type !== 'old') $('#error').textContent = e.message; }
   document.body.classList.remove('joining');
   buttons.forEach((b) => { b.disabled = false; });
 }
