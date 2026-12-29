@@ -1,0 +1,181 @@
+// 내 캐릭터 조작: 키보드·마우스·터치 입력, 이동과 충돌, 따라다니는 카메라
+import * as THREE from 'three';
+import { colliders, sweep, HALF } from './world.js';
+
+// 이동 값은 낚시 게임과 같습니다.
+const WALK = 13.5, RUN = 26, JUMP = 37, GRAVITY = 92, STEP = 1.3;
+const R = 0.85, TALL = 5.2;
+
+const hitAt = (x, y, z) => {
+  for (const c of colliders) {
+    if (x + R > c.x0 && x - R < c.x1 && z + R > c.z0 && z - R < c.z1 && y + TALL > c.y0 && y < c.y1) return c;
+  }
+  return null;
+};
+
+export class Controls {
+  constructor(canvas, camera) {
+    this.camera = camera;
+    this.pos = new THREE.Vector3();
+    this.vy = 0; this.ry = 0; this.ground = true; this.speed = 0; this.turn = 0; this.emote = 0;
+    this.stamina = 100; this.tired = false; this.rest = 0;
+    this.yaw = 0; this.pitch = 0.32; this.dist = 17; this.shown = 17; this.eye = 0;
+    this.keys = new Set();
+    this.stick = { id: null, x: 0, y: 0, run: false };
+    this.enabled = false;
+    this.onJump = () => {};
+
+    const typing = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? '');
+    addEventListener('keydown', (e) => {
+      if (!this.enabled || typing() || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+      this.keys.add(e.code);
+      if (!e.repeat && /^Digit[1-3]$/.test(e.code)) this.play(Number(e.code[5]));
+    });
+    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    addEventListener('blur', () => this.release());
+
+    // 끌어서 시점 회전 (손가락이 여러 개여도 각각 처리)
+    const drags = new Map();
+    const knob = document.querySelector('#stick'), nub = knob.firstElementChild;
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!this.enabled) return;
+      document.activeElement?.blur();
+      canvas.setPointerCapture(e.pointerId);
+      if (e.pointerType === 'touch' && e.clientX < innerWidth * 0.42 && e.clientY > innerHeight * 0.3 && this.stick.id === null) {
+        this.stick = { id: e.pointerId, x: 0, y: 0, ox: e.clientX, oy: e.clientY };
+        knob.style.left = `${e.clientX}px`; knob.style.top = `${e.clientY}px`;
+        knob.classList.add('on');
+      } else drags.set(e.pointerId, [e.clientX, e.clientY]);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerId === this.stick.id) {
+        let x = (e.clientX - this.stick.ox) / 52, y = (e.clientY - this.stick.oy) / 52;
+        const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+        this.stick.run = l > 0.95; // 끝까지 밀면 달리기
+        knob.classList.toggle('run', this.stick.run);
+        this.stick.x = x; this.stick.y = y;
+        nub.style.transform = `translate(${x * 40}px, ${y * 40}px)`;
+        return;
+      }
+      const d = drags.get(e.pointerId);
+      if (!d) return;
+      this.yaw -= (e.clientX - d[0]) * 0.0065;
+      this.pitch = Math.min(1.35, Math.max(-0.5, this.pitch + (e.clientY - d[1]) * 0.005));
+      d[0] = e.clientX; d[1] = e.clientY;
+    });
+    const up = (e) => {
+      drags.delete(e.pointerId);
+      if (e.pointerId === this.stick.id) this.dropStick();
+    };
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener('wheel', (e) => {
+      if (!this.enabled) return;
+      e.preventDefault();
+      this.dist = Math.min(38, Math.max(5, this.dist * (1 + Math.sign(e.deltaY) * 0.12)));
+    }, { passive: false });
+    this.dropStick = () => {
+      this.stick = { id: null, x: 0, y: 0, run: false };
+      nub.style.transform = '';
+      knob.classList.remove('on', 'run');
+    };
+    const jump = document.querySelector('#jump');
+    jump.addEventListener('pointerdown', (e) => { e.preventDefault(); this.keys.add('Space'); });
+    for (const n of ['pointerup', 'pointercancel', 'pointerleave']) jump.addEventListener(n, () => this.keys.delete('Space'));
+  }
+
+  release() { this.keys.clear(); this.dropStick(); }
+
+  play(n) { this.emote = this.emote === n ? 0 : n; }
+
+  teleport([x, y, z, ry]) {
+    this.pos.set(x, y, z);
+    this.vy = 0; this.ry = ry; this.yaw = ry + Math.PI; this.pitch = 0.32; this.emote = 0; this.ground = true; this.speed = 0;
+    this.eye = y; this.shown = 6;
+  }
+
+  update(dt) {
+    const k = this.keys, on = (...c) => c.some((x) => k.has(x));
+    if (on('ArrowLeft')) this.yaw += dt * 2.4;
+    if (on('ArrowRight')) this.yaw -= dt * 2.4;
+    let f = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown') - this.stick.y;
+    let s = on('KeyD') - on('KeyA') + this.stick.x;
+    const len = Math.hypot(f, s);
+    const moving = this.enabled && len > 0.15;
+    const run = (on('ShiftLeft', 'ShiftRight') || this.stick.run) && !this.tired;
+    const want = moving ? (run ? RUN : WALK) : 0;
+    this.speed += (want - this.speed) * (1 - Math.exp(-dt * (want > this.speed ? 8 : 13)));
+    if (this.speed < 0.4) this.speed = 0;
+    const before = this.ry;
+    if (moving) {
+      const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
+      this.dir = Math.atan2(-sin * f + cos * s, -cos * f - sin * s);
+      this.emote = 0;
+    }
+    let vx = 0, vz = 0;
+    if (this.speed) {
+      const diff = Math.atan2(Math.sin(this.dir - this.ry), Math.cos(this.dir - this.ry));
+      this.ry += diff * Math.min(1, dt * 12);
+      vx = Math.sin(this.dir) * this.speed; vz = Math.cos(this.dir) * this.speed;
+    }
+    this.turn = (this.ry - before) / Math.max(dt, 0.001);
+    this.tire(dt);
+    if (this.enabled && on('Space') && this.ground) { this.vy = JUMP; this.ground = false; this.emote = 0; this.onJump(); }
+
+    const n = Math.max(1, Math.ceil(dt / 0.009)), h = dt / n;
+    for (let i = 0; i < n; i++) this.step(vx * h, vz * h, h);
+  }
+
+  // 달리면 약 12초 만에 바닥나고, 멈추거나 걸으면 약 5초 만에 가득 참. 바닥나면 30까지 찰 때까지 못 달림
+  tire(dt) {
+    if (this.speed > WALK + 3) {
+      this.stamina = Math.max(0, this.stamina - dt * 8.3);
+      this.rest = 0.8;
+      if (!this.stamina) this.tired = true;
+    } else if ((this.rest -= dt) < 0) {
+      this.stamina = Math.min(100, this.stamina + dt * 20);
+      if (this.stamina >= 30) this.tired = false;
+    }
+  }
+
+  // 서버로 보내는 상태 (1 = 공중, 4 = 올라가는 중)
+  get flags() { return (this.ground ? 0 : 1) | (this.vy > 0 ? 4 : 0); }
+
+  step(dx, dz, h) {
+    const p = this.pos, lim = HALF - 1.5;
+    for (const [ax, d] of [['x', dx], ['z', dz]]) {
+      if (!d) continue;
+      const old = p[ax];
+      p[ax] = Math.min(lim, Math.max(-lim, old + d));
+      const c = hitAt(p.x, p.y + 0.01, p.z);
+      if (!c) continue;
+      const rise = c.y1 - p.y;
+      if (this.ground && rise <= STEP && !hitAt(p.x, c.y1 + 0.01, p.z)) p.y = c.y1; // 낮은 턱은 그냥 올라감
+      else p[ax] = old;
+    }
+    this.vy = Math.max(-110, this.vy - GRAVITY * h);
+    p.y += this.vy * h;
+    let landed = false;
+    if (p.y <= 0) { p.y = 0; landed = true; }
+    const c = hitAt(p.x, p.y, p.z);
+    if (c) {
+      if (this.vy <= 0) { p.y = c.y1; landed = true; } else { p.y = c.y0 - TALL - 0.001; this.vy = 0; }
+    }
+    if (landed) this.vy = 0;
+    this.ground = landed;
+  }
+
+  updateCamera(dt) {
+    this.eye += (this.pos.y - this.eye) * (1 - Math.exp(-dt * 18));
+    const head = new THREE.Vector3(this.pos.x, this.eye + 4.8, this.pos.z);
+    const dir = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
+    let d = this.dist * sweep(head, head.clone().addScaledVector(dir, this.dist), 0.35);
+    if (dir.y < 0) d = Math.min(d, (head.y - 0.5) / -dir.y);
+    d = Math.max(0.3, d);
+    this.shown = d < this.shown ? d : this.shown + (d - this.shown) * (1 - Math.exp(-dt * 7)); // 벽에 가리면 바로 당기고, 풀릴 때는 천천히
+    this.camera.position.copy(head).addScaledVector(dir, this.shown);
+    this.camera.lookAt(head);
+  }
+}

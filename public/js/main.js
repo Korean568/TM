@@ -1,0 +1,359 @@
+import * as THREE from 'three';
+import { World, sweep } from './world.js';
+import { Character } from './character.js';
+import { Controls } from './controls.js';
+import { Net, validRoom } from './net.js';
+import { bare, isPub } from 'shared/net.js';
+import { sound } from './sound.js';
+import { $, el, buildDress, addChat, render, renderTimer, announce, setRole, showRole, hideRole } from './ui.js';
+import { cleanLook, randomLook } from 'shared/avatar.js';
+
+const touch = matchMedia('(pointer: coarse)').matches;
+document.body.classList.toggle('touch', touch);
+
+// 간판 글씨를 캔버스에 그리기 전에 글꼴을 먼저 불러옵니다.
+await Promise.race([
+  document.fonts.load('40px "Black Han Sans"', 'The Mafia 번 집 1234567890'),
+  new Promise((r) => setTimeout(r, 2500)),
+]).catch(() => {});
+
+const canvas = $('#view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.autoUpdate = false; // frame()에서 두 프레임에 한 번 갱신
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(62, 1, 0.2, 900);
+const world = new World(scene, touch);
+const controls = new Controls(canvas, camera);
+const net = new Net();
+
+let ratio = Math.min(devicePixelRatio, 1.5);
+function resize() {
+  renderer.setPixelRatio(ratio);
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = camera.aspect < 1 ? 74 : 62;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+// ── 저장된 내 모습 ─────────────────────────────────────
+let look;
+try { look = JSON.parse(localStorage.getItem('the-mafia-look')); } catch { look = null; }
+look = look ? cleanLook(look) : { ...randomLook(), hat: 1, skin: 1 };
+$('#name').value = localStorage.getItem('the-mafia-name') ?? '';
+
+let game = null; // { me, state, at, chars: Map }
+let doll = null; // 첫 화면의 내 캐릭터
+let spin = 0;
+
+function openMenu(error = '') {
+  if (game) for (const c of game.chars.values()) removeChar(c);
+  game = null;
+  controls.enabled = false;
+  controls.release();
+  document.body.className = `in-menu${touch ? ' touch' : ''}`;
+  hideRole();
+  $('#log').replaceChildren();
+  $('#announce').classList.remove('on');
+  $('#error').textContent = error;
+  world.setSky('dusk');
+  world.setNames([]);
+  doll ??= new Character(scene, look);
+  doll.place([0, 0, 13, 0]);
+}
+
+buildDress(look, () => {
+  localStorage.setItem('the-mafia-look', JSON.stringify(look));
+  doll?.setLook(look);
+});
+
+function profile() {
+  const name = $('#name').value.trim();
+  if (!name) { $('#error').textContent = '닉네임을 먼저 입력해 주세요.'; $('#name').focus(); return null; }
+  localStorage.setItem('the-mafia-name', name);
+  $('#error').textContent = '';
+  return { name, look };
+}
+// 접속하는 동안 버튼을 잠그고, 실패하면 이유를 보여 줌
+async function enter(go) {
+  const p = profile();
+  if (!p) return;
+  const buttons = document.querySelectorAll('#join .btn');
+  buttons.forEach((b) => { b.disabled = true; });
+  document.body.classList.add('joining');
+  try { await go(p); } catch (e) { if (e.type !== 'old') $('#error').textContent = e.message; }
+  document.body.classList.remove('joining');
+  buttons.forEach((b) => { b.disabled = false; });
+}
+let invited = new URLSearchParams(location.search).get('room') ?? '';
+if (!validRoom(invited)) invited = '';
+$('#play').onclick = () => enter(async (p) => {
+  if (invited && isPub(invited)) { // 공개 서버 초대 링크로 온 경우 그 서버부터
+    const code = invited; invited = '';
+    try { return await net.join(code, p); } catch (e) { if (e.type !== 'full') throw e; }
+  }
+  return net.auto(p);
+});
+$('#create').onclick = () => enter((p) => net.host(p));
+$('#join').onsubmit = (e) => {
+  e.preventDefault();
+  const code = $('#code').value.trim();
+  if (!/^\d{6}$/.test(code)) { $('#error').textContent = '방 번호 숫자 6자리를 입력해 주세요.'; $('#code').focus(); return; }
+  enter((p) => net.join(code, p));
+};
+$('#code').oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, ''); };
+$('#name').onkeydown = (e) => { // 이름 칸에서 Enter: 방 번호가 있으면 참가, 없으면 플레이
+  if (e.key !== 'Enter' || e.isComposing) return;
+  e.preventDefault();
+  if ($('#code').value) $('#join').requestSubmit(); else $('#play').click();
+};
+
+// ── 캐릭터 ───────────────────────────────────────────
+function makeChar(p) {
+  const c = new Character(scene, p.look);
+  c.id = p.id;
+  c.tag = el('div', 'label');
+  const box = el('div');
+  c.nameTag = el('b', '', p.name);
+  box.append(c.nameTag);
+  c.tag.append(box);
+  $('#labels').append(c.tag);
+  return c;
+}
+function removeChar(c) { clearTimeout(c.bubbleTimer); c.tag.remove(); c.dispose(); }
+
+function bubble(c, text) {
+  c.bubble?.remove();
+  c.bubble = el('p', '', text);
+  c.tag.firstElementChild.prepend(c.bubble);
+  clearTimeout(c.bubbleTimer);
+  c.bubbleTimer = setTimeout(() => { c.bubble?.remove(); c.bubble = null; }, 3500 + text.length * 60);
+}
+
+// ── 서버 메시지 ───────────────────────────────────────
+let lanBase = null;
+net.on('wel', async (m) => {
+  document.body.classList.remove('in-menu', 'offline');
+  doll?.dispose(); doll = null;
+  if (game) for (const c of game.chars.values()) removeChar(c);
+  game = { me: m.id, code: m.code, state: null, at: 0, chars: new Map() };
+  controls.enabled = true;
+  controls.teleport(m.pos);
+  document.activeElement?.blur();
+  $('#room-label').textContent = isPub(m.code) ? '공개 서버' : '방 번호';
+  $('#room-code').textContent = isPub(m.code) ? `서버 ${m.code.slice(3)}` : m.code;
+  history.replaceState(null, '', `${location.pathname}?room=${m.code}`);
+  if (!lanBase) {
+    lanBase = location.origin + location.pathname.replace(/\/(index\.html)?$/, '');
+    if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+      try { lanBase = (await (await fetch('/api/address')).json())[0] ?? lanBase; } catch { /* 주소를 못 구하면 지금 주소를 그대로 씀 */ }
+    }
+  }
+  $('#room-url').textContent = lanBase.replace(/^https?:\/\//, '');
+  $('#room-url').href = `${lanBase}/?room=${m.code}`;
+});
+
+net.on('state', (s) => {
+  if (!game) return;
+  const before = game.state;
+  game.state = s;
+  game.at = performance.now();
+  const me = s.players.find((p) => p.id === game.me);
+  for (const p of s.players) {
+    let c = game.chars.get(p.id);
+    if (!c) {
+      c = makeChar(p);
+      c.fresh = true;
+      if (p.id === game.me) c.place([controls.pos.x, controls.pos.y, controls.pos.z, controls.ry]);
+      game.chars.set(p.id, c);
+    }
+    c.setLook(p.look, !p.alive);
+    c.nameTag.textContent = p.name;
+    c.tag.classList.toggle('gh', !p.alive);
+    c.hidden = !p.alive && me?.alive; // 유령은 유령에게만 보임
+  }
+  for (const [id, c] of game.chars) if (!s.players.some((p) => p.id === id)) { removeChar(c); game.chars.delete(id); }
+  world.setSky(s.sky);
+  world.setNames(s.players);
+  render(s, game.me, vote);
+  if (before && before.phase !== s.phase) {
+    if (s.phase === 'night') sound.night();
+    if (s.phase === 'day') sound.day();
+    if (s.phase === 'vote') sound.vote();
+    if (s.phase !== 'reveal') hideRole();
+    if (!s.chat && me?.alive) $('#msg').blur();
+  }
+});
+
+// 움직인 사람들의 위치
+net.on('s', ({ p }) => {
+  if (!game) return;
+  for (const [id, ...pos] of p) {
+    if (id === game.me) continue;
+    const c = game.chars.get(id);
+    if (!c) continue;
+    if (c.fresh) { c.place(pos); c.fresh = false; }
+    c.push(pos);
+  }
+});
+net.on('tp', ({ pos }) => controls.teleport(pos));
+net.on('chat', (m) => {
+  if (!game) return;
+  const p = game.state?.players.find((q) => q.id === m.id);
+  addChat(m, p ? nameColor(p) : '#fff');
+  const c = game.chars.get(m.id);
+  if (c && !m.sys) { bubble(c, m.text); sound.pop(); }
+});
+net.on('died', ({ id }) => { game?.chars.get(id)?.shatter(); sound.died(); });
+net.on('announce', (m) => announce(m.title, m.sub));
+net.on('role', ({ role, quiet }) => { setRole(role); if (!quiet) showRole(); });
+net.on('error', (m) => { document.body.classList.remove('offline'); openMenu(m.text); });
+net.on('offline', () => document.body.classList.add('offline'));
+net.on('replaced', () => openMenu('다른 창에서 게임을 이어서 하고 있어요.'));
+
+const NAME_COLORS = ['#ff8f8f', '#8fd0ff', '#97e6a1', '#ffd479', '#d3b0ff', '#ffa8d2', '#7ee0d6', '#ffbd8a'];
+const nameColor = (p) => NAME_COLORS[p.seat % NAME_COLORS.length];
+
+// ── 버튼 ─────────────────────────────────────────────
+function vote(target) { sound.click(); net.send({ t: 'vote', target }); }
+const press = (id, fn) => { $(id).onclick = (e) => { sound.click(); e.currentTarget.blur(); fn(e); }; };
+press('#vote-skip', () => vote('skip'));
+press('#start', () => net.send({ t: 'start' }));
+press('#bot-plus', () => net.send({ t: 'bot', add: true }));
+press('#bot-minus', () => net.send({ t: 'bot', add: false }));
+press('#skip', () => net.send({ t: 'skip' }));
+press('#stop', () => { if (confirm('게임을 멈추고 모두 대기실로 돌아갈까요?')) net.send({ t: 'stop' }); });
+press('#leave', () => {
+  if (game?.state?.phase !== 'lobby' && !confirm('게임이 진행 중이에요. 정말 나갈까요?')) return;
+  net.leave();
+  history.replaceState(null, '', location.pathname);
+  $('#code').value = '';
+  openMenu();
+});
+press('#role-open', showRole);
+press('#role-close', hideRole);
+press('#card', () => $('#role').classList.toggle('flip'));
+const muteLabel = () => { $('#mute').textContent = sound.muted ? '소리 꺼짐' : '소리 켜짐'; $('#mute').setAttribute('aria-pressed', sound.muted); };
+press('#mute', () => { sound.toggle(); muteLabel(); });
+muteLabel();
+press('#copy', async () => {
+  const url = $('#room-url').href;
+  let ok = true;
+  try { await navigator.clipboard.writeText(url); } catch { // http 주소에서는 클립보드 API를 쓸 수 없음
+    const t = el('textarea'); t.value = url; document.body.append(t); t.select();
+    ok = document.execCommand('copy'); t.remove();
+  }
+  $('#copy').textContent = ok ? '복사했어요' : '복사하지 못했어요';
+  setTimeout(() => { $('#copy').textContent = '초대 링크 복사'; }, 1800);
+});
+document.querySelectorAll('#emotes button').forEach((b) => { b.onclick = () => { b.blur(); controls.play(Number(b.dataset.e)); }; });
+controls.onJump = sound.jump;
+
+$('#say').onsubmit = (e) => {
+  e.preventDefault();
+  const text = $('#msg').value.trim();
+  $('#msg').value = '';
+  if (text) net.send({ t: 'chat', text });
+  $('#msg').blur();
+};
+$('#msg').onfocus = () => controls.release();
+$('#msg').onkeydown = (e) => { if (e.key === 'Escape') e.target.blur(); };
+addEventListener('keydown', (e) => {
+  if (!game) return;
+  if (e.key === 'Escape') hideRole();
+  if ((e.key === 'Enter' || e.key === '/') && ['BODY', 'CANVAS'].includes(document.activeElement.tagName)) { e.preventDefault(); $('#msg').focus(); }
+});
+
+// 첫 화면에서 끌면 캐릭터가 돌아감
+let dragX = null;
+canvas.addEventListener('pointerdown', (e) => { if (doll) dragX = e.clientX; });
+addEventListener('pointermove', (e) => { if (doll && dragX !== null) { spin += (e.clientX - dragX) * 0.012; dragX = e.clientX; } });
+addEventListener('pointerup', () => { dragX = null; });
+
+// ── 매 프레임 ─────────────────────────────────────────
+const HAT_TOP = [0, 0.7, 0.4, 0.7, 0.75, 0.6, 1.5]; // 모자 높이만큼 이름표를 올림
+const v = new THREE.Vector3();
+let last = performance.now(), sentAt = 0, sentKey = '', stepAt = 0, slow = 0, tick = 0;
+
+function sendMove(now) {
+  if (now - sentAt < 95) return; // 1초에 10번
+  const p = controls.pos, r = (n) => Math.round(n * 100) / 100;
+  const msg = [r(p.x), r(p.y), r(p.z), r(controls.ry), r(controls.speed), controls.flags, controls.emote], key = msg.join();
+  if (key === sentKey && now - sentAt < 2000) return; // 가만히 있으면 덜 보냄
+  sentAt = now; sentKey = key;
+  net.send({ t: 's', d: msg });
+}
+
+function drawLabel(c) {
+  const p = c.root.position, isMe = c.id === game.me;
+  const top = p.y + (c.ghost ? 6.4 : 5.9) + HAT_TOP[c.look.hat];
+  v.set(p.x, top, p.z);
+  const far = v.distanceTo(camera.position);
+  let show = c.root.visible && far < 75 && !(isMe && !c.bubble);
+  if (show && !isMe) show = sweep(camera.position, { x: p.x, y: p.y + 4.6, z: p.z }) >= 1;
+  v.project(camera);
+  if (v.z > 1) show = false;
+  c.tag.style.display = show ? '' : 'none';
+  if (!show) return;
+  const s = Math.min(1.15, Math.max(0.62, 24 / far));
+  c.tag.style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px, ${((1 - v.y) / 2) * innerHeight}px) scale(${s})`;
+  c.tag.style.zIndex = Math.round(1000 - far * 5);
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const raw = (now - last) / 1000, dt = Math.min(0.05, raw);
+  last = now;
+
+  // 60프레임이 안 나오는 기기에서는 해상도를 자동으로 낮춥니다. (숨겨진 탭처럼 아주 느린 프레임은 무시)
+  if (raw < 0.2) slow = slow * 0.98 + (raw > 0.022 ? 1 : 0) * 0.02;
+  if (slow > 0.7 && ratio > 0.75) { ratio = Math.max(0.75, ratio * 0.85); slow = 0; resize(); }
+  if (tick++ % 2 === 0) renderer.shadowMap.needsUpdate = true;
+
+  let focus;
+  if (doll) {
+    doll.root.rotation.y = -0.25 + spin;
+    doll.animate(dt);
+    const tall = camera.aspect < 1;
+    camera.position.set(tall ? 0 : 2.5, tall ? 3.2 : 4.6, tall ? 27 : 24.5);
+    camera.lookAt(tall ? 0 : 3.6, tall ? -1.6 : 3.4, 13);
+    focus = doll.root.position;
+  } else if (game) {
+    controls.update(dt);
+    controls.updateCamera(dt);
+    sendMove(now);
+    for (const c of game.chars.values()) {
+      if (c.id === game.me) {
+        c.root.position.copy(controls.pos);
+        c.root.rotation.y = controls.ry;
+        c.speed = controls.speed; c.air = !controls.ground; c.vy = controls.vy; c.turn = controls.turn; c.emote = controls.emote;
+        c.root.visible = controls.shown > 2.2;
+        const foot = Math.floor(c.m.ph / Math.PI); // 발이 땅에 닿을 때마다 발소리
+        if (foot !== stepAt) { stepAt = foot; if (controls.ground && controls.speed > 3) sound.step(); }
+      } else { c.glide(dt); c.root.visible = !c.hidden; }
+      c.animate(dt);
+      c.updateDebris(Math.min(raw, 0.5));
+    }
+    camera.updateMatrixWorld();
+    for (const c of game.chars.values()) drawLabel(c);
+    document.querySelectorAll('#emotes button').forEach((b) => b.classList.toggle('on', Number(b.dataset.e) === controls.emote));
+    if (game.state) renderTimer(game.state, Math.max(0, game.state.left - (now - game.at)));
+    $('#stamina').classList.toggle('on', controls.stamina < 99.5);
+    $('#stamina').classList.toggle('tired', controls.tired);
+    $('#stamina i').style.transform = `scaleX(${controls.stamina / 100})`;
+    focus = controls.pos;
+  } else focus = camera.position;
+  world.update(Math.min(raw, 2), focus, camera); // 하늘은 실제 시간에 맞춤
+  renderer.render(scene, camera);
+}
+
+// 초대 링크로 들어오면 코드가 미리 채워짐
+if (invited && !isPub(invited)) $('#code').value = bare(invited);
+openMenu();
+if (net.session) net.resume(0).catch(() => net.save(null)); // 새로고침하면 하던 방으로
+requestAnimationFrame(frame);
+
+window.__game = { get game() { return game; }, controls, world, net, renderer }; // 콘솔에서 상태 확인용

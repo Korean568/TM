@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>The Mafia</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/title-font/400.css">
+<link rel="stylesheet" href="vendor/body-font/wght.css">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "shared/": "./shared/" } }</script>
+</head>
+<body class="in-menu">
+<canvas id="view"></canvas>
+<div id="labels"></div>
+
+<main id="menu">
+  <h1>The <em>Mafia</em></h1>
+  <form id="join" class="panel" autocomplete="off">
+    <label class="field"><span>닉네임</span><input id="name" maxlength="10" placeholder="이름을 입력하세요"></label>
+    <div id="dress"></div>
+    <button type="button" id="play" class="btn green">플레이</button>
+    <div class="code-row">
+      <input id="code" inputmode="numeric" maxlength="6" placeholder="방 번호 6자리" aria-label="방 번호 6자리">
+      <button type="submit" class="btn blue">참가</button>
+      <button type="button" id="create" class="btn blue">방 만들기</button>
+    </div>
+    <p id="error" role="alert"></p>
+  </form>
+</main>
+
+<div id="hud">
+  <section id="chat">
+    <div id="log" aria-live="polite"></div>
+    <form id="say"><input id="msg" maxlength="80" placeholder="Enter 키를 눌러 채팅" autocomplete="off" aria-label="채팅"></form>
+  </section>
+
+  <section id="top">
+    <div id="phase"><b></b><span></span><i></i></div>
+    <div id="host-tools"><button id="skip">다음 단계로</button><button id="stop">대기실로</button></div>
+    <div id="ghost-note">탈락했습니다. 유령이 되어 구경할 수 있어요.</div>
+  </section>
+
+  <section id="side">
+    <div id="tools">
+      <button id="role-open">내 역할</button>
+      <button id="mute" aria-pressed="false">소리 켜짐</button>
+      <button id="leave">나가기</button>
+    </div>
+    <ul id="players"></ul>
+  </section>
+
+  <section id="lobby" class="panel">
+    <div class="invite">
+      <div><span id="room-label"></span><b id="room-code"></b></div>
+      <div><span>접속 주소</span><a id="room-url" target="_blank" rel="noopener"></a></div>
+      <button id="copy" type="button">초대 링크 복사</button>
+    </div>
+    <div class="host-row">
+      <div class="bots"><button id="bot-minus" aria-label="봇 빼기">−</button><span>봇</span><button id="bot-plus" aria-label="봇 추가">+</button></div>
+      <button id="start" class="btn green">게임 시작</button>
+    </div>
+    <p id="lobby-note"></p>
+  </section>
+
+  <section id="vote" class="panel">
+    <header><b>누구를 지목할까요?</b><span id="vote-count"></span></header>
+    <div id="ballots"></div>
+    <button id="vote-skip" type="button">기권</button>
+  </section>
+
+  <div id="stamina" aria-hidden="true"><i></i></div>
+  <div id="emotes">
+    <button data-e="1"><kbd>1</kbd>인사</button>
+    <button data-e="2"><kbd>2</kbd>춤</button>
+    <button data-e="3"><kbd>3</kbd>지목</button>
+  </div>
+  <button id="jump" aria-label="점프">점프</button>
+  <div id="stick"><i></i></div>
+</div>
+
+<div id="announce" aria-live="assertive"><b></b><span></span></div>
+
+<div id="role">
+  <button id="card" aria-label="역할 카드 뒤집기">
+    <span class="back"><b>?</b><small>눌러서 내 역할 확인</small></span>
+    <span class="front"><small id="role-team"></small><b id="role-name"></b><span id="role-desc"></span></span>
+  </button>
+  <button id="role-close" class="btn blue">닫기</button>
+</div>
+
+<div id="offline">연결이 끊겼어요. 다시 연결하는 중…</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

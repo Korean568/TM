@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "game", "runtimeExecutable": "node", "runtimeArgs": ["server/index.js"], "port": 3000 },
+    { "name": "cloud", "runtimeExecutable": "npx", "runtimeArgs": ["--no-install", "wrangler", "dev", "--port", "8790"], "port": 8790 }
+  ]
+}
