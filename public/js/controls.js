@@ -6,6 +6,8 @@ import { colliders, sweep, HALF } from './world.js';
 const WALK = 13.5, RUN = 26, JUMP = 37, GRAVITY = 92, STEP = 1.3;
 const R = 0.85, TALL = 5.2;
 
+const EMOTE_KEYS = { KeyZ: 1, KeyX: 2, KeyC: 3 };
+
 const hitAt = (x, y, z) => {
   for (const c of colliders) {
     if (x + R > c.x0 && x - R < c.x1 && z + R > c.z0 && z - R < c.z1 && y + TALL > c.y0 && y < c.y1) return c;
@@ -24,13 +26,15 @@ export class Controls {
     this.stick = { id: null, x: 0, y: 0, run: false };
     this.enabled = false;
     this.onJump = () => {};
+    this.onTap = () => {}; // 화면을 짧게 누름
+    this.boost = 1; this.cola = false; this.dash = 0; this.fly = false; this.cage = null; // 능력이 바꾸는 값
 
     const typing = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? '');
     addEventListener('keydown', (e) => {
       if (!this.enabled || typing() || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
       this.keys.add(e.code);
-      if (!e.repeat && /^Digit[1-3]$/.test(e.code)) this.play(Number(e.code[5]));
+      if (!e.repeat && EMOTE_KEYS[e.code]) this.play(EMOTE_KEYS[e.code]);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.release());
@@ -40,13 +44,14 @@ export class Controls {
     const knob = document.querySelector('#stick'), nub = knob.firstElementChild;
     canvas.addEventListener('pointerdown', (e) => {
       if (!this.enabled) return;
+      const chatting = typing(); // 채팅창을 닫으려고 누른 것은 공격이 아님
       document.activeElement?.blur();
       canvas.setPointerCapture(e.pointerId);
       if (e.pointerType === 'touch' && e.clientX < innerWidth * 0.42 && e.clientY > innerHeight * 0.3 && this.stick.id === null) {
         this.stick = { id: e.pointerId, x: 0, y: 0, ox: e.clientX, oy: e.clientY };
         knob.style.left = `${e.clientX}px`; knob.style.top = `${e.clientY}px`;
         knob.classList.add('on');
-      } else drags.set(e.pointerId, [e.clientX, e.clientY]);
+      } else drags.set(e.pointerId, [e.clientX, e.clientY, e.clientX, e.clientY, performance.now(), e.button || chatting]);
     });
     canvas.addEventListener('pointermove', (e) => {
       if (e.pointerId === this.stick.id) {
@@ -65,6 +70,8 @@ export class Controls {
       d[0] = e.clientX; d[1] = e.clientY;
     });
     const up = (e) => {
+      const d = drags.get(e.pointerId);
+      if (d && e.type === 'pointerup' && !d[5] && performance.now() - d[4] < 300 && Math.hypot(e.clientX - d[2], e.clientY - d[3]) < 10) this.onTap(e.clientX, e.clientY);
       drags.delete(e.pointerId);
       if (e.pointerId === this.stick.id) this.dropStick();
     };
@@ -92,8 +99,20 @@ export class Controls {
 
   teleport([x, y, z, ry]) {
     this.pos.set(x, y, z);
-    this.vy = 0; this.ry = ry; this.yaw = ry + Math.PI; this.pitch = 0.32; this.emote = 0; this.ground = true; this.speed = 0;
+    this.vy = 0; this.ry = ry; this.yaw = ry + Math.PI; this.pitch = 0.32; this.emote = 0; this.ground = true; this.speed = 0; this.dash = 0;
     this.eye = y; this.shown = 6;
+  }
+
+  // 앞으로 순간이동: 벽 앞에서 멈춤
+  blink(far) {
+    const p = this.pos, sx = Math.sin(this.ry), sz = Math.cos(this.ry), lim = HALF - 1.5;
+    let best = 0;
+    for (let d = 0.5; d <= far; d += 0.5) {
+      const x = p.x + sx * d, z = p.z + sz * d;
+      if (Math.abs(x) > lim || Math.abs(z) > lim || hitAt(x, p.y + STEP, z)) break;
+      best = d;
+    }
+    p.x += sx * best; p.z += sz * best; p.y += best ? STEP : 0; this.ground = false;
   }
 
   update(dt) {
@@ -108,6 +127,7 @@ export class Controls {
     const want = moving ? (run ? RUN : WALK) : 0;
     this.speed += (want - this.speed) * (1 - Math.exp(-dt * (want > this.speed ? 8 : 13)));
     if (this.speed < 0.4) this.speed = 0;
+    if (this.fly) return this.float(dt, f, s, moving, on('Space') - on('ControlLeft', 'KeyV'));
     const before = this.ry;
     if (moving) {
       const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
@@ -115,10 +135,10 @@ export class Controls {
       this.emote = 0;
     }
     let vx = 0, vz = 0;
-    if (this.speed) {
+    if ((this.dash -= dt) > 0) { vx = Math.sin(this.ry) * 72; vz = Math.cos(this.ry) * 72; this.speed = RUN; } else if (this.speed) {
       const diff = Math.atan2(Math.sin(this.dir - this.ry), Math.cos(this.dir - this.ry));
       this.ry += diff * Math.min(1, dt * 12);
-      vx = Math.sin(this.dir) * this.speed; vz = Math.cos(this.dir) * this.speed;
+      vx = Math.sin(this.dir) * this.speed * this.boost; vz = Math.cos(this.dir) * this.speed * this.boost;
     }
     this.turn = (this.ry - before) / Math.max(dt, 0.001);
     this.tire(dt);
@@ -126,11 +146,29 @@ export class Controls {
 
     const n = Math.max(1, Math.ceil(dt / 0.009)), h = dt / n;
     for (let i = 0; i < n; i++) this.step(vx * h, vz * h, h);
+    if (this.cage) { const [x, z] = this.cage(this.pos.x, this.pos.z); this.pos.x = x; this.pos.z = z; }
+  }
+
+  // 유령: 벽을 통과하며 날아다님
+  float(dt, f, s, moving, rise) {
+    const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw), p = this.pos, v = moving ? 30 : 0, before = this.ry;
+    if (moving) {
+      const l = Math.max(1, Math.hypot(f, s)), a = Math.atan2(-sin * f + cos * s, -cos * f - sin * s);
+      const diff = Math.atan2(Math.sin(a - this.ry), Math.cos(a - this.ry));
+      this.ry += diff * Math.min(1, dt * 12);
+      p.x += ((-sin * f + cos * s) / l) * v * dt; p.z += ((-cos * f - sin * s) / l) * v * dt;
+      if (this.stick.id !== null) rise -= (f / l) * Math.sin(this.pitch) * 0.9 - 0.25; // 휴대폰: 보는 쪽으로 오르내림
+      this.emote = 0;
+    }
+    p.y = Math.min(60, Math.max(0, p.y + rise * 22 * dt));
+    const lim = HALF - 1.5;
+    p.x = Math.min(lim, Math.max(-lim, p.x)); p.z = Math.min(lim, Math.max(-lim, p.z));
+    this.vy = 0; this.ground = true; this.speed = moving ? 5 : 0; this.turn = (this.ry - before) / Math.max(dt, 0.001);
   }
 
   // 달리면 약 12초 만에 바닥나고, 멈추거나 걸으면 약 5초 만에 가득 참. 바닥나면 30까지 찰 때까지 못 달림
   tire(dt) {
-    if (this.speed > WALK + 3) {
+    if (this.speed > WALK + 3 && !this.cola && !(this.dash > 0)) {
       this.stamina = Math.max(0, this.stamina - dt * 8.3);
       this.rest = 0.8;
       if (!this.stamina) this.tired = true;

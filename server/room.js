@@ -1,17 +1,17 @@
 // 방 하나. 인터넷 서버(worker.js)와 이 컴퓨터 서버(index.js)가 똑같이 이 파일을 씁니다.
 import * as rules from './rules.js';
 import { cleanLook, randomLook } from '../shared/avatar.js';
-import { HALF, houses, plazaSpot } from '../shared/map.js';
+import { HALF, houses, jail, plazaSpot } from '../shared/map.js';
 import { VER } from '../shared/net.js';
 import { mask } from './words.js';
+import { Fight } from './fight.js';
+import { newBrain, think } from './bots.js';
 
 const TICK = 50; // 움직임을 모아서 보내는 간격. 그 사이에 움직인 사람만 보냄
 const IDLE = 40000; // 이만큼 아무 신호가 없으면 끊긴 것으로 봄 (화면은 5초마다 신호를 보냄)
 const GRACE = 6000; // 연결이 끊긴 사람을 대기실에서 내보내거나 방장을 넘기기까지의 시간
 const EMPTY_GRACE = 60000; // 아무도 없는 방을 지우기까지의 시간
-const BOT_SPEED = 13.5;
 const BOT_NAMES = ['네모', '벽돌이', '스터드', '두부', '각설탕', '큐브', '식빵', '레고왕', '픽셀', '상자', '지우개', '주사위', '도토리', '감자', '단추', '초코칩', '구름', '젤리', '만두', '호두'];
-const BOT_LINES = ['안녕하세요!', '음...', '누가 수상해 보여요', '저는 아니에요', '투표 신중하게 해요', '다들 어디 있었어요?'];
 
 const clean = (s, max) => mask(String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, '')).trim().slice(0, max);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -34,6 +34,7 @@ export class Room {
     this.nextId = 1;
     this.emptySince = null;
     this.dirty = false;
+    this.fight = new Fight(this);
     this.ticker = setInterval(() => this.tick(), TICK);
   }
 
@@ -42,22 +43,26 @@ export class Room {
   playing() { return this.list().filter((p) => p.playing); }
   alive() { return this.list().filter((p) => p.playing && p.alive); }
 
-  kill(id) {
-    const p = this.players.get(id);
-    if (!p?.alive) return;
-    p.alive = false;
-    p.needAll = true; // 이제 다른 유령도 보임
-    this.cast({ t: 'died', id });
-  }
-
   announce(title, sub = '') { this.cast({ t: 'announce', title, sub }); }
 
+  // 가장 많은 표를 받은 사람. 같으면 랜덤, 기권이 이기거나 표가 없으면 null
   topVoted() {
     const count = {};
     for (const target of Object.values(this.votes)) count[target] = (count[target] ?? 0) + 1;
-    const ranked = Object.entries(count).sort((a, b) => b[1] - a[1]);
-    if (!ranked.length || ranked[0][0] === 'skip' || ranked[0][1] === ranked[1]?.[1]) return null;
-    return this.players.get(ranked[0][0]) ?? null;
+    const most = Math.max(...Object.values(count)), top = Object.keys(count).filter((k) => count[k] === most);
+    return top.length ? this.players.get(pick(top)) ?? null : null;
+  }
+
+  // 투표할 수 있는 사람과 받을 수 있는 사람
+  mayVote(p) {
+    const v = rules.PHASES[this.phase]?.vote;
+    return !!v && this.fight.active(p) && (v === 'all' || (rules.isMafia(p.role) && !p.jailed));
+  }
+  candidates(voter) {
+    const alive = this.list().filter((p) => this.fight.active(p));
+    if (rules.PHASES[this.phase]?.vote === 'mafia') return rules.isMafia(voter.role) ? alive.filter((p) => !rules.isMafia(p.role)) : [];
+    const jailed = alive.filter((p) => p.jailed);
+    return jailed.length ? jailed : alive; // 체포된 사람이 있으면 그중에서만
   }
 
   // ── 접속 ──────────────────────────────────────────────
@@ -123,7 +128,7 @@ export class Room {
       playing: lobby, alive: lobby, role: null, offlineAt: null,
       pos: [...plazaSpot(seat, rules.MAX_PLAYERS, 16), 0, 0, 0], // x, y, z, 방향, 속도, 상태(1 공중, 4 올라가는 중), 감정 표현
       moved: true, needAll: true, // 이번에 위치를 보낼지, 모두의 위치를 받아야 하는지
-      brain: bot ? { wait: 1 + Math.random() * 2, goal: null, talk: 8 + Math.random() * 20 } : null,
+      brain: bot ? newBrain() : null,
       chatTimes: [],
     };
     this.players.set(p.id, p);
@@ -147,7 +152,15 @@ export class Room {
   welcome(p) {
     p.needAll = true;
     this.send(p, { t: 'wel', id: p.id, token: p.token, code: this.code, pos: p.pos });
-    if (p.role) this.send(p, { t: 'role', role: rules.ROLES[p.role], quiet: this.phase !== 'reveal' });
+    if (p.role) { this.sendRole(p, this.phase !== 'reveal'); p.meDirty = true; }
+    this.fight.dirty = this.fight.worldDirty = true;
+  }
+
+  // 자기 역할은 본인에게만. 마피아 팀은 서로 누군지 앎
+  sendRole(p, quiet = false) {
+    const { name, team, color, desc, acts, cd } = rules.ROLES[p.role];
+    const mates = rules.isMafia(p.role) ? this.list().filter((q) => q !== p && rules.isMafia(q.role)).map((q) => [q.id, rules.ROLES[q.role].name]) : [];
+    this.send(p, { t: 'role', key: p.role, role: { name, team, color, desc, acts, cd }, mates, quiet });
   }
 
   disconnect(p, ws) {
@@ -165,6 +178,8 @@ export class Room {
     this.system(`${p.name} 님이 나갔습니다`);
     this.pickHost();
     this.sync();
+    this.fight.dirty = true;
+    this.fight.finishIfOver();
     this.checkVotes();
   }
 
@@ -173,6 +188,7 @@ export class Room {
     clearTimeout(this.timer);
     this.players.clear();
     this.phase = 'lobby'; this.votes = {}; this.hostId = null; this.endsAt = 0;
+    this.fight.clear();
   }
 
   host() { return this.players.get(this.hostId); }
@@ -190,10 +206,9 @@ export class Room {
     this.day = 0;
     for (const p of this.list()) { p.playing = true; p.alive = true; }
     const roles = rules.assignRoles(this.list());
-    for (const p of this.list()) {
-      p.role = roles[p.id];
-      this.send(p, { t: 'role', role: rules.ROLES[p.role] });
-    }
+    for (const p of this.list()) p.role = roles[p.id];
+    this.fight.begin();
+    for (const p of this.list()) this.sendRole(p);
     this.setPhase(rules.FIRST_PHASE);
   }
 
@@ -204,19 +219,22 @@ export class Room {
     for (const p of this.list()) p.needAll = true;
     if (name === 'lobby') {
       this.endsAt = 0;
-      for (const p of this.list()) { p.playing = true; p.alive = true; p.role = null; }
+      for (const p of this.list()) { p.playing = true; p.alive = true; p.role = null; p.until = null; p.jailed = p.escaped = false; }
+      this.fight.clear();
       this.gather('plaza');
       this.sync();
       return;
     }
     const def = rules.PHASES[name];
-    if (name === 'night') this.day++;
+    if (name === 'day') this.day++;
     this.total = (def.seconds * 1000) / this.speed;
     this.endsAt = Date.now() + this.total;
+    this.fight.enter(name);
     if (def.gather) this.gather(def.gather);
-    const text = rules.announcement(this, name);
-    if (text) this.announce(...text);
-    for (const p of this.list()) if (p.bot) p.brain.voteAt = Date.now() + this.total * (0.15 + Math.random() * 0.5);
+    if (name === 'day') this.announce('낮이 되었습니다', '기계 5대를 해킹하면 탈출구가 열립니다');
+    if (name === 'night') this.announce('밤이 되었습니다', '문이 잠기고 체력이 회복됩니다');
+    if (name === 'end') this.announce(`${this.fight.winner?.team ?? ''}팀 승리`, this.fight.winner?.why ?? '');
+    for (const p of this.list()) if (p.bot) { p.brain.voteAt = Date.now() + this.total * (0.1 + Math.random() * 0.3); p.brain.path = p.brain.goal = null; }
     this.sync();
     this.timer = setTimeout(() => this.endPhase(), this.total);
   }
@@ -226,39 +244,42 @@ export class Room {
     this.setPhase(rules.onPhaseEnd(this, this.phase));
   }
 
+  // 낮에 시민팀이 죽으면 시간이 늘어남
+  extend(ms) { this.setEnd(this.endsAt + ms); this.total = Math.max(this.total, this.endsAt - Date.now()); }
+  shorten(ms) { if (this.endsAt - Date.now() > ms) this.setEnd(Date.now() + ms); }
+  setEnd(at) {
+    clearTimeout(this.timer);
+    this.endsAt = at;
+    this.timer = setTimeout(() => this.endPhase(), Math.max(0, at - Date.now()));
+    this.dirty = true;
+  }
+
+  teleport(p, spot) {
+    p.pos = [...spot.slice(0, 4), 0, 0, 0];
+    p.moved = true;
+    this.send(p, { t: 'tp', pos: p.pos });
+  }
+
   gather(where) {
-    const group = this.playing();
-    group.forEach((p, i) => {
-      const spot = where === 'home' ? houses[p.seat].home : plazaSpot(i, group.length);
-      p.pos = [...spot, 0, 0, 0];
-      p.moved = true;
-      if (p.bot) { p.brain.goal = null; p.brain.wait = 2 + Math.random() * 4; }
-      this.send(p, { t: 'tp', pos: p.pos });
-    });
+    const group = this.playing().filter((p) => !p.escaped), ring = group.filter((p) => !p.jailed), caught = group.filter((p) => p.jailed);
+    ring.forEach((p, i) => this.teleport(p, where === 'home' ? houses[p.seat].home : plazaSpot(i, ring.length, 15)));
+    if (where === 'plaza') caught.forEach((p, i) => { const [x, y, z, ry] = plazaSpot(i, caught.length, 7.5); this.teleport(p, [x, y, z, ry + Math.PI]); });
   }
 
   vote(p, target) {
-    if (!rules.PHASES[this.phase]?.vote || !p.playing || !p.alive) return;
-    if (target !== 'skip') {
-      const q = this.players.get(target);
-      if (!q?.playing || !q.alive) return;
-    }
+    if (!this.mayVote(p)) return;
+    if (target !== 'skip' && !this.candidates(p).some((q) => q.id === target)) return;
     if (this.votes[p.id] === target) return; // 같은 표를 연타해도 다시 알리지 않음
     this.votes[p.id] = target;
     this.dirty = true; // 여러 명이 한꺼번에 투표해도 틱마다 한 번만 알림
     this.checkVotes();
   }
 
-  // 살아 있는 사람이 모두 투표하면 남은 시간을 3초로 줄입니다.
+  // 모두 투표하면 남은 시간을 3초로 줄입니다. (밤에는 체력을 채워야 하니 줄이지 않음)
   checkVotes() {
-    if (!rules.PHASES[this.phase]?.vote) return;
-    if (!this.alive().every((p) => this.votes[p.id] || (!p.bot && !p.ws))) return;
-    const left = 3000 / this.speed;
-    if (this.endsAt - Date.now() <= left) return;
-    clearTimeout(this.timer);
-    this.endsAt = Date.now() + left;
-    this.timer = setTimeout(() => this.endPhase(), left);
-    this.sync();
+    if (rules.PHASES[this.phase]?.vote !== 'all') return;
+    if (!this.list().filter((p) => this.mayVote(p)).every((p) => this.votes[p.id] || (!p.bot && !p.ws))) return;
+    this.shorten(3000 / this.speed);
   }
 
   // ── 메시지 ─────────────────────────────────────────────
@@ -268,6 +289,10 @@ export class Room {
       case 's': return this.move(p, m.d);
       case 'chat': return this.chat(p, m.text);
       case 'vote': return this.vote(p, m.target);
+      case 'act': return this.fight.act(p, m);
+      case 'use': return this.fight.use(p, m);
+      case 'stop-use': return p.until && this.fight.stop(p);
+      case 'hold': return this.fight.can(p) && this.fight.draw(p, null);
       case 'leave': p.ws?.close(1000, 'bye'); return this.remove(p);
       case 'start': return isHost && this.start();
       case 'skip': return isHost && this.endPhase();
@@ -286,6 +311,7 @@ export class Room {
 
   move(p, a) {
     if (!Array.isArray(a) || a.length !== 7 || !a.every(Number.isFinite)) return;
+    if (p.role && p.jailed && ['day', 'night'].includes(this.phase) && Math.hypot(a[0] - jail.x, a[2] - jail.z) > 8) return;
     const lim = HALF - 1.5;
     const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
     p.pos = [clamp(a[0], -lim, lim), clamp(a[1], 0, 80), clamp(a[2], -lim, lim), a[3] % (Math.PI * 2), clamp(a[4], 0, 40), a[5] & 5, clamp(a[6] | 0, 0, 3)];
@@ -299,11 +325,14 @@ export class Room {
     p.chatTimes = p.chatTimes.filter((t) => now - t < 5000);
     if (!p.bot && p.chatTimes.length >= 5) return this.send(p, { t: 'chat', sys: true, text: '채팅이 너무 빨라요. 잠시 후 다시 보내 주세요.' });
     p.chatTimes.push(now);
-    const ghost = !p.alive;
-    if (!ghost && this.phase !== 'lobby' && !rules.PHASES[this.phase].chat) {
-      return this.send(p, { t: 'chat', sys: true, text: '지금은 채팅할 수 없어요.' });
+    const out = this.phase !== 'lobby' && !this.fight.active(p), inGame = this.phase !== 'lobby' && this.phase !== 'end';
+    const msg = { t: 'chat', id: p.id, name: p.name, text };
+    if (out && inGame) return this.cast({ ...msg, ghost: true }, (q) => !this.fight.active(q));
+    if (inGame && !rules.PHASES[this.phase].chat) {
+      if (!rules.isMafia(p.role) || p.jailed) return this.send(p, { t: 'chat', sys: true, text: '지금은 채팅할 수 없어요.' });
+      return this.cast({ ...msg, team: true }, (q) => rules.isMafia(q.role) || !this.fight.active(q)); // 밤에는 마피아 팀끼리만
     }
-    this.cast({ t: 'chat', id: p.id, name: p.name, text, ghost }, (q) => !ghost || !q.alive);
+    this.cast(msg);
   }
 
   system(text) { this.cast({ t: 'chat', sys: true, text }); }
@@ -315,26 +344,41 @@ export class Room {
     for (const p of this.players.values()) if (p.ws?.readyState === 1 && filter(p)) p.ws.send(data);
   }
 
+  castTo(filter, msg) { this.cast(msg, filter); }
+
   sync() {
     this.dirty = false;
-    const def = rules.PHASES[this.phase];
-    this.cast({
+    const def = rules.PHASES[this.phase], end = this.phase === 'end';
+    const base = {
       t: 'state', pub: this.pub, phase: this.phase, label: def?.label ?? '대기실', sky: def?.sky ?? 'day',
-      voting: !!def?.vote, chat: def?.chat ?? true, day: this.day,
-      left: Math.max(0, this.endsAt - Date.now()), total: this.total,
-      host: this.hostId, min: rules.MIN_PLAYERS, max: rules.MAX_PLAYERS, votes: this.votes,
-      players: this.list().map((p) => ({
-        id: p.id, name: p.name, look: p.look, seat: p.seat, bot: p.bot,
-        alive: p.alive, playing: p.playing, online: p.bot || !!p.ws,
-      })),
-    });
+      day: this.day, left: Math.max(0, this.endsAt - Date.now()), total: this.total, locked: !!def?.locked, act: !!def?.act,
+      host: this.hostId, min: rules.MIN_PLAYERS, max: rules.MAX_PLAYERS, winner: end ? this.fight.winner : null,
+    };
+    for (const v of this.list()) {
+      if (v.ws?.readyState !== 1) continue;
+      const out = !this.fight.active(v), mafia = v.role && rules.isMafia(v.role), mine = this.mayVote(v);
+      const voting = def?.vote === 'all' || (def?.vote === 'mafia' && mine);
+      const names = this.candidates(v).map((p) => p.id);
+      this.send(v, {
+        ...base, voting, canVote: mine, ballot: voting ? names : [], secret: def?.vote === 'all',
+        voted: Object.keys(this.votes).length, voters: this.list().filter((p) => this.mayVote(p)).length,
+        votes: def?.vote === 'mafia' && mine ? this.votes : this.votes[v.id] ? { [v.id]: this.votes[v.id] } : {}, // 누가 누구를 찍었는지는 안 보임
+        chat: !def || def.chat || out || (mafia && !v.jailed),
+        players: this.list().map((p) => ({
+          id: p.id, name: p.name, look: p.look, seat: p.seat, bot: p.bot, playing: p.playing, online: p.bot || !!p.ws,
+          alive: p.alive || (!out && !end && p !== v && !p.known), // 발견되지 않은 죽음은 산 사람에게 알리지 않음
+          jailed: !!p.jailed, escaped: !!p.escaped, role: (end || out) && p.role ? rules.ROLES[p.role].name : undefined,
+          team: (end || out) && p.role ? rules.ROLES[p.role].team : undefined,
+        })),
+      });
+    }
   }
 
   // ── 매 틱 ──────────────────────────────────────────────
   tick() {
     const now = Date.now();
     for (const p of this.list()) {
-      if (p.bot) this.think(p, TICK / 1000, now);
+      if (p.bot) { const was = p.pos.join(); think(this, p, TICK / 1000, now); if (p.pos.join() !== was) p.moved = true; }
       else if (!p.ws && this.phase === 'lobby' && now - p.offlineAt > GRACE) this.remove(p);
       else if (p.id === this.hostId && !p.ws && now - p.offlineAt > GRACE) this.pickHost();
     }
@@ -348,70 +392,26 @@ export class Room {
     if (this.conns.size) this.emptySince = null;
     else if (!this.players.size || now - (this.emptySince ??= now) > EMPTY_GRACE) return this.close();
 
+    if (this.phase !== 'lobby') this.fight.tick(TICK / 1000, now);
     if (this.dirty) this.sync();
     this.sendMoves();
   }
 
-  // 움직인 사람의 위치만 보냄. 유령 위치는 산 사람에게 보내지 않음
+  // 움직인 사람의 위치만 보냄. 죽은 사람과 투명한 사람의 위치는 볼 수 있는 사람에게만 보냄
   sendMoves() {
-    const all = this.list(), moved = all.filter((p) => p.moved);
+    const all = this.list(), moved = all.filter((p) => p.moved), f = this.fight, lobby = this.phase === 'lobby';
     const row = (p) => [p.id, ...p.pos.map((v) => Math.round(v * 100) / 100)];
-    const pack = (who, ghosts) => { const rows = who.filter((p) => ghosts || p.alive).map(row); return rows.length ? JSON.stringify({ t: 's', p: rows }) : null; };
-    const some = [pack(moved, false), pack(moved, true)];
+    const shown = (p, kind) => kind === 'ghost' || lobby || (f.active(p) && (kind === 'mafia' || !f.on(p, 'inv')));
+    const pack = (who, kind) => { const rows = who.filter((p) => shown(p, kind)).map(row); return rows.length ? JSON.stringify({ t: 's', p: rows }) : null; };
+    const some = {};
     for (const p of all) {
       if (p.ws?.readyState !== 1) continue;
-      const data = p.needAll ? pack(all, !p.alive) : some[p.alive ? 0 : 1];
+      const kind = !lobby && !f.active(p) ? 'ghost' : p.role && rules.isMafia(p.role) ? 'mafia' : 'civ';
+      const data = p.needAll ? pack(all, kind) : (some[kind] ??= pack(moved, kind) ?? '');
       p.needAll = false;
       if (data) p.ws.send(data);
     }
     for (const p of moved) p.moved = false;
-  }
-
-  // 봇은 빈자리를 채우고 혼자 시험해 보기 위한 용도라서 광장만 돌아다닙니다.
-  think(p, dt, now) {
-    const was = p.pos.join();
-    this.wander(p, dt, now);
-    if (p.pos.join() !== was) p.moved = true;
-  }
-
-  wander(p, dt, now) {
-    const b = p.brain, pos = p.pos;
-    if (rules.PHASES[this.phase]?.vote && p.alive && !this.votes[p.id] && now > b.voteAt) {
-      const others = this.alive().filter((q) => q !== p);
-      this.vote(p, Math.random() < 0.15 || !others.length ? 'skip' : pick(others).id);
-    }
-    if (['night', 'vote', 'reveal', 'result'].includes(this.phase) || !p.alive) { pos[4] = 0; pos[6] = 0; return; }
-    if ((b.talk -= dt) < 0) { b.talk = 25 + Math.random() * 40; this.chat(p, pick(BOT_LINES)); }
-    if (!b.goal) {
-      pos[4] = 0;
-      if ((b.wait -= dt) > 0) return;
-      const a = Math.random() * Math.PI * 2, r = 9 + Math.random() * 9;
-      b.goal = [Math.cos(a) * r, Math.sin(a) * r];
-      pos[6] = 0;
-    }
-    let dx = b.goal[0] - pos[0], dz = b.goal[1] - pos[2];
-    const dist = Math.hypot(dx, dz);
-    if (dist < 1) {
-      b.goal = null;
-      b.wait = 1 + Math.random() * 5;
-      pos[4] = 0;
-      pos[6] = Math.random() < 0.25 ? 1 + Math.floor(Math.random() * 3) : 0;
-      return;
-    }
-    dx /= dist; dz /= dist;
-    const c = Math.hypot(pos[0], pos[2]);
-    if (c < 7.5 && c > 0.01) { // 모닥불을 돌아서 지나감
-      const k = (7.5 - c) * 0.8, side = pos[0] * dz - pos[2] * dx > 0 ? 1 : -1;
-      dx += (pos[0] / c) * k - (pos[2] / c) * side;
-      dz += (pos[2] / c) * k + (pos[0] / c) * side;
-      const l = Math.hypot(dx, dz) || 1;
-      dx /= l; dz /= l;
-    }
-    pos[0] += dx * BOT_SPEED * dt;
-    pos[2] += dz * BOT_SPEED * dt;
-    pos[1] = 0;
-    pos[3] = Math.atan2(dx, dz);
-    pos[4] = BOT_SPEED;
   }
 
   close() {

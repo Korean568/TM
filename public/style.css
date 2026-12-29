@@ -149,6 +149,59 @@ button:disabled { cursor: default; }
 .touch #emotes { bottom: calc(118px + var(--safe-b)); }
 .touch #emotes kbd { display: none; }
 
+/* ── 싸움: 체력, 능력, 안내 ── */
+#goal { background: var(--panel); border-radius: 9px; padding: 6px 13px; font-size: 14px; font-weight: 700; color: #ffe9a8; white-space: nowrap; }
+#goal:empty { display: none; }
+#fight { position: absolute; left: 50%; bottom: calc(22px + var(--safe-b)); transform: translateX(-50%); display: none; justify-items: center; gap: 9px; }
+.fighting #fight { display: grid; }
+.voting #fight, .voting #emotes { display: none; }
+#hp { position: relative; width: 300px; height: 24px; border-radius: 8px; overflow: hidden; background: rgba(18, 20, 32, .8); border: 2px solid var(--ink); }
+#hp i { position: absolute; inset: 0; background: #37b24d; transform-origin: left; transition: transform .2s; }
+#hp span { position: absolute; inset: 0; text-align: center; font-weight: 800; font-size: 13px; line-height: 20px; text-shadow: 0 1px 2px #000; }
+#acts { display: none; gap: 8px; }
+.acting #acts { display: flex; }
+#acts button { position: relative; overflow: hidden; width: 92px; height: 66px; border-radius: 12px; background: var(--panel); border: 2px solid rgba(255, 255, 255, .28); font-weight: 800; font-size: 13.5px; line-height: 1.2; touch-action: none; word-break: keep-all; }
+#acts button:hover { border-color: #fff; }
+#acts button:active { background: rgba(80, 88, 120, .9); }
+#acts kbd { position: absolute; left: 7px; top: 4px; font: inherit; font-size: 12px; color: var(--yellow); z-index: 1; }
+#acts .n { position: relative; z-index: 1; display: block; padding: 10px 3px 0; }
+#acts .c { position: absolute; right: 7px; top: 3px; font-size: 15px; z-index: 1; }
+#acts .c.num { color: #8ce99a; }
+#acts i { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); transform-origin: bottom; transform: scaleY(0); }
+#acts .off .n { opacity: .55; }
+#use { display: flex; align-items: center; gap: 9px; background: #fff; color: var(--ink); border-radius: 11px; padding: 9px 18px; font-weight: 800; font-size: 16px; touch-action: none; }
+#use kbd { font: inherit; background: var(--ink); color: #fff; border-radius: 6px; padding: 1px 9px; }
+#use[hidden], #chan[hidden] { display: none; }
+#chan { width: 240px; text-align: center; font-size: 15px; text-shadow: 0 0 4px #000, 0 1px 3px #000; }
+#chan div { height: 11px; margin-top: 4px; border-radius: 6px; background: rgba(18, 20, 32, .8); overflow: hidden; }
+#chan i { display: block; height: 100%; background: #74e08a; transform-origin: left; }
+#hint { font-weight: 800; font-size: 15px; background: var(--panel); border-radius: 9px; padding: 6px 13px; opacity: 0; transition: opacity .2s; }
+#hint.on { opacity: 1; }
+#hurt { position: absolute; inset: 0; box-shadow: inset 0 0 130px 30px rgba(224, 30, 40, .85); opacity: 0; }
+#hurt.on { animation: hurt .55s ease-out; }
+@keyframes hurt { from { opacity: 1; } to { opacity: 0; } }
+.fighting #stamina { bottom: calc(9px + var(--safe-b)); width: 300px; margin-left: -150px; }
+.mark { position: absolute; left: 0; top: 0; }
+.mark b, .mark small { position: absolute; transform: translateX(-50%); white-space: nowrap; text-shadow: 0 0 3px #000, 0 1px 3px #000; }
+.mark b { bottom: 0; font-size: 13px; font-weight: 800; color: #8ce99a; }
+.mark small { top: 0; font-size: 11.5px; font-weight: 700; }
+.mark.go b { font-size: 19px; }
+.mark.gun b { color: #ffd43b; }
+.mark.body b { color: #ff9b9b; }
+.label.mate b { color: #ff7b7b; }
+#players small.j { color: #ffa94d; }
+#players li.maf small { color: #ff8585; }
+#log .maf { color: #ff9b9b; }
+.touch #fight { left: auto; right: 12px; bottom: calc(118px + var(--safe-b)); transform: none; justify-items: end; }
+.touch #acts { display: none; grid-template-columns: repeat(2, 78px); gap: 7px; direction: rtl; }
+.touch.acting #acts { display: grid; }
+.touch #acts button { width: 78px; height: 62px; direction: ltr; font-size: 12.5px; }
+.touch #acts kbd, .touch #use kbd { display: none; }
+.touch #hp { width: 163px; height: 20px; }
+.touch #hp span { line-height: 16px; font-size: 12px; }
+.touch.fighting #emotes { display: none; }
+.touch #use { padding: 13px 20px; }
+
 /* ── 이름표와 말풍선 ── */
 #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 .label { position: absolute; left: 0; top: 0; will-change: transform; }
@@ -205,6 +258,8 @@ button:disabled { cursor: default; }
   .touch.voting #jump, .touch.voting #emotes, .touch.lobby #emotes { display: none; }
   .touch.lobby #jump { bottom: calc(212px + var(--safe-b)); }
   #announce { top: 32%; }
+  #goal { position: fixed; left: 12px; top: calc(66px + 142px); white-space: normal; max-width: 46vw; font-size: 12.5px; }
+  .host.playing #host-tools { top: calc(66px + 190px); }
 }
 @media (max-width: 820px) and (orientation: portrait) {
   .invite { grid-template-columns: auto 1fr; gap: 6px 14px; }
@@ -243,5 +298,9 @@ button:disabled { cursor: default; }
   #role { gap: 10px; }
   .touch #emotes { bottom: 16px; right: 116px; grid-auto-flow: column; }
   .lobby #emotes { display: none; }
+  .touch #fight { bottom: 14px; right: 112px; }
+  .touch #acts { grid-template-columns: repeat(4, 72px); }
+  .touch #acts button { width: 72px; height: 54px; }
+  .fighting #players { max-height: 96px; }
 }
 @media (prefers-reduced-motion: reduce) { #card, #announce { transition: none; } }

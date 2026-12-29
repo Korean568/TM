@@ -1,5 +1,6 @@
 // 효과음은 파일 없이 그 자리에서 합성합니다.
 let ctx = null, out = null;
+let gain = 1; // 멀리서 난 소리는 작게
 let muted = localStorage.getItem('the-mafia-mute') === '1';
 
 for (const ev of ['pointerdown', 'keydown']) {
@@ -20,13 +21,36 @@ function tone(freq, to, dur, { type = 'square', vol = 0.15, at = 0 } = {}) {
   o.type = type;
   o.frequency.setValueAtTime(freq, t);
   o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
-  g.gain.setValueAtTime(vol, t);
+  g.gain.setValueAtTime(vol * gain, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(out);
   o.start(t); o.stop(t + dur);
 }
 
+function noise(dur, vol, freq, at = 0) {
+  if (!ctx) return;
+  const n = Math.floor(ctx.sampleRate * dur), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.7; g.gain.value = vol * gain;
+  s.connect(f).connect(g).connect(out);
+  s.start(ctx.currentTime + at);
+}
+
 export const sound = {
+  at(vol, f) { gain = vol; f(); gain = 1; },
+  swing: () => noise(0.18, 0.5, 1800),
+  punch: () => { noise(0.1, 0.5, 500); tone(180, 60, 0.1, { type: 'triangle', vol: 0.25 }); },
+  hit: () => { noise(0.14, 0.8, 700); tone(220, 60, 0.18, { type: 'sawtooth', vol: 0.18 }); },
+  shot: () => { noise(0.35, 1.6, 900); tone(320, 40, 0.22, { type: 'sawtooth', vol: 0.3 }); },
+  block: () => { tone(1400, 900, 0.16, { vol: 0.12 }); noise(0.08, 0.6, 3000); },
+  dash: () => noise(0.35, 0.7, 1100),
+  poof: () => noise(0.3, 0.4, 600),
+  heal: () => [523, 784].forEach((f, i) => tone(f, f, 0.2, { type: 'sine', vol: 0.18, at: i * 0.1 })),
+  drink: () => [0, 0.25, 0.5, 0.75].forEach((at) => tone(300, 180, 0.12, { type: 'sine', vol: 0.2, at })),
+  whistle: () => [0, 0.35].forEach((at) => { for (let i = 0; i < 6; i++) tone(2300 + (i % 2) * 220, 2300 + (i % 2) * 220, 0.05, { vol: 0.07, at: at + i * 0.045 }); }),
+  call: () => [880, 660, 880].forEach((f, i) => tone(f, f, 0.12, { vol: 0.1, at: i * 0.14 })),
+  done: () => [660, 880, 1320].forEach((f, i) => tone(f, f, 0.14, { type: 'triangle', vol: 0.18, at: i * 0.09 })),
   get muted() { return muted; },
   toggle() {
     muted = !muted;

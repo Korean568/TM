@@ -1,0 +1,207 @@
+// 규칙 시험: 방 하나를 직접 만들어 능력, 체포, 해킹, 승패를 하나씩 확인합니다.
+import { test, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { Room } from '../server/room.js';
+import { ROLES, onPhaseEnd } from '../server/rules.js';
+import { ACTS } from '../shared/acts.js';
+import { terminals, exit, houses, jail, jailSpot, clampHome, colliders } from '../shared/map.js';
+import { findPath, sees } from '../server/nav.js';
+
+const rooms = [];
+afterEach(() => { for (const r of rooms.splice(0)) { clearInterval(r.ticker); clearTimeout(r.timer); } });
+
+// 역할이 정해진 사람들로 바로 낮을 시작. 틱은 직접 돌림
+function setup(roles) {
+  const r = new Room('123456', { speed: 1 });
+  rooms.push(r);
+  clearInterval(r.ticker);
+  const p = roles.map((role, i) => {
+    const q = r.add({ name: `${role}${i}`, look: {}, ws: { readyState: 1, log: [], send(d) { this.log.push(JSON.parse(d)); }, close() {} } });
+    q.role = role;
+    return q;
+  });
+  r.fight.begin();
+  r.setPhase('day');
+  p.forEach((q, i) => at(q, i * 6 - 30, 40)); // 서로 떨어진 남쪽 길
+  return { r, f: r.fight, p };
+}
+const at = (q, x, z) => { q.pos[0] = x; q.pos[1] = 0; q.pos[2] = z; };
+const got = (q, t) => q.ws.log.filter((m) => m.t === t);
+const run = (r, sec) => { const real = Date.now; let now = real(); try { Date.now = () => now; for (let i = 0; i < sec * 20; i++) { now += 50; r.fight.tick(0.05, now); } } finally { Date.now = real; } };
+const rest = (q) => { q.cd = {}; };
+
+test('칼은 두 번 맞아야 죽고, 죽인 뒤 5초 동안 공격할 수 없다', () => {
+  const { r, f, p: [m, c, s] } = setup(['mafia', 'citizen', 'sheriff']);
+  at(m, 0, 40); at(c, 0, 44);
+  const end = r.endsAt;
+  f.act(m, { a: 'knife', to: c.id });
+  assert.deepEqual([c.hp, c.alive, m.hold], [50, true, 'knife']);
+  assert.equal(f.act(m, { a: 'knife', to: c.id }), false, '쿨타임');
+  rest(m); f.act(m, { a: 'knife', to: c.id });
+  assert.deepEqual([c.alive, f.bodies.length], [false, 1]);
+  assert.ok(m.cd.knife - Date.now() > 4900 && m.cd.dash - Date.now() > 4900);
+  assert.equal(r.endsAt - end, 30000, '시민팀이 죽으면 30초 늘어난다');
+  r.sync();
+  assert.equal(got(s, 'state').at(-1).players.find((q) => q.id === c.id).alive, true, '발견 전에는 죽은 것을 모른다');
+  at(s, 0, 47); f.use(s, { k: 'report', id: f.bodies[0].id }); r.sync();
+  assert.equal(got(s, 'state').at(-1).players.find((q) => q.id === c.id).alive, false);
+});
+
+test('멀거나 벽 뒤에 있거나 같은 마피아 팀이면 칼에 맞지 않는다', () => {
+  const { f, p: [m, c, k] } = setup(['mafia', 'citizen', 'killer']);
+  at(m, 0, 40); at(c, 0, 52); at(k, 0, 43);
+  f.act(m, { a: 'knife', to: c.id }); assert.equal(c.hp, 100);
+  rest(m); f.act(m, { a: 'knife', to: k.id }); assert.equal(k.hp, 200);
+  const h = houses[0]; at(m, h.x, h.z); at(c, h.x + 10, h.z);
+  assert.equal(sees([h.x, 3, h.z], [h.x + 10, 3, h.z]), false);
+  rest(m); f.act(m, { a: 'knife', to: c.id }); assert.equal(c.hp, 100);
+});
+
+test('보안관의 총: 마피아 200은 두 발, 시민팀을 쏘면 둘 다 죽고 총이 떨어져 시민이 영웅이 된다', () => {
+  const { f, p: [s, m, k, c, d] } = setup(['sheriff', 'mafia', 'killer', 'citizen', 'citizen']);
+  at(s, -10, 14); at(m, 10, 14);
+  f.act(s, { a: 'gun', to: m.id }); assert.equal(m.hp, 100);
+  assert.ok(s.cd.gun - Date.now() > 4900, '사격 쿨타임 5초');
+  rest(s); f.act(s, { a: 'gun', to: m.id }); assert.equal(m.alive, false);
+  rest(s); at(c, 0, 14); f.act(s, { a: 'gun', to: c.id });
+  assert.deepEqual([c.alive, s.alive, f.guns.length, k.alive], [false, false, 1, true]);
+  at(d, -9, 14); f.use(d, { k: 'gun', id: f.guns[0].id });
+  assert.deepEqual([d.role, f.guns.length], ['hero', 0]);
+  assert.equal(got(d, 'role').at(-1).key, 'hero');
+});
+
+test('킬러는 낮에 죽으면 되살아나고, 투표로 처형되면 끝난다', () => {
+  const { r, f, p: [s, k] } = setup(['sheriff', 'killer', 'citizen']);
+  at(s, -10, 14); at(k, 10, 14); k.hp = 100;
+  f.act(s, { a: 'gun', to: k.id });
+  assert.equal(k.alive, false);
+  run(r, 7.5); assert.equal(k.alive, false);
+  run(r, 9); assert.deepEqual([k.alive, k.hp, r.phase], [true, 200, 'day']);
+  r.setPhase('vote'); f.execute(k);
+  assert.deepEqual([k.alive, k.reviveAt], [false, 0]);
+  assert.equal(f.check(), 'end'); assert.equal(f.winner.team, '시민');
+});
+
+test('군인: 막으면 펀치 쿨타임이 없어지고, 돌진은 못 막는다', () => {
+  const { r, f, p: [m, s] } = setup(['mafia', 'soldier', 'citizen']);
+  at(m, 0, 40); at(s, 0, 44);
+  f.act(s, { a: 'punch', to: m.id }); assert.equal(m.hp, 150);
+  assert.ok(s.cd.punch - Date.now() > 9900);
+  f.act(s, { a: 'block' });
+  f.act(m, { a: 'knife', to: s.id });
+  assert.deepEqual([s.hp, s.cd.punch], [100, 0]);
+  s.cd.block = 0; f.act(s, { a: 'block' });
+  f.act(m, { a: 'dash' }); run(r, 0.1);
+  assert.equal(s.hp, 50);
+});
+
+test('경찰: 톤파로 체력을 0으로 만들거나 3초 붙잡으면 체포된다', () => {
+  const { r, f, p: [a, b, m, n] } = setup(['police', 'mp', 'mafia', 'spy', 'citizen']);
+  at(a, 0, 40); at(m, 0, 44);
+  f.act(a, { a: 'baton', to: m.id }); assert.deepEqual([m.hp, m.jailed], [100, false]);
+  assert.ok(a.cd.baton - Date.now() > 14900);
+  rest(a); f.act(a, { a: 'baton', to: m.id });
+  assert.deepEqual([m.jailed, m.alive, m.jailBy], [true, true, a.id]);
+  assert.ok(Math.hypot(m.pos[0] - jail.x, m.pos[2] - jail.z) < 5);
+  assert.equal(f.act(m, { a: 'knife', to: a.id }), false, '감옥에서는 능력을 쓸 수 없다');
+  at(b, 20, 60); at(n, 20, 64);
+  f.act(b, { a: 'arrest', to: n.id }); run(r, 2.5); assert.equal(n.jailed, false);
+  run(r, 3.2); assert.equal(n.jailed, true);
+  rest(b); at(n, 20, 64); assert.equal(f.act(b, { a: 'arrest', to: a.id }), false, '하루에 한 번');
+  assert.ok(r.endsAt - Date.now() < 12000, // 가짜 시계가 6초쯤 앞서 있음
+    '마피아 팀이 모두 잡히면 곧 밤이 된다');
+});
+
+test('도망가면 체포가 끊긴다', () => {
+  const { r, f, p: [a, m] } = setup(['police', 'mafia', 'citizen']);
+  at(a, 0, 40); at(m, 0, 44);
+  f.act(a, { a: 'arrest', to: m.id }); run(r, 1); at(m, 0, 60); run(r, 4);
+  assert.deepEqual([m.jailed, a.chan, a.charge.arrest], [false, null, 1]);
+});
+
+test('투표는 체포된 사람 중에서만 하고, 잘못 체포한 경찰도 함께 죽는다', () => {
+  const { r, f, p: [a, c, m, d] } = setup(['police', 'citizen', 'mafia', 'citizen']);
+  f.arrest(c, a);
+  r.setPhase('night'); r.setPhase('vote');
+  assert.deepEqual(r.candidates(d).map((q) => q.id), [c.id]);
+  r.vote(d, m.id); assert.deepEqual(r.votes, {}, '체포되지 않은 사람은 찍을 수 없다');
+  r.vote(d, c.id); r.vote(m, c.id); r.vote(a, 'skip');
+  assert.equal(onPhaseEnd(r, 'vote'), 'result');
+  assert.deepEqual([c.alive, a.alive, d.alive], [false, false, true]);
+});
+
+test('마피아를 체포해 처형하면 경찰은 산다', () => {
+  const { r, f, p: [a, m, , d] } = setup(['police', 'mafia', 'killer', 'citizen']);
+  f.arrest(m, a); r.setPhase('vote'); r.vote(d, m.id); onPhaseEnd(r, 'vote');
+  assert.deepEqual([m.alive, a.alive], [false, true]);
+});
+
+test('밤: 마피아 팀만 시민팀 중에서 고르고, 체력이 찬다. 하루가 끝나면 시민 승리', () => {
+  const { r, f, p: [m, c, d, s] } = setup(['mafia', 'citizen', 'citizen', 'sheriff']);
+  s.hp = 20; r.setPhase('night');
+  assert.deepEqual([r.mayVote(m), r.mayVote(c)], [true, false]);
+  r.vote(m, m.id); assert.deepEqual(r.votes, {});
+  r.vote(m, c.id);
+  run(r, 10); assert.ok(s.hp > 55 && s.hp <= 100);
+  assert.equal(onPhaseEnd(r, 'night'), 'vote');
+  assert.deepEqual([c.alive, d.alive], [false, true]);
+  r.setPhase('vote');
+  assert.match(got(d, 'announce').at(-1).sub, /citizen1 님이 죽었습니다/);
+  assert.doesNotMatch(got(d, 'announce').at(-1).sub, /역할|시민팀/);
+  assert.equal(onPhaseEnd(r, 'vote'), 'result');
+  assert.equal(onPhaseEnd(r, 'result'), 'end'); assert.equal(f.winner.team, '시민');
+});
+
+test('시민팀이 모두 죽으면 마피아 승리, 한 명이라도 탈출했으면 시민 승리', () => {
+  const one = setup(['mafia', 'citizen']);
+  one.f.die(one.p[1], one.p[0], 'knife');
+  assert.equal(one.f.check(), 'end'); assert.equal(one.f.winner.team, '마피아');
+  const { r, f, p: [m, c, d] } = setup(['mafia', 'citizen', 'citizen']);
+  terminals.forEach((t, i) => { at(c, t.x + 3.5, t.z + 2); f.use(c, { k: 'hack', id: i }); run(r, 36); });
+  assert.equal(f.open, true);
+  at(m, exit.x, exit.z); run(r, 0.1); assert.equal(m.escaped, false, '마피아는 탈출할 수 없다');
+  at(c, exit.x, exit.z); run(r, 0.1); assert.equal(c.escaped, true);
+  f.die(d, m, 'knife');
+  assert.equal(f.check(), 'end'); assert.equal(f.winner.team, '시민');
+});
+
+test('의무병: 붙어서 치료하고, 구급상자는 5개', () => {
+  const { r, f, p: [m, c] } = setup(['medic', 'citizen', 'mafia']);
+  at(m, 0, 40); at(c, 0, 44); c.hp = 10; r.fight.startAt = 0;
+  f.act(m, { a: 'heal', to: c.id }); run(r, 4.2); assert.equal(c.hp, 100);
+  for (let i = 0; i < 7; i++) { rest(m); f.act(m, { a: 'kit', ry: 0 }); }
+  assert.deepEqual([f.kits.length, m.charge.kit], [5, 0]);
+  c.hp = 30; at(c, f.kits[0].pos[0], f.kits[0].pos[2]); run(r, 1.2);
+  assert.equal(c.hp, 100, '두 개를 주워 30 → 80 → 100'); assert.equal(f.kits.length, 3);
+});
+
+test('투명한 마피아의 위치와 지원 요청의 빛은 보여야 할 사람에게만 간다', () => {
+  const { r, f, p: [m, k, c, s] } = setup(['mafia', 'killer', 'citizen', 'sheriff']);
+  r.sendMoves(); for (const q of r.list()) q.ws.log.length = 0;
+  f.act(m, { a: 'clone' }); f.act(s, { a: 'call' }); m.moved = true; r.sendMoves(); f.tick(0.05, Date.now());
+  const sees = (v) => got(v, 's').some((x) => x.p.some((row) => row[0] === m.id));
+  assert.deepEqual([sees(k), sees(c)], [true, false]);
+  const glow = (v) => !!got(v, 'u').at(-1).u.find(([id]) => id === s.id)[1].glow;
+  assert.deepEqual([glow(c), glow(m), glow(k)], [true, false, false]);
+  assert.ok(got(c, 'fx').some((x) => x.k === 'call') && !got(m, 'fx').some((x) => x.k === 'call'));
+});
+
+test('없는 능력, 남의 능력, 이상한 값은 무시한다', () => {
+  const { r, f, p: [c, m] } = setup(['citizen', 'mafia']);
+  for (const a of ['knife', 'gun', '__proto__', 'constructor', undefined, null, 5]) assert.equal(f.act(c, { a }), false);
+  f.act(m, { a: 'knife', to: { x: 1 }, ry: 'a', d: [1, 'x'] });
+  assert.ok(m.pos.every(Number.isFinite));
+  f.use(c, { k: 'hack', id: -1 }); f.use(c, { k: 'hack', id: 'length' }); f.use(c, { k: 'report' }); f.use(c, {});
+  assert.equal(c.chan, null);
+  r.setPhase('night'); assert.equal(f.act(m, { a: 'knife', to: c.id }), false, '밤에는 능력을 쓸 수 없다');
+});
+
+test('역할마다 능력이 있고, 봇은 모든 집에서 기계와 탈출구까지 갈 수 있다', () => {
+  for (const r of Object.values(ROLES)) assert.ok(r.acts.every((a) => ACTS[a]) && r.acts.length <= 4);
+  for (const h of houses) for (const g of [...terminals.map((t) => [t.x + 3.5, t.z + 3.5]), [exit.x, exit.z]]) {
+    const path = findPath(h.home[0], h.home[2], ...g);
+    assert.ok(path && Math.hypot(path.at(-1)[0] - g[0], path.at(-1)[1] - g[1]) < 3, `${h.x},${h.z} → ${g}`);
+  }
+  for (let i = 0; i < 9; i++) { const [x, y, z] = jailSpot(i); assert.ok(!colliders.some((c) => x + 0.85 > c.x0 && x - 0.85 < c.x1 && z + 0.85 > c.z0 && z - 0.85 < c.z1 && y + 5.2 > c.y0 && y + 0.01 < c.y1)); }
+  houses.forEach((h, i) => { const [x, z] = clampHome(i, 0, 0); assert.ok(Math.abs(x - h.x) < 7 && Math.abs(z - h.z) < 7); });
+});

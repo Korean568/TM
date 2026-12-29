@@ -37,6 +37,7 @@
 
   <section id="top">
     <div id="phase"><b></b><span></span><i></i></div>
+    <div id="goal"></div>
     <div id="host-tools"><button id="skip">다음 단계로</button><button id="stop">대기실로</button></div>
     <div id="ghost-note">탈락했습니다. 유령이 되어 구경할 수 있어요.</div>
   </section>
@@ -64,16 +65,24 @@
   </section>
 
   <section id="vote" class="panel">
-    <header><b>누구를 지목할까요?</b><span id="vote-count"></span></header>
+    <header><b id="vote-title">누구를 지목할까요?</b><span id="vote-count"></span></header>
     <div id="ballots"></div>
     <button id="vote-skip" type="button">기권</button>
   </section>
 
+  <div id="hurt"></div>
+  <div id="fight">
+    <div id="hint" role="status"></div>
+    <div id="chan" hidden><b></b><div><i></i></div></div>
+    <button id="use" type="button" hidden><kbd>E</kbd><span></span></button>
+    <div id="hp"><i></i><span></span></div>
+    <div id="acts"></div>
+  </div>
   <div id="stamina" aria-hidden="true"><i></i></div>
   <div id="emotes">
-    <button data-e="1"><kbd>1</kbd>인사</button>
-    <button data-e="2"><kbd>2</kbd>춤</button>
-    <button data-e="3"><kbd>3</kbd>지목</button>
+    <button data-e="1"><kbd>Z</kbd>인사</button>
+    <button data-e="2"><kbd>X</kbd>춤</button>
+    <button data-e="3"><kbd>C</kbd>지목</button>
   </div>
   <button id="jump" aria-label="점프">점프</button>
   <div id="stick"><i></i></div>

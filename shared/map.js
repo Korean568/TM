@@ -220,6 +220,40 @@ for (const s of [-60, 60]) {
   patches.push({ x: s, z: 0, w: 6, d: 80, color: '#d8c08a', tex: 'plain' });
 }
 
+// ── 해킹 기계 5대: 모두 해킹하면 탈출구가 열림 ────────────────
+export const terminals = [[-32, -32], [-32, 32], [32, 32], [0, -78], [78, 0]].map(([x, z], i) => ({ x, z, face: i }));
+for (const { x, z } of terminals) {
+  box(x, 0, z, 5, 0.4, 5, '#3a4152', { tex: 'stud' });
+  box(x, 0.4, z, 2.6, 3.2, 1.6, '#20242e');
+  box(x, 3.6, z, 3.4, 2.4, 1, '#2b3140');
+}
+
+// ── 탈출구 (남쪽 끝) ────────────────────────────────────
+export const exit = { x: 0, z: 84, w: 4.5, d: 3.5 }; // 이 안에 들어가면 탈출
+for (const s of [-1, 1]) box(s * 6, 0, 84, 2, 12, 3, '#4a5168', { tex: 'brick' });
+box(0, 10, 84, 14, 2.4, 3, '#5a6280', { tex: 'brick' });
+
+// ── 감옥 ──────────────────────────────────────────────
+export const jail = { x: 32, z: -32, r: 4.6 };
+{
+  const { x, z } = jail;
+  box(x, 0, z, 11, 0.4, 11, '#686e7b', { tex: 'stud' });
+  for (let k = -5; k <= 5; k += 1.25) for (const s of [-5, 5]) {
+    box(x + k, 0.4, z + s, 0.35, 8.2, 0.35, '#2b2f3a');
+    if (Math.abs(k) < 5) box(x + s, 0.4, z + k, 0.35, 8.2, 0.35, '#2b2f3a');
+  }
+  box(x, 8.6, z, 11, 0.6, 11, '#4a5060', { tex: 'stud' });
+}
+export const jailSpot = (i) => [jail.x + (i % 3 - 1) * 2.6, 0.4, jail.z + (Math.floor(i / 3) % 3 - 1) * 2.6, Math.PI];
+
+// 밤에는 집 안에서만 움직일 수 있음
+export function clampHome(seat, x, z) {
+  const h = houses[seat], [lx, lz] = turn((4 - h.rot) % 4, x - h.x, z - h.z);
+  const c = (v, m) => Math.min(m, Math.max(-m, v));
+  const [wx, wz] = turn(h.rot, c(lx, 6.1), c(lz, 5.1));
+  return [h.x + wx, h.z + wz];
+}
+
 // ── 울타리와 바깥 풍경 (갈 수 없는 곳) ──────────────────────
 for (let k = -HALF; k <= HALF; k += 8) {
   for (const s of [-HALF, HALF]) {

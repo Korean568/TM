@@ -52,10 +52,10 @@ export function buildDress(look, onChange) {
 }
 
 // ── 채팅 ────────────────────────────────────────────
-export function addChat({ sys, name, text, ghost }, color) {
-  const log = $('#log'), p = el('p', sys ? 'sys' : ghost ? 'gh' : '');
+export function addChat({ sys, name, text, ghost, team }, color) {
+  const log = $('#log'), p = el('p', sys ? 'sys' : ghost ? 'gh' : team ? 'maf' : '');
   if (!sys) {
-    const b = el('b', '', `${ghost ? '[유령] ' : ''}${name}: `);
+    const b = el('b', '', `${ghost ? '[유령] ' : team ? '[마피아] ' : ''}${name}: `);
     b.style.color = color;
     p.append(b);
   }
@@ -70,25 +70,25 @@ export function addChat({ sys, name, text, ghost }, color) {
 export function render(s, meId, onVote) {
   const me = s.players.find((p) => p.id === meId);
   const lobby = s.phase === 'lobby', isHost = s.host === meId;
-  const canVote = s.voting && me?.alive && me.playing;
+  const canVote = s.voting && s.canVote, out = !!me && (!me.alive || me.escaped);
   body.toggle('lobby', lobby);
   body.toggle('playing', !lobby);
   body.toggle('host', isHost);
   body.toggle('voting', s.voting);
-  body.toggle('ghost', !!me && !me.alive);
+  body.toggle('ghost', out);
   if (lobby) { body.remove('has-role'); hideRole(); }
 
-  const ghost = me && !me.alive;
-  $('#ghost-note').textContent = me?.playing ? '탈락했습니다. 유령이 되어 구경할 수 있어요.' : '게임이 진행 중이라 구경만 할 수 있어요.';
-  const muted = !s.chat && !ghost;
+  const ghost = out, touch = body.contains('touch');
+  $('#ghost-note').textContent = !me?.playing ? '게임이 진행 중이라 구경만 할 수 있어요.' : `${me.escaped ? '탈출했습니다!' : '죽었습니다.'} ${touch ? '보는 쪽으로 날 수 있어요.' : 'Space로 올라가고 V로 내려가요.'}`;
+  const muted = !s.chat;
   $('#msg').disabled = muted;
   $('#msg').placeholder = muted ? '지금은 채팅할 수 없어요' : ghost ? '유령끼리 채팅' : body.contains('touch') ? '채팅하기' : 'Enter 키를 눌러 채팅';
 
   // 참가자 목록
   $('#players').replaceChildren(...s.players.map((p) => {
-    const li = el('li', `${p.id === meId ? 'me' : ''}${p.alive ? '' : ' out'}`), img = el('img');
+    const li = el('li', `${p.id === meId ? 'me' : ''}${p.alive ? '' : ' out'}${p.team === '마피아' ? ' maf' : ''}`), img = el('img');
     img.src = portrait(p.look); img.alt = '';
-    const tag = !p.online ? ['끊김'] : !p.playing ? ['관전'] : !p.alive ? ['탈락'] : p.id === s.host ? ['방장', 'h'] : p.bot ? ['봇'] : [''];
+    const tag = !p.online ? ['끊김'] : !p.playing ? ['관전'] : p.role ? [p.role] : p.escaped ? ['탈출'] : p.jailed ? ['체포', 'j'] : !p.alive ? ['탈락'] : p.id === s.host ? ['방장', 'h'] : p.bot ? ['봇'] : [''];
     li.append(img, el('span', 'n', p.name), el('small', tag[1] ?? '', tag[0]));
     return li;
   }));
@@ -103,10 +103,11 @@ export function render(s, meId, onVote) {
 
   // 투표
   if (s.voting) {
-    const list = s.players.filter((p) => p.playing && p.alive), count = {};
-    for (const t of Object.values(s.votes)) count[t] = (count[t] ?? 0) + 1;
+    const list = s.ballot.map((id) => s.players.find((p) => p.id === id)).filter(Boolean), count = {};
+    if (!s.secret) for (const t of Object.values(s.votes)) count[t] = (count[t] ?? 0) + 1; // 마피아끼리만 표가 보임
+    $('#vote-title').textContent = !s.secret ? '누구를 죽일까요?' : list.some((p) => p.jailed) ? '체포된 사람 중에서 고르세요' : '누구를 지목할까요?';
     const mine = s.votes[meId];
-    $('#vote-count').textContent = `${Object.keys(s.votes).length} / ${list.length}명 투표`;
+    $('#vote-count').textContent = `${s.voted} / ${s.voters}명 투표`;
     // 누르는 도중에 버튼이 바뀌지 않도록 있는 버튼은 다시 씁니다.
     const box = $('#ballots'), old = new Map([...box.children].map((b) => [b.dataset.id, b]));
     for (const p of list) {
@@ -136,7 +137,7 @@ export function render(s, meId, onVote) {
 let lastTick = -1;
 export function renderTimer(s, left) {
   const box = $('#phase');
-  box.children[0].textContent = s.phase === 'night' || s.phase === 'day' ? `${s.day}일째 ${s.label}` : s.label;
+  box.children[0].textContent = s.label;
   if (s.phase === 'lobby') {
     box.children[1].textContent = `${s.players.length}/${s.max}`;
     box.children[2].style.transform = 'scaleX(0)';
@@ -162,11 +163,11 @@ export function announce(title, sub) {
 }
 
 // ── 역할 카드 ────────────────────────────────────────
-export function setRole(role) {
+export function setRole(role, mates = []) {
   body.add('has-role');
   $('#role-team').textContent = role.team && role.team !== '미정' ? `${role.team} 팀` : '';
   $('#role-name').textContent = role.name;
-  $('#role-desc').textContent = role.desc;
+  $('#role-desc').textContent = role.desc + (mates.length ? ` 같은 팀: ${mates.join(', ')}` : '');
   $('#card').style.setProperty('--role', role.color);
 }
 export function showRole() { $('#role').classList.remove('flip'); $('#role').classList.add('on'); }

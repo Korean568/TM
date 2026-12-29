@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { LOOK } from 'shared/avatar.js';
 import { animChar, newMotion } from './motion.js';
+import { makeProp } from './props.js';
+import { ACTIONS, HOLDS } from './moves.js';
 
 const BUFFER = 170; // 남의 움직임은 이만큼 늦게 그려서 끊김 없이 이어 붙임 (낚시 게임과 같은 값)
 
@@ -84,6 +86,17 @@ function hatParts(i, ghost) {
   return g;
 }
 
+const glowTex = () => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,235,140,1)'); r.addColorStop(0.4, 'rgba(255,214,70,.6)'); r.addColorStop(1, 'rgba(255,200,40,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+};
+const haloMat = new THREE.SpriteMaterial({ map: glowTex(), transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+const beamGeo = new THREE.CylinderGeometry(0.7, 0.7, 60, 10, 1, true);
+const beamMat = new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.35, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide });
+
 export class Character {
   constructor(scene, look) {
     this.scene = scene;
@@ -96,7 +109,37 @@ export class Character {
     this.buf = [];
     this.ghost = false;
     this.debris = null;
+    this.hold = null; this.action = null; this.busy = null; this.busyT = 0; this.holdK = 0;
     this.setLook(look);
+  }
+
+  // 손에 든 물건
+  setHold(kind) {
+    if (kind === this.hold && this.prop?.parent === this.armR) return;
+    this.hold = kind;
+    this.prop?.removeFromParent();
+    this.prop = kind ? makeProp[kind]() : null;
+    if (this.prop) { this.prop.position.set(0, -1.85, 0); this.armR.add(this.prop); }
+  }
+
+  // 한 번 하고 끝나는 동작 (휘두르기, 쏘기, 마시기 …)
+  act(name) { if (ACTIONS[name]) { this.action = { name, t: 0 }; this.item(ACTIONS[name].item); } }
+  item(kind) { // 잠깐 드는 물건
+    this.extra?.removeFromParent();
+    this.extra = kind ? makeProp[kind]() : null;
+    if (this.extra) { this.extra.position.set(0, -1.9, 0.2); this.armR.add(this.extra); }
+    if (this.prop) this.prop.visible = !kind;
+  }
+
+  // 빛나게 하기 (지원 요청): 벽 너머로도 보임
+  setGlow(on) {
+    if (!!this.halo === on) return;
+    if (!on) { this.root.remove(this.halo); this.halo = null; return; }
+    this.halo = new THREE.Group();
+    const s = new THREE.Sprite(haloMat); s.scale.set(11, 13, 1); s.position.y = 3;
+    const beam = new THREE.Mesh(beamGeo, beamMat); beam.position.y = 30;
+    this.halo.add(s, beam);
+    this.root.add(this.halo);
   }
 
   setLook(look, ghost = this.ghost) {
@@ -105,6 +148,7 @@ export class Character {
     this.lookKey = key;
     this.look = look; this.ghost = ghost;
     this.body.clear();
+    this.extra = null;
     const skin = mat(LOOK.skin[look.skin], ghost), shirt = mat(LOOK.shirt[look.shirt], ghost), pants = mat(LOOK.pants[look.pants], ghost);
     // 관절 6개: 허리(waist) · 목(head) · 어깨 2 · 엉덩이 2
     this.waist = new THREE.Group();
@@ -138,6 +182,7 @@ export class Character {
     hat.position.y = 0.6;
     this.head.add(face, hat);
     this.body.traverse((o) => { if (o.isMesh && o !== face) { o.castShadow = !ghost; o.receiveShadow = !ghost; } });
+    if (this.prop) this.armR.add(this.prop);
   }
 
   place([x, y, z, ry]) {
@@ -171,6 +216,18 @@ export class Character {
   animate(dt) {
     this.t += dt;
     animChar(this, dt, this);
+    // 걷기 동작 위에 무기 자세와 공격 동작을 덮어씀
+    this.holdK += ((this.hold && HOLDS[this.hold] ? 1 : 0) - this.holdK) * Math.min(1, dt * 12);
+    if (this.hold && HOLDS[this.hold]) HOLDS[this.hold](this, this.holdK, this.t);
+    if (this.busy) { this.busyT += dt; ACTIONS[this.busy]?.pose(this, this.busyT, this.t); }
+    if (this.action) {
+      const a = ACTIONS[this.action.name];
+      this.action.t += dt;
+      a.pose(this, this.action.t, this.t);
+      if (this.action.t >= a.time) { this.action = null; this.item(null); }
+    }
+    if (this.block) ACTIONS.block.pose(this, 1, this.t);
+    if (this.halo) this.halo.children[0].material.opacity = 0.75 + Math.sin(this.t * 7) * 0.2;
     if (this.ghost) this.body.position.y += 0.5 + Math.sin(this.t * 2) * 0.2;
   }
 

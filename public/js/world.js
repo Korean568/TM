@@ -1,6 +1,6 @@
 // 마을 그리기: 블록, 하늘, 낮밤 조명
 import * as THREE from 'three';
-import { boxes, patches, houses, lamps, graves, clocks, colliders, HALF } from 'shared/map.js';
+import { boxes, patches, houses, lamps, graves, clocks, colliders, terminals, exit, HALF } from 'shared/map.js';
 
 const SKY = {
   day: { top: '#2f8df5', low: '#cdeaff', sun: '#fff2d8', sunI: 2.9, hemi: 1.7, hemiSky: '#e6f3ff', hemiLow: '#8fae7c', near: 90, far: 330, glow: 0.25, stars: 0 },
@@ -237,8 +237,37 @@ export class World {
       scene.add(root);
       return { root, s };
     });
+    // 잠긴 집 문
+    const doorMat = new THREE.MeshLambertMaterial({ color: '#6b4226', map: maps.plank }), knobMat = new THREE.MeshLambertMaterial({ color: '#ffd43b' });
+    this.doors = new THREE.Group();
+    for (const { x, z, rot } of houses) {
+      const g = new THREE.Group(), d = new THREE.Mesh(cube, doorMat), k = new THREE.Mesh(cube, knobMat);
+      d.scale.set(5, 7, 0.5); d.position.set(0, 3.9, 6.5); k.scale.setScalar(0.45); k.position.set(1.8, 3.6, 6.2);
+      g.add(d, k); g.position.set(x, 0, z); g.rotation.y = (rot * Math.PI) / 2;
+      this.doors.add(g);
+    }
+    scene.add(this.doors);
+
+    // 해킹 기계 화면
+    this.screens = terminals.map(({ x, z }) => {
+      const s = textPlane(3, 2, 64), back = new THREE.Mesh(s.mesh.geometry, s.mesh.material = new THREE.MeshBasicMaterial({ map: s.t }));
+      s.mesh.position.set(x, 4.8, z + 0.52); back.position.set(x, 4.8, z - 0.52); back.rotation.y = Math.PI;
+      scene.add(s.mesh, back);
+      return s;
+    });
+    // 탈출구
+    this.gate = new THREE.Mesh(cube, new THREE.MeshBasicMaterial({ color: '#e03131', transparent: true, opacity: 0.85 }));
+    this.gate.scale.set(10, 10, 0.8); this.gate.position.set(exit.x, 5, exit.z);
+    this.beacon = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 120, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#69db7c', transparent: true, opacity: 0.3, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+    this.beacon.position.set(exit.x, 60, exit.z);
+    this.exitSign = textPlane(9, 1.9, 40);
+    this.exitSign.mesh.position.set(exit.x, 11.2, exit.z - 1.55); this.exitSign.mesh.rotation.y = Math.PI;
+    scene.add(this.gate, this.beacon, this.exitSign.mesh);
+
     this.setNames([]);
     this.setSky('dusk', true);
+    this.setLocked(false);
+    this.setHack(terminals.map(() => 0), false);
   }
 
   write(s, bg, fg, text) {
@@ -265,6 +294,17 @@ export class World {
       root.visible = !!p;
       if (p) this.write(s, '#9aa1ae', '#2b2f3a', p.name);
     });
+  }
+
+  setLocked(on) { this.doors.visible = on; }
+
+  setHack(hack, open) {
+    const key = JSON.stringify([hack.map((h) => Math.floor(h * 100)), open]);
+    if (key === this.hackKey) return;
+    this.hackKey = key;
+    this.screens.forEach((s, i) => { const h = hack[i] ?? 0; this.write(s, h >= 1 ? '#1c7d3a' : '#101a2c', h >= 1 ? '#ffffff' : '#74e08a', h >= 1 ? '완료' : `${Math.floor(h * 100)}%`); });
+    this.write(this.exitSign, open ? '#2fb457' : '#7a1f25', '#ffffff', open ? '탈출구 열림' : '탈출구 잠김');
+    this.gate.visible = !open; this.beacon.visible = open;
   }
 
   setSky(mode, instant = false) {

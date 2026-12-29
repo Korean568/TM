@@ -91,17 +91,28 @@ test('15명이 접속해서 투표하고, 탈락한 사람은 유령이 된다',
   a.send({ t: 'start' });
   await Promise.all(roles);
   await a.wait((m) => m.t === 'state' && m.phase === 'night');
-  others[0].send({ t: 'chat', text: '밤에 말하기' });
-  await others[0].wait((m) => m.t === 'chat' && m.sys);
-  assert.ok(!a.log.some((m) => m.text === '밤에 말하기'));
+  const roleOf = (c) => c.log.find((m) => m.t === 'role');
+  const maf = all.filter((c) => roleOf(c).role.team === '마피아'), civ = all.filter((c) => roleOf(c).role.team === '시민');
+  assert.deepEqual(all.map((c) => roleOf(c).key).sort(), ['citizen', 'citizen', 'citizen', 'killer', 'mafia', 'mafia', 'mafia', 'medic', 'mp', 'police', 'police', 'police', 'sheriff', 'soldier', 'spy'], '15명일 때 역할');
+  assert.ok(maf.every((c) => roleOf(c).mates.length === 4) && civ.every((c) => !roleOf(c).mates.length), '마피아끼리만 서로 안다');
   assert.ok(all.every((c) => c.log.filter((m) => m.t === 'role').length === 1), '역할은 본인 것만 받는다');
+  assert.ok(all.every((c) => c.state.players.every((p) => !p.role)), '남의 역할은 보이지 않는다');
+  civ[0].send({ t: 'chat', text: '밤에 말하기' });
+  await civ[0].wait((m) => m.t === 'chat' && m.sys);
+  maf[0].send({ t: 'chat', text: '누구 죽일까' });
+  await maf[1].wait((m) => m.t === 'chat' && m.text === '누구 죽일까');
+  assert.ok(!all.some((c) => c.log.some((m) => m.text === '밤에 말하기')));
+  assert.ok(!civ.some((c) => c.log.some((m) => m.text === '누구 죽일까')), '마피아 채팅은 시민에게 안 보인다');
+  assert.deepEqual([maf[0].state.canVote, civ[0].state.canVote, civ[0].state.voting], [true, false, false]);
 
-  const died = a.wait((m) => m.t === 'died');
+  const died = a.wait((m) => m.t === 'died'), alone = a.state.players.length;
+  assert.equal(alone, 15);
   await a.wait((m) => m.t === 'state' && m.phase === 'vote');
   for (const c of all) c.send({ t: 'vote', target: victim.me.id });
   assert.equal((await died).id, victim.me.id);
 
   await victim.wait((m) => m.t === 'state' && !m.players.find((p) => p.id === victim.me.id).alive);
+  assert.ok(a.state.votes && Object.keys(a.state.votes).every((id) => id === a.me.id), '남이 누구를 찍었는지는 안 보인다');
   a.log.length = 0;
   victim.send({ t: 'chat', text: '유령 채팅' });
   await victim.wait((m) => m.text === '유령 채팅');
@@ -146,7 +157,8 @@ test('봇과 함께 한 판이 끝까지 가고 대기실로 돌아온다', asyn
   await c.wait((m) => m.t === 'state' && m.players.length === 15);
   c.send({ t: 'start' });
   await c.wait((m) => m.t === 'state' && m.phase === 'end', 40000);
-  assert.ok(c.state.players.filter((p) => p.alive).length <= 2);
+  assert.ok(['시민', '마피아'].includes(c.state.winner.team));
+  assert.ok(c.state.players.every((p) => p.role), '끝나면 모두의 역할을 공개한다');
   const lobby = await c.wait((m) => m.t === 'state' && m.phase === 'lobby');
   assert.ok(lobby.players.every((p) => p.alive));
   c.ws.close();
