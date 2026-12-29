@@ -210,7 +210,7 @@ button:disabled { cursor: default; }
   .invite { grid-template-columns: auto 1fr; gap: 6px 14px; }
   #copy { grid-column: 1 / -1; }
   #menu h1 { left: 0; right: 0; top: 2.5vh; text-align: center; font-size: 46px; -webkit-text-stroke-width: 9px; }
-  #join { right: 50%; transform: translateX(50%); top: auto; bottom: calc(10px + var(--safe-b)); width: min(400px, calc(100vw - 20px)); max-height: calc(100vh - 80px); padding: 14px; gap: 10px; }
+  #join { right: 50%; transform: translateX(50%); top: auto; bottom: calc(10px + var(--safe-b)); width: min(400px, calc(100vw - 20px)); max-height: calc(100vh - 20px); padding: 14px; gap: 10px; }
 }
 @media (max-height: 520px) {
   #log { height: 84px; }
