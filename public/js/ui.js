@@ -16,6 +16,14 @@ export function el(tag, cls, text) {
 // 글이 바뀌었을 때만 고침. 매 프레임 다시 쓰면 구글 번역이 처음부터 다시 번역함
 const texts = new WeakMap();
 export function put(e, t) { if (texts.get(e) !== t) { texts.set(e, t); e.textContent = t; } }
+// 자주 바뀌는 숫자는 따로 두고 번역하지 않음 (숫자가 바뀔 때마다 구글 번역에 요청이 가서 막힘)
+const nums = new WeakMap(); // 상자 → 숫자 칸
+export function putNum(e, t, num = '') {
+  if (!t) { if (e.firstChild) e.replaceChildren(); return; }
+  let [a, n] = nums.get(e) ?? [];
+  if (n?.parentNode !== e) { a = el('span'); n = el('span'); n.translate = false; e.replaceChildren(a, ' ', n); nums.set(e, [a, n]); }
+  put(a, t); put(n, String(num));
+}
 
 // ── 스킨 고르기 ──────────────────────────────────────
 export function buildSkins(look, onChange) {
@@ -54,7 +62,7 @@ export function render(s, meId, onVote) {
   if (lobby) { body.remove('has-role'); hideRole(); }
 
   const ghost = out, touch = body.contains('touch');
-  $('#ghost-note').textContent = !me?.playing ? 'A game is running, so you can only watch.' : `${me.escaped ? 'You escaped!' : 'You died.'} ${touch ? 'You fly where you look.' : 'Fly up with Space and down with V.'}`;
+  put($('#ghost-note'), !me?.playing ? 'A game is running, so you can only watch.' : `${me.escaped ? 'You escaped!' : 'You died.'} ${touch ? 'You fly where you look.' : 'Fly up with Space and down with V.'}`);
   const muted = !s.chat;
   $('#msg').disabled = muted;
   $('#msg').placeholder = muted ? "You can't chat right now" : ghost ? 'Chat with ghosts' : body.contains('touch') ? 'Chat' : 'Press Enter to chat';
@@ -71,18 +79,18 @@ export function render(s, meId, onVote) {
   // 대기실
   const need = s.min - s.players.length;
   $('#start').disabled = need > 0;
-  $('#start').textContent = need > 0 ? `Need ${need} more players` : `Start game (${s.players.length})`;
+  put($('#start'), need > 0 ? `Need ${need} more players` : `Start game (${s.players.length})`);
   $('#bot-plus').disabled = s.players.length >= s.max;
   $('#bot-minus').disabled = !s.players.some((p) => p.bot);
-  $('#lobby-note').textContent = isHost ? '' : 'Waiting for the host to start';
+  put($('#lobby-note'), isHost ? '' : 'Waiting for the host to start');
 
   // 투표
   if (s.voting) {
     const list = s.ballot.map((id) => s.players.find((p) => p.id === id)).filter(Boolean), count = {};
     if (!s.secret) for (const t of Object.values(s.votes)) count[t] = (count[t] ?? 0) + 1; // 마피아끼리만 표가 보임
-    $('#vote-title').textContent = !s.secret ? 'Who should die?' : list.some((p) => p.jailed) ? 'Choose from the arrested' : 'Who do you suspect?';
+    put($('#vote-title'), !s.secret ? 'Who should die?' : list.some((p) => p.jailed) ? 'Choose from the arrested' : 'Who do you suspect?');
     const mine = s.votes[meId];
-    $('#vote-count').textContent = `${s.voted} / ${s.voters} voted`;
+    put($('#vote-count'), `${s.voted} / ${s.voters} voted`);
     // 누르는 도중에 버튼이 바뀌지 않도록 있는 버튼은 다시 씁니다.
     const box = $('#ballots'), old = new Map([...box.children].map((b) => [b.dataset.id, b]));
     for (const p of list) {
@@ -99,12 +107,12 @@ export function render(s, meId, onVote) {
       b.disabled = !canVote;
       b.classList.toggle('mine', mine === p.id);
       const c = b.querySelector('.c');
-      c.textContent = count[p.id] ?? ''; c.hidden = !count[p.id];
+      put(c, count[p.id] ?? ''); c.hidden = !count[p.id];
     }
     old.forEach((b) => b.remove());
     const skip = $('#vote-skip');
     skip.disabled = !canVote;
-    skip.textContent = count.skip ? `Skip ${count.skip}` : 'Skip';
+    put(skip, count.skip ? `Skip ${count.skip}` : 'Skip');
     skip.classList.toggle('mine', mine === 'skip');
   } else $('#ballots').replaceChildren();
 }
@@ -114,13 +122,13 @@ export function renderTimer(s, left) {
   const box = $('#phase');
   put(box.children[0], ['day', 'night'].includes(s.phase) ? `${s.label} ${s.day}` : s.label);
   if (s.phase === 'lobby') {
-    box.children[1].textContent = `${s.players.length}/${s.max}`;
+    put(box.children[1], `${s.players.length}/${s.max}`);
     box.children[2].style.transform = 'scaleX(0)';
     box.classList.remove('hurry');
     return;
   }
   const sec = Math.ceil(left / 1000);
-  box.children[1].textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  put(box.children[1], `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
   box.children[2].style.transform = `scaleX(${Math.min(1, left / s.total)})`;
   const hurry = sec <= 5 && s.total > 9000;
   box.classList.toggle('hurry', hurry);
@@ -131,7 +139,7 @@ export function renderTimer(s, left) {
 let announceTimer;
 export function announce(title, sub) {
   const a = $('#announce');
-  a.children[0].textContent = title; a.children[1].textContent = sub;
+  put(a.children[0], title); put(a.children[1], sub);
   a.classList.add('on');
   clearTimeout(announceTimer);
   announceTimer = setTimeout(() => a.classList.remove('on'), 3400);

@@ -8,7 +8,7 @@ import { sweep } from './world.js';
 import { makeProp } from './props.js';
 import { HEAL_STEPS, healStep } from './moves.js';
 import { sound } from './sound.js';
-import { $, el, put } from './ui.js';
+import { $, el, put, putNum } from './ui.js';
 
 const HP_NONE = { hp: 0, max: 100, cd: {}, charge: {}, fast: 0, slow: 0, cola: 0, inv: 0, mask: 0, block: 0, chan: null };
 const cube = new THREE.BoxGeometry(1, 1, 1);
@@ -61,6 +61,7 @@ export class Act {
     $('#acts').replaceChildren(...this.acts.map((a) => {
       const b = el('button'); b.type = 'button'; b.dataset.a = a;
       b.append(el('kbd', '', this.keys[a]), el('span', 'n', ACTS[a].name), el('span', 'c'), el('i'));
+      b.children[0].translate = b.children[2].translate = false;
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.use(a); });
       return b;
     }));
@@ -165,7 +166,7 @@ export class Act {
   }
 
   hint(text) {
-    $('#hint').textContent = text; $('#hint').classList.add('on');
+    put($('#hint'), text); $('#hint').classList.add('on');
     clearTimeout(this.hintT); this.hintT = setTimeout(() => $('#hint').classList.remove('on'), 1600);
   }
 
@@ -345,12 +346,12 @@ export class Act {
     document.body.classList.toggle('acting', on && !!s.act && !jailed);
     // 체력
     $('#hp i').style.transform = `scaleX(${me.max ? me.hp / me.max : 0})`;
-    $('#hp span').textContent = `${me.hp} / ${me.max}`;
+    put($('#hp span'), `${me.hp} / ${me.max}`);
     // 능력 버튼
     for (const b of $('#acts').children) {
       const a = b.dataset.a, left = this.left(me.cd[a] ?? 0), total = (this.role.cd?.[a] ?? ACTS[a].cd) * 1000, n = ACTS[a].charges ? me.charge[a] : null;
       b.classList.toggle('off', left > 0 || n === 0);
-      b.children[2].textContent = left > 950 ? Math.ceil(left / 1000) : n ?? '';
+      put(b.children[2], String(left > 950 ? Math.ceil(left / 1000) : n ?? ''));
       b.children[2].classList.toggle('num', left <= 950 && n !== null);
       b.children[3].style.transform = `scaleY(${Math.min(1, left / total)})`;
     }
@@ -363,22 +364,22 @@ export class Act {
     box.hidden = !ch;
     if (ch) {
       const past = (now - this.chanAt) / 1000, k = ch.k === 'hack' ? this.w.hack[ch.to] ?? 0 : 1 - this.left(ch.left) / ch.total;
-      put(box.children[0], ch.k === 'hack' ? `Hacking ${Math.floor(k * 100)}%` : ch.k === 'arrest' ? 'Arresting' : HEAL_STEPS[healStep(past)]);
+      putNum(box.children[0], ch.k === 'hack' ? 'Hacking' : ch.k === 'arrest' ? 'Arresting' : HEAL_STEPS[healStep(past)], ch.k === 'hack' ? `${Math.floor(k * 100)}%` : '');
       box.lastElementChild.firstElementChild.style.transform = `scaleX(${k})`;
     }
     // 목표
     const done = this.w.hack.filter((h) => h >= 1).length, goal = $('#goal');
-    let text = '';
+    let text = '', num = '';
     if (s.phase === 'lobby' || s.phase === 'end' || s.phase === 'reveal') text = '';
     else if (this.out) {
       const left = this.deadInfo?.revive ? Math.ceil((this.deadInfo.revive - (now - this.deadInfo.at)) / 1000) : 0;
-      text = left > 0 && s.phase === 'day' ? `You come back in ${left}s` : '';
+      if (left > 0 && s.phase === 'day') { text = 'You come back in'; num = `${left}s`; }
     } else if (jailed) text = 'You were arrested. You face a vote in the morning';
     else if (s.phase === 'night') text = this.isMafia ? 'Choose who dies tonight' : 'Your door is locked. You are healing';
-    else if (s.phase === 'day') text = this.isMafia ? `Kill the whole Civilian team (hacked ${done}/5)` : this.w.open ? 'Get out through the south exit!' : `Hack the machines (${done}/5)`;
-    if (this.left(me.inv)) text = `Invisible ${Math.ceil(this.left(me.inv) / 1000)}s`;
-    else if (this.left(me.mask)) text = `Disguised ${Math.ceil(this.left(me.mask) / 1000)}s`;
-    put(goal, text);
+    else if (s.phase === 'day') { text = this.isMafia ? 'Kill the whole Civilian team. Hacked:' : this.w.open ? 'Get out through the south exit!' : 'Hack the machines'; if (this.isMafia || !this.w.open) num = `${done}/5`; }
+    if (this.left(me.inv)) { text = 'Invisible'; num = `${Math.ceil(this.left(me.inv) / 1000)}s`; }
+    else if (this.left(me.mask)) { text = 'Disguised'; num = `${Math.ceil(this.left(me.mask) / 1000)}s`; }
+    putNum(goal, text, num);
     this.markers(on || this.out);
   }
 
