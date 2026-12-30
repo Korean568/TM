@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import { ACTS, HACK_RANGE, USE_RANGE } from 'shared/acts.js';
 import { terminals, exit, jail, clampHome } from 'shared/map.js';
-import { Character } from './character.js';
+import { Character, drop } from './character.js';
 import { sweep } from './world.js';
 import { makeProp } from './props.js';
 import { HEAL_STEPS, healStep } from './moves.js';
 import { sound } from './sound.js';
-import { $, el } from './ui.js';
+import { $, el, put } from './ui.js';
 
 const HP_NONE = { hp: 0, max: 100, cd: {}, charge: {}, fast: 0, slow: 0, cola: 0, inv: 0, mask: 0, block: 0, chan: null };
 const cube = new THREE.BoxGeometry(1, 1, 1);
@@ -43,7 +43,7 @@ export class Act {
 
   get state() { return this.getGame()?.state; }
   get mine() { const g = this.getGame(); return g?.state?.players.find((p) => p.id === g.me); }
-  get isMafia() { return this.role?.team === '마피아'; }
+  get isMafia() { return this.role?.team === 'Mafia'; }
   get out() { const m = this.mine; return !!m && (!m.alive || m.escaped); }
   get canAct() { return !!this.state?.act && !!this.role && !this.out && !this.me.jailed; }
   left(ms) { return Math.max(0, ms - (performance.now() - this.meAt)); }
@@ -93,9 +93,9 @@ export class Act {
       target = r.target; msg.d = r.point.toArray();
       c.ry = Math.atan2(r.point.x - c.pos.x, r.point.z - c.pos.z);
     } else if (A.aim) target = this.closest(A.range + 1, foe);
-    else if (a === 'arrest') { target = this.closest(A.range, foe); if (!target) return this.hint('체포할 사람 가까이로 가세요'); } else if (a === 'heal') {
+    else if (a === 'arrest') { target = this.closest(A.range, foe); if (!target) return this.hint('Get closer to the person you want to arrest'); } else if (a === 'heal') {
       target = this.closest(A.range, (x) => this.stat.get(x.id)?.hp);
-      if (!target && this.me.hp >= this.me.max) return this.hint('다친 사람 가까이로 가세요');
+      if (!target && this.me.hp >= this.me.max) return this.hint('Get closer to someone who is hurt');
     }
     if (target && a !== 'gun') c.ry = Math.atan2(target.root.position.x - c.pos.x, target.root.position.z - c.pos.z);
     if (target) msg.to = target.id;
@@ -142,12 +142,12 @@ export class Act {
   nearby() {
     if (!this.canAct) return null;
     const p = this.controls.pos, at = (o) => Math.hypot(p.x - o.pos[0], p.z - o.pos[2]);
-    if (this.me.chan?.k === 'hack') return { k: 'stop', text: '해킹 멈추기' };
+    if (this.me.chan?.k === 'hack') return { k: 'stop', text: 'Stop hacking' };
     if (this.me.chan) return null;
-    if (this.role.key === 'citizen') { const g = this.w.guns.find((o) => at(o) < USE_RANGE - 1.5); if (g) return { k: 'gun', id: g.id, text: '총 줍기' }; }
+    if (this.role.key === 'citizen') { const g = this.w.guns.find((o) => at(o) < USE_RANGE - 1.5); if (g) return { k: 'gun', id: g.id, text: 'Pick up the gun' }; }
     const b = this.w.bodies.find((o) => !o.found && at(o) < USE_RANGE - 1);
-    if (b) return { k: 'report', id: b.id, text: '시체 신고' };
-    if (!this.isMafia) { const i = terminals.findIndex((t, n) => this.w.hack[n] < 1 && Math.hypot(p.x - t.x, p.z - t.z) < HACK_RANGE - 0.3); if (i >= 0) return { k: 'hack', id: i, text: '해킹하기' }; }
+    if (b) return { k: 'report', id: b.id, text: 'Report the body' };
+    if (!this.isMafia) { const i = terminals.findIndex((t, n) => this.w.hack[n] < 1 && Math.hypot(p.x - t.x, p.z - t.z) < HACK_RANGE - 0.3); if (i >= 0) return { k: 'hack', id: i, text: 'Hack' }; }
     return null;
   }
   interact() {
@@ -205,10 +205,10 @@ export class Act {
   syncWorld() {
     const sync = (map, list, make, set) => {
       for (const o of list) { let m = map.get(o.id); if (!m) { m = make(o); map.set(o.id, m); } set?.(m, o); }
-      for (const [id, m] of map) if (!list.some((o) => o.id === id)) { if (m.dispose) m.dispose(); else this.scene.remove(m); map.delete(id); }
+      for (const [id, m] of map) if (!list.some((o) => o.id === id)) { if (m instanceof Character) m.dispose(); else drop(m); map.delete(id); }
     };
     sync(this.bodies, this.w.bodies, (o) => { // 쓰러진 사람
-      const p = this.state?.players.find((q) => q.id === o.pid), c = new Character(this.scene, p?.look ?? { skin: 0, shirt: 0, pants: 0, hat: 0, face: 2 });
+      const p = this.state?.players.find((q) => q.id === o.pid), c = new Character(this.scene, p?.look ?? { skin: 0 });
       c.animate(0.016);
       c.armR.rotation.set(-0.3, 0, -1.1); c.armL.rotation.set(0.2, 0, 1.4); c.legR.rotation.z = -0.35; c.legL.rotation.set(0.25, 0, 0.2);
       c.root.rotation.set(0, o.pos[3], 0); c.body.rotation.x = -Math.PI / 2; c.body.position.set(0, 0.55, 2.5);
@@ -264,7 +264,7 @@ export class Act {
       case 'throw': c.act('throw'); say(sound.swing); break;
       case 'drink': c.act(m.a); say(sound.drink); break;
       case 'whistle': c.act('whistle'); say(sound.whistle); break;
-      case 'call': c.act('call'); sound.call(); this.hint(me ? '시민팀에게 내가 빛나 보입니다' : `${c.nameTag.textContent} 님이 지원을 요청했어요`); break;
+      case 'call': c.act('call'); sound.call(); this.hint(me ? 'You now glow for the Civilian team' : `${c.nameTag.textContent} called for backup`); break;
       case 'poof': this.poof(m.pos ? { x: m.pos[0], y: m.pos[1], z: m.pos[2] } : pos); break;
       case 'clone': { // 분신은 앞으로 달려가고 본체는 투명해짐
         const p = g.state.players.find((q) => q.id === m.id), d = this.makeChar({ ...p, name: c.nameTag.textContent, look: c.look });
@@ -329,13 +329,13 @@ export class Act {
     // E 안내
     const n = on ? this.nearby() : null, use = $('#use');
     use.hidden = !n;
-    if (n) use.lastElementChild.textContent = n.text;
+    if (n) put(use.lastElementChild, n.text);
     // 붙어 있는 동안의 진행
     const ch = on ? me.chan : null, box = $('#chan');
     box.hidden = !ch;
     if (ch) {
       const past = (now - this.chanAt) / 1000, k = ch.k === 'hack' ? this.w.hack[ch.to] ?? 0 : 1 - this.left(ch.left) / ch.total;
-      box.children[0].textContent = ch.k === 'hack' ? `해킹 중 ${Math.floor(k * 100)}%` : ch.k === 'arrest' ? '체포 중' : HEAL_STEPS[healStep(past)];
+      put(box.children[0], ch.k === 'hack' ? `Hacking ${Math.floor(k * 100)}%` : ch.k === 'arrest' ? 'Arresting' : HEAL_STEPS[healStep(past)]);
       box.lastElementChild.firstElementChild.style.transform = `scaleX(${k})`;
     }
     // 목표
@@ -344,13 +344,13 @@ export class Act {
     if (s.phase === 'lobby' || s.phase === 'end' || s.phase === 'reveal') text = '';
     else if (this.out) {
       const left = this.deadInfo?.revive ? Math.ceil((this.deadInfo.revive - (now - this.deadInfo.at)) / 1000) : 0;
-      text = left > 0 && s.phase === 'day' ? `${left}초 뒤에 되살아납니다` : '';
-    } else if (jailed) text = '체포됐습니다. 아침에 투표를 받습니다';
-    else if (s.phase === 'night') text = this.isMafia ? '오늘 밤 죽일 사람을 고르세요' : '집 문이 잠겼습니다. 체력이 회복됩니다';
-    else if (s.phase === 'day') text = this.isMafia ? `시민팀을 모두 죽이세요 (해킹 ${done}/5)` : this.w.open ? '남쪽 끝 탈출구로 나가세요!' : `기계를 해킹하세요 (${done}/5)`;
-    if (this.left(me.inv)) text = `투명 상태 ${Math.ceil(this.left(me.inv) / 1000)}초`;
-    else if (this.left(me.mask)) text = `변장 중 ${Math.ceil(this.left(me.mask) / 1000)}초`;
-    if (goal.textContent !== text) goal.textContent = text;
+      text = left > 0 && s.phase === 'day' ? `You come back in ${left}s` : '';
+    } else if (jailed) text = 'You were arrested. You face a vote in the morning';
+    else if (s.phase === 'night') text = this.isMafia ? 'Choose who dies tonight' : 'Your door is locked. You are healing';
+    else if (s.phase === 'day') text = this.isMafia ? `Kill the whole Civilian team (hacked ${done}/5)` : this.w.open ? 'Get out through the south exit!' : `Hack the machines (${done}/5)`;
+    if (this.left(me.inv)) text = `Invisible ${Math.ceil(this.left(me.inv) / 1000)}s`;
+    else if (this.left(me.mask)) text = `Disguised ${Math.ceil(this.left(me.mask) / 1000)}s`;
+    put(goal, text);
     this.markers(on || this.out);
   }
 
@@ -358,9 +358,9 @@ export class Act {
   markers(on) {
     const s = this.state, list = [];
     if (on && s.phase === 'day') {
-      if (!this.isMafia || this.out) terminals.forEach((t, i) => { if (this.w.hack[i] < 1) list.push([`t${i}`, t.x, 8, t.z, '해킹', '']); });
-      if (this.w.open) list.push(['exit', exit.x, 14, exit.z, '탈출구', 'go']);
-      if (this.role?.key === 'citizen') for (const g of this.w.guns) list.push([g.id, g.pos[0], g.pos[1] + 5, g.pos[2], '총', 'gun']);
+      if (!this.isMafia || this.out) terminals.forEach((t, i) => { if (this.w.hack[i] < 1) list.push([`t${i}`, t.x, 8, t.z, 'Hack', '']); });
+      if (this.w.open) list.push(['exit', exit.x, 14, exit.z, 'Exit', 'go']);
+      if (this.role?.key === 'citizen') for (const g of this.w.guns) list.push([g.id, g.pos[0], g.pos[1] + 5, g.pos[2], 'Gun', 'gun']);
       for (const b of this.w.bodies) if (b.found) list.push([b.id, b.pos[0], b.pos[1] + 4, b.pos[2], b.name, 'body']);
     }
     const v = new THREE.Vector3();

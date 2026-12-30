@@ -32,16 +32,11 @@ button:disabled { cursor: default; }
 .in-menu #menu { display: block; }
 #menu h1 { position: absolute; left: 5vw; top: 5vh; font: 400 clamp(46px, 7.4vw, 104px)/1 var(--title); letter-spacing: -.01em; -webkit-text-stroke: 12px var(--ink); paint-order: stroke fill; }
 #menu h1 em { font-style: normal; color: var(--red); }
-#join { pointer-events: auto; position: absolute; right: 5vw; top: 50%; transform: translateY(-50%); width: 348px; max-height: 94vh; overflow: auto; scrollbar-width: thin; scrollbar-color: #666d85 transparent; padding: 20px; display: grid; gap: 13px; }
-#join input { width: 100%; min-width: 0; background: rgba(255, 255, 255, .1); border: 2px solid transparent; border-radius: 9px; padding: 10px 12px; font-weight: 700; user-select: text; -webkit-user-select: text; }
-#join input:focus { outline: none; border-color: var(--yellow); }
-#join input::placeholder { color: #98a0b5; font-weight: 500; }
-.field span, .dress-row > span { display: block; font-size: 13px; font-weight: 700; color: var(--dim); margin-bottom: 5px; }
-#dress { display: grid; gap: 10px; }
-.swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
-.swatches button { aspect-ratio: 1; border-radius: 7px; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .2); }
-.swatches button[aria-pressed=true] { outline: 3px solid #fff; outline-offset: 1px; }
-.dress-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.menu-form { pointer-events: auto; position: absolute; right: 5vw; top: 50%; transform: translateY(-50%); width: 348px; max-height: 94vh; overflow: auto; scrollbar-width: thin; scrollbar-color: #666d85 transparent; padding: 20px; display: grid; gap: 13px; }
+.menu-form input { width: 100%; min-width: 0; background: rgba(255, 255, 255, .1); border: 2px solid transparent; border-radius: 9px; padding: 10px 12px; font-weight: 700; user-select: text; -webkit-user-select: text; }
+.menu-form input:focus { outline: none; border-color: var(--yellow); }
+.menu-form input::placeholder { color: #98a0b5; font-weight: 500; }
+.field > span { display: block; font-size: 13px; font-weight: 700; color: var(--dim); margin-bottom: 5px; }
 .cycle { display: grid; grid-template-columns: 32px 1fr 32px; align-items: center; text-align: center; background: rgba(255, 255, 255, .1); border-radius: 9px; font-weight: 700; font-size: 14px; }
 .cycle button { height: 40px; font-size: 20px; border-radius: 9px; }
 .cycle button:hover { background: rgba(255, 255, 255, .14); }
@@ -51,8 +46,32 @@ button:disabled { cursor: default; }
 .joining #join .btn { cursor: progress; }
 #code { text-align: center; font-size: 17px; letter-spacing: .06em; padding-inline: 6px !important; }
 #code::placeholder { letter-spacing: 0; font-size: 14px; }
-#error { color: #ff9b9b; font-size: 14px; font-weight: 600; }
-#error:empty { display: none; }
+#error, #auth-msg { color: #ff9b9b; font-size: 14px; font-weight: 600; }
+#error:empty, #auth-msg:empty { display: none; }
+#auth-msg.wait { color: var(--yellow); }
+#auth, #menu[data-view=auth] #join, #menu[data-view=user] #name-row { display: none; }
+#menu[data-view=auth] #auth { display: grid; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: rgba(255, 255, 255, .08); border-radius: 10px; padding: 4px; }
+.tabs button { font-weight: 800; padding: 8px; border-radius: 7px; color: var(--dim); }
+.tabs button[aria-pressed=true] { background: rgba(255, 255, 255, .18); color: #fff; }
+.note { font-size: 13px; color: var(--dim); text-align: center; }
+#guest, #to-auth, #lang { font-size: 14px; font-weight: 700; color: var(--dim); padding: 6px; border-radius: 7px; }
+#guest:hover, #to-auth:hover { color: #fff; }
+#account { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#who { font-size: 18px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#to-auth { flex: none; }
+#lang { pointer-events: auto; position: absolute; left: 5vw; bottom: 20px; background: var(--panel); color: #fff; padding: 9px 14px; border-radius: 9px; }
+[hidden] { display: none !important; }
+
+/* 번역할지 묻는 창 */
+#translate { position: fixed; z-index: 50; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, calc(100vw - 32px)); background: var(--ink); box-shadow: 0 0 0 100vmax rgba(8, 9, 16, .62); padding: 22px; display: grid; gap: 12px; text-align: center; }
+#translate b { font-size: 20px; }
+#translate p { color: var(--dim); font-size: 14px; }
+#translate div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#translate .btn { font-size: 15px; padding-inline: 8px; }
+#gt { position: fixed; left: -9999px; }
+body { top: 0 !important; }
+body > .skiptranslate, .VIpgJd-ZVi9od-aZ2wEe-wOHMyf, #goog-gt-tt { display: none !important; }
 
 /* ── 게임 화면 공통 ── */
 #hud { position: fixed; inset: 0; pointer-events: none; }
@@ -217,6 +236,31 @@ button:disabled { cursor: default; }
 #announce b { display: block; font: 400 clamp(34px, 5.6vw, 70px)/1.1 var(--title); -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; }
 #announce span { display: inline-block; margin-top: 10px; font-size: 18px; font-weight: 700; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
 
+/* ── 시작할 때 역할 공개 장면 ── */
+#intro { position: fixed; inset: 0; display: none; text-align: center; pointer-events: none; padding: 0 16px; }
+.intro #intro { display: block; }
+.intro #hud, .intro #labels, .intro #announce { display: none; }
+#intro::before, #intro::after { content: ""; position: absolute; left: 0; right: 0; height: 8vh; background: #000; }
+#intro::before { top: 0; } #intro::after { bottom: 0; }
+#intro-wait { position: absolute; left: 0; right: 0; top: 17%; font: 400 clamp(24px, 3.4vw, 40px)/1.2 var(--title); color: #cfd5e6; opacity: 0; }
+#intro.wait #intro-wait { animation: fade-in 1s .5s forwards; }
+#intro-text { position: absolute; left: 16px; right: 16px; bottom: calc(8vh + 16px); display: grid; gap: 14px; }
+#intro-title { opacity: 0; }
+#intro.show #intro-title { animation: slam .32s cubic-bezier(.2, 1.4, .4, 1) forwards; }
+#intro-team { display: block; margin-bottom: 6px; font-weight: 800; font-size: clamp(16px, 2vw, 22px); color: var(--role); text-shadow: 0 2px 6px #000; }
+#intro-name { display: block; font: 400 clamp(60px, 10vw, 124px)/.95 var(--title); -webkit-text-stroke: 12px #0a0b12; paint-order: stroke fill; color: var(--role); }
+#intro-info { display: grid; align-content: start; min-height: 96px; justify-items: center; gap: 10px; opacity: 0; transition: opacity .5s; }
+#intro.more #intro-info { opacity: 1; }
+#intro-desc { max-width: 620px; font-size: 17px; font-weight: 600; line-height: 1.55; word-break: keep-all; text-shadow: 0 0 6px #000, 0 1px 4px #000; }
+#intro-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+#intro-acts span { background: rgba(18, 20, 32, .85); border-radius: 8px; padding: 5px 12px; font-weight: 800; font-size: 14px; }
+#intro-mates { font-weight: 700; font-size: 14.5px; color: #ffb3b3; text-shadow: 0 0 5px #000; word-break: keep-all; }
+#intro-mates:empty { display: none; }
+#intro-skip { position: absolute; z-index: 1; right: 16px; top: calc(8vh + 12px); pointer-events: auto; background: var(--panel); border-radius: 9px; padding: 8px 14px; font-size: 13px; font-weight: 700; }
+@keyframes fade-in { to { opacity: 1; } }
+@keyframes slam { from { opacity: 0; transform: scale(2.6); } to { opacity: 1; transform: none; } }
+@media (max-height: 520px) { #intro-name { font-size: 52px; } #intro-team { margin: 0; } #intro-text { gap: 6px; bottom: calc(8vh + 6px); } #intro-desc { font-size: 14px; } #intro-info { gap: 5px; min-height: 60px; } }
+
 /* ── 역할 카드 ── */
 #role { position: fixed; inset: 0; display: none; place-content: center; justify-items: center; gap: 18px; background: rgba(8, 9, 16, .62); perspective: 1200px; }
 #role.on { display: grid; }
@@ -265,21 +309,21 @@ button:disabled { cursor: default; }
   .invite { grid-template-columns: auto 1fr; gap: 6px 14px; }
   #copy { grid-column: 1 / -1; }
   #menu h1 { left: 0; right: 0; top: 2.5vh; text-align: center; font-size: 46px; -webkit-text-stroke-width: 9px; }
-  #join { right: 50%; transform: translateX(50%); top: auto; bottom: calc(10px + var(--safe-b)); width: min(400px, calc(100vw - 20px)); max-height: calc(100vh - 20px); padding: 14px; gap: 10px; }
+  #lang { left: 12px; bottom: auto; top: 74px; font-size: 13px; padding: 7px 10px; }
+  .menu-form { right: 50%; transform: translateX(50%); top: auto; bottom: calc(10px + var(--safe-b)); width: min(400px, calc(100vw - 20px)); max-height: calc(100vh - 20px); padding: 14px; gap: 10px; }
 }
 @media (max-height: 520px) {
   #log { height: 84px; }
   #players { max-height: calc(100vh - 190px); }
   #emotes { grid-auto-flow: column; }
-  #join { gap: 7px; padding: 10px 14px; width: 400px; right: 3vw; }
-  #join input { padding: 6px 12px; }
-  #join .btn { padding: 7px 18px 10px; }
-  #dress { gap: 6px; }
-  .field, #dress > .dress-row { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 8px; }
-  .field span, .dress-row > span { margin: 0; }
-  .dress-pair .dress-row > span { display: none; }
+  .menu-form { gap: 7px; padding: 10px 14px; width: 400px; right: 3vw; }
+  .menu-form input { padding: 6px 12px; }
+  .menu-form .btn { padding: 7px 18px 10px; }
+  .field { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 8px; }
+  .field > span { margin: 0; }
   .cycle button { height: 32px; }
-  .swatches button { aspect-ratio: auto; height: 26px; }
+  .note { display: none; }
+  #lang { bottom: 10px; }
   #lobby { gap: 7px; padding: 9px 12px; }
   .touch.lobby #jump { bottom: 22px; }
   #ballots { grid-template-columns: repeat(10, 1fr); }

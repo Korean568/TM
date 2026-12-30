@@ -287,7 +287,7 @@ export class World {
     this.nameKey = key;
     this.signs.forEach((s, i) => {
       const p = players.find((q) => q.seat === i);
-      this.write(s, p && !p.alive && p.playing ? '#5c6270' : '#f7efdc', '#2b2130', p ? p.name : `${i + 1}번 집`);
+      this.write(s, p && !p.alive && p.playing ? '#5c6270' : '#f7efdc', '#2b2130', p ? p.name : `House ${i + 1}`);
     });
     this.graves.forEach(({ root, s }, i) => {
       const p = players.find((q) => q.seat === i && q.playing && !q.alive);
@@ -302,8 +302,8 @@ export class World {
     const key = JSON.stringify([hack.map((h) => Math.floor(h * 100)), open]);
     if (key === this.hackKey) return;
     this.hackKey = key;
-    this.screens.forEach((s, i) => { const h = hack[i] ?? 0; this.write(s, h >= 1 ? '#1c7d3a' : '#101a2c', h >= 1 ? '#ffffff' : '#74e08a', h >= 1 ? '완료' : `${Math.floor(h * 100)}%`); });
-    this.write(this.exitSign, open ? '#2fb457' : '#7a1f25', '#ffffff', open ? '탈출구 열림' : '탈출구 잠김');
+    this.screens.forEach((s, i) => { const h = hack[i] ?? 0; this.write(s, h >= 1 ? '#1c7d3a' : '#101a2c', h >= 1 ? '#ffffff' : '#74e08a', h >= 1 ? 'DONE' : `${Math.floor(h * 100)}%`); });
+    this.write(this.exitSign, open ? '#2fb457' : '#7a1f25', '#ffffff', open ? 'EXIT OPEN' : 'EXIT LOCKED');
     this.gate.visible = !open; this.beacon.visible = open;
   }
 

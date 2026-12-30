@@ -50,6 +50,7 @@ export const sound = {
   drink: () => [0, 0.25, 0.5, 0.75].forEach((at) => tone(300, 180, 0.12, { type: 'sine', vol: 0.2, at })),
   whistle: () => [0, 0.35].forEach((at) => { for (let i = 0; i < 6; i++) tone(2300 + (i % 2) * 220, 2300 + (i % 2) * 220, 0.05, { vol: 0.07, at: at + i * 0.045 }); }),
   call: () => [880, 660, 880].forEach((f, i) => tone(f, f, 0.12, { vol: 0.1, at: i * 0.14 })),
+  reveal: (evil) => { noise(0.5, 1.2, 160); (evil ? [98, 147, 156] : [262, 392, 523]).forEach((f, i) => tone(f, f * (evil ? 0.97 : 1), 1.3, { type: evil ? 'sawtooth' : 'triangle', vol: evil ? 0.13 : 0.2, at: i * 0.05 })); },
   done: () => [660, 880, 1320].forEach((f, i) => tone(f, f, 0.14, { type: 'triangle', vol: 0.18, at: i * 0.09 })),
   get muted() { return muted; },
   toggle() {

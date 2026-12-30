@@ -7,6 +7,8 @@ import { sees } from './nav.js';
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 const chest = (p) => [p.pos[0], p.pos[1] + 3, p.pos[2]];
 
+const KNIFE_SHOW = 500; // 칼을 휘두르는 동안만 손에 보임 (ms)
+
 export class Fight {
   constructor(room) { this.room = room; this.clear(); }
 
@@ -24,7 +26,7 @@ export class Fight {
     this.clear();
     for (const p of this.room.list()) {
       const r = ROLES[p.role];
-      Object.assign(p, { hp: r.hp, maxHp: r.hp, cd: {}, until: {}, charge: { kit: ACTS.kit.charges, arrest: ACTS.arrest.charges }, chan: null, hold: null, mask: null, jailed: false, jailBy: null, escaped: false, known: false, reviveAt: 0, dashHit: null, meDirty: true });
+      Object.assign(p, { hp: r.hp, maxHp: r.hp, cd: {}, until: {}, swungAt: 0, charge: { kit: ACTS.kit.charges, arrest: ACTS.arrest.charges }, chan: null, hold: null, mask: null, jailed: false, jailBy: null, escaped: false, known: false, reviveAt: 0, dashHit: null, meDirty: true });
     }
     this.dirty = true;
   }
@@ -48,6 +50,7 @@ export class Fight {
     if (Number.isFinite(m.ry)) p.pos[3] = m.ry % (Math.PI * 2);
     const q = this.room.players.get(String(m.to));
     if (A.hold) this.draw(p, A.hold);
+    if (a === 'knife' || a === 'dash') { p.swungAt = now; p.until.hide = now + (a === 'dash' ? ACTS.dash.dur * 1000 : 0) + KNIFE_SHOW; }
     if (a !== 'clone' && A.aim) p.until.inv = 0; // 공격하면 모습이 드러남
     this.dirty = true;
 
@@ -124,8 +127,8 @@ export class Fight {
       const q = this.room.players.get(b.pid);
       if (q) q.known = true;
       this.worldDirty = this.room.dirty = true;
-      this.room.announce(`${b.name} 님의 시체 발견`, `${p.name} 님이 신고했습니다`);
-      this.room.system(`${p.name} 님이 ${b.name} 님의 시체를 신고했습니다`);
+      this.room.announce(`${b.name} was found dead`, `Reported by ${p.name}`);
+      this.room.system(`${p.name} reported the body of ${b.name}`);
     } else if (m.k === 'gun') {
       const g = this.guns.find((x) => x.id === m.id);
       if (!g || p.role !== 'citizen' || dist(p.pos, g.pos) > USE_RANGE) return;
@@ -133,7 +136,7 @@ export class Fight {
       this.worldDirty = this.dirty = true;
       p.role = 'hero'; p.cd.gun = Date.now() + this.ms(1); p.meDirty = true;
       this.room.sendRole(p, true); // 싸우는 중이라 카드는 띄우지 않음
-      this.room.send(p, { t: 'announce', title: '영웅이 되었습니다', sub: '총으로 마피아 팀을 막으세요' });
+      this.room.send(p, { t: 'announce', title: 'You are the Hero', sub: 'Stop the Mafia team with the gun' });
     }
   }
 
@@ -181,13 +184,13 @@ export class Fight {
     Object.assign(q, { jailed: true, jailBy: by.id, hp: Math.max(1, q.hp), chan: null, hold: null, mask: null, until: {}, meDirty: true });
     const n = this.room.list().filter((p) => p.jailed).length - 1;
     this.room.teleport(q, jailSpot(n));
-    this.room.announce(`${q.name} 님 체포`, '아침에 투표를 받습니다');
-    this.room.system(`${by.name} 님이 ${q.name} 님을 체포했습니다`);
+    this.room.announce(`${q.name} was arrested`, 'They face a vote in the morning');
+    this.room.system(`${by.name} arrested ${q.name}`);
     this.dirty = this.room.dirty = true;
     const maf = this.room.list().filter((p) => this.mafia(p) && (p.alive || p.reviveAt));
     if (!this.allJailed && maf.length && maf.every((p) => p.jailed)) {
       this.allJailed = true;
-      this.room.announce('마피아 팀이 모두 잡혔습니다', '곧 밤이 됩니다');
+      this.room.announce('The whole Mafia team is caught', 'Night is coming');
       this.room.shorten(this.ms(5));
     }
   }
@@ -198,8 +201,8 @@ export class Fight {
     this.die(p, null, 'vote');
     if (by && this.active(by)) {
       this.die(by, null, 'vote');
-      this.room.announce(`${p.name} 님과 ${by.name} 님 탈락`, '잘못 체포한 경찰도 함께 탈락합니다');
-    } else this.room.announce(`${p.name} 님이 탈락했습니다`, '투표로 정해졌어요');
+      this.room.announce(`${p.name} and ${by.name} are out`, 'A wrong arrest takes the officer down too');
+    } else this.room.announce(`${p.name} is out`, 'Decided by vote');
   }
 
   release() {
@@ -211,8 +214,8 @@ export class Fight {
   check() {
     const all = this.room.playing();
     const maf = all.some((p) => this.mafia(p) && (p.alive || p.reviveAt)), civ = all.some((p) => !this.mafia(p) && this.active(p)), out = all.some((p) => p.escaped);
-    if (!maf) return this.finish('시민', '마피아 팀을 모두 물리쳤습니다');
-    if (!civ) return out ? this.finish('시민', '탈출구로 빠져나갔습니다') : this.finish('마피아', '시민팀이 모두 죽었습니다');
+    if (!maf) return this.finish('Civilian', 'The whole Mafia team was defeated');
+    if (!civ) return out ? this.finish('Civilian', 'They escaped through the exit') : this.finish('Mafia', 'The whole Civilian team is dead');
     return null;
   }
   finish(team, why) { this.winner = { team, why }; return 'end'; }
@@ -229,7 +232,7 @@ export class Fight {
     if (phase === 'vote') { // 아침: 누가 죽었는지만 알림
       const dead = this.room.playing().filter((p) => !p.alive && !p.known);
       for (const p of dead) p.known = true;
-      this.room.announce('아침이 밝았습니다', dead.length ? `${dead.map((p) => p.name).join(', ')} 님이 죽었습니다` : '아무도 죽지 않았습니다');
+      this.room.announce('It is morning', dead.length ? `${dead.map((p) => p.name).join(', ')} died` : 'Nobody died');
     }
     if (phase !== 'day') { this.bodies = []; this.guns = []; this.kits = []; this.worldDirty = true; }
     this.dirty = true;
@@ -251,6 +254,7 @@ export class Fight {
       for (const k in p.until) if (p.until[k] && p.until[k] <= now) {
         p.until[k] = 0; p.meDirty = this.dirty = true;
         if (k === 'inv') p.moved = true;
+        if (k === 'hide' && p.hold === 'knife') p.hold = null; // 휘두르고 나면 칼이 안 보임
         if (k === 'mask') { p.mask = null; this.fx('poof', p); }
       }
       if (room.phase === 'night' && this.active(p) && p.hp < p.maxHp) {
@@ -288,8 +292,8 @@ export class Fight {
       this.worldDirty = true;
       for (const q of this.room.list()) if (q.chan?.k === 'hack' && q.chan.to === c.to) this.stop(q);
       const left = this.hack.filter((h) => h < 1).length;
-      if (left) this.room.announce('해킹 완료', `남은 기계 ${left}대`);
-      else { this.open = true; this.room.announce('탈출구가 열렸습니다', '남쪽 끝 문으로 탈출하세요'); }
+      if (left) this.room.announce('Hack complete', `Machines left: ${left}`);
+      else { this.open = true; this.room.announce('The exit is open', 'Escape through the gate at the south end'); }
       return;
     }
     const q = this.room.players.get(c.to);
@@ -303,7 +307,7 @@ export class Fight {
 
   escape(p) {
     Object.assign(p, { escaped: true, hold: null, chan: null, until: {}, needAll: true, meDirty: true });
-    this.room.announce(`${p.name} 님 탈출!`, '탈출구로 빠져나갔습니다');
+    this.room.announce(`${p.name} escaped!`, 'They got out through the exit');
     this.dirty = this.room.dirty = true;
     this.finishIfOver();
   }

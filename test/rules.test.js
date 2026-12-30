@@ -30,6 +30,15 @@ const got = (q, t) => q.ws.log.filter((m) => m.t === t);
 const run = (r, sec) => { const real = Date.now; let now = real(); try { Date.now = () => now; for (let i = 0; i < sec * 20; i++) { now += 50; r.fight.tick(0.05, now); } } finally { Date.now = real; } };
 const rest = (q) => { q.cd = {}; };
 
+test('칼은 휘두를 때만 보이고 바로 사라진다', () => {
+  const { r, f, p: [m, c] } = setup(['mafia', 'citizen']);
+  at(m, 0, 40); at(c, 0, 70);
+  for (const a of ['knife', 'dash']) {
+    rest(m); f.act(m, { a }); assert.equal(m.hold, 'knife');
+    run(r, 1); assert.equal(m.hold, null, a);
+  }
+});
+
 test('칼은 두 번 맞아야 죽고, 죽인 뒤 5초 동안 공격할 수 없다', () => {
   const { r, f, p: [m, c, s] } = setup(['mafia', 'citizen', 'sheriff']);
   at(m, 0, 40); at(c, 0, 44);
@@ -79,7 +88,7 @@ test('킬러는 낮에 죽으면 되살아나고, 투표로 처형되면 끝난�
   run(r, 9); assert.deepEqual([k.alive, k.hp, r.phase], [true, 200, 'day']);
   r.setPhase('vote'); f.execute(k);
   assert.deepEqual([k.alive, k.reviveAt], [false, 0]);
-  assert.equal(f.check(), 'end'); assert.equal(f.winner.team, '시민');
+  assert.equal(f.check(), 'end'); assert.equal(f.winner.team, 'Civilian');
 });
 
 test('군인: 막으면 펀치 쿨타임이 없어지고, 돌진은 못 막는다', () => {
@@ -146,23 +155,23 @@ test('밤: 마피아 팀만 시민팀 중에서 고르고, 체력이 찬다. 하
   assert.equal(onPhaseEnd(r, 'night'), 'vote');
   assert.deepEqual([c.alive, d.alive], [false, true]);
   r.setPhase('vote');
-  assert.match(got(d, 'announce').at(-1).sub, /citizen1 님이 죽었습니다/);
-  assert.doesNotMatch(got(d, 'announce').at(-1).sub, /역할|시민팀/);
+  assert.match(got(d, 'announce').at(-1).sub, /citizen1 died/);
+  assert.doesNotMatch(got(d, 'announce').at(-1).sub, /Citizen|Civilian|role/);
   assert.equal(onPhaseEnd(r, 'vote'), 'result');
-  assert.equal(onPhaseEnd(r, 'result'), 'end'); assert.equal(f.winner.team, '시민');
+  assert.equal(onPhaseEnd(r, 'result'), 'end'); assert.equal(f.winner.team, 'Civilian');
 });
 
 test('시민팀이 모두 죽으면 마피아 승리, 한 명이라도 탈출했으면 시민 승리', () => {
   const one = setup(['mafia', 'citizen']);
   one.f.die(one.p[1], one.p[0], 'knife');
-  assert.equal(one.f.check(), 'end'); assert.equal(one.f.winner.team, '마피아');
+  assert.equal(one.f.check(), 'end'); assert.equal(one.f.winner.team, 'Mafia');
   const { r, f, p: [m, c, d] } = setup(['mafia', 'citizen', 'citizen']);
-  terminals.forEach((t, i) => { at(c, t.x + 3.5, t.z + 2); f.use(c, { k: 'hack', id: i }); run(r, 36); });
+  terminals.forEach((t, i) => { at(c, t.x + 3.5, t.z + 2); f.use(c, { k: 'hack', id: i }); run(r, 46); });
   assert.equal(f.open, true);
   at(m, exit.x, exit.z); run(r, 0.1); assert.equal(m.escaped, false, '마피아는 탈출할 수 없다');
   at(c, exit.x, exit.z); run(r, 0.1); assert.equal(c.escaped, true);
   f.die(d, m, 'knife');
-  assert.equal(f.check(), 'end'); assert.equal(f.winner.team, '시민');
+  assert.equal(f.check(), 'end'); assert.equal(f.winner.team, 'Civilian');
 });
 
 test('의무병: 붙어서 치료하고, 구급상자는 5개', () => {

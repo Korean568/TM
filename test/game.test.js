@@ -92,9 +92,9 @@ test('15명이 접속해서 투표하고, 탈락한 사람은 유령이 된다',
   await Promise.all(roles);
   await a.wait((m) => m.t === 'state' && m.phase === 'night');
   const roleOf = (c) => c.log.find((m) => m.t === 'role');
-  const maf = all.filter((c) => roleOf(c).role.team === '마피아'), civ = all.filter((c) => roleOf(c).role.team === '시민');
-  assert.deepEqual(all.map((c) => roleOf(c).key).sort(), ['citizen', 'citizen', 'citizen', 'killer', 'mafia', 'mafia', 'mafia', 'medic', 'mp', 'police', 'police', 'police', 'sheriff', 'soldier', 'spy'], '15명일 때 역할');
-  assert.ok(maf.every((c) => roleOf(c).mates.length === 4) && civ.every((c) => !roleOf(c).mates.length), '마피아끼리만 서로 안다');
+  const maf = all.filter((c) => roleOf(c).role.team === 'Mafia'), civ = all.filter((c) => roleOf(c).role.team === 'Civilian');
+  assert.deepEqual(all.map((c) => roleOf(c).key).sort(), ['citizen', 'citizen', 'citizen', 'citizen', 'citizen', 'killer', 'mafia', 'medic', 'mp', 'police', 'police', 'police', 'sheriff', 'soldier', 'spy'], '15명일 때 역할');
+  assert.ok(maf.every((c) => roleOf(c).mates.length === 2) && civ.every((c) => !roleOf(c).mates.length), '마피아끼리만 서로 안다');
   assert.ok(all.every((c) => c.log.filter((m) => m.t === 'role').length === 1), '역할은 본인 것만 받는다');
   assert.ok(all.every((c) => c.state.players.every((p) => !p.role)), '남의 역할은 보이지 않는다');
   civ[0].send({ t: 'chat', text: '밤에 말하기' });
@@ -157,7 +157,7 @@ test('봇과 함께 한 판이 끝까지 가고 대기실로 돌아온다', asyn
   await c.wait((m) => m.t === 'state' && m.players.length === 15);
   c.send({ t: 'start' });
   await c.wait((m) => m.t === 'state' && m.phase === 'end', 40000);
-  assert.ok(['시민', '마피아'].includes(c.state.winner.team));
+  assert.ok(['Civilian', 'Mafia'].includes(c.state.winner.team));
   assert.ok(c.state.players.every((p) => p.role), '끝나면 모두의 역할을 공개한다');
   const lobby = await c.wait((m) => m.t === 'state' && m.phase === 'lobby');
   assert.ok(lobby.players.every((p) => p.alive));
@@ -190,10 +190,10 @@ test('게임 중에 끊겨도 같은 자리로 돌아온다', async () => {
 test('잘못된 메시지와 없는 방, 서버 파일 요청을 막는다', async () => {
   assert.equal(await refused('123456', { name: 'x' }), 'none');
   assert.equal(await refused('123456', { v: 0, make: 1, name: 'x' }), 'ver');
-  const c = await new Client().open(`t-test-${100000 + Math.floor(Math.random() * 9e5)}`, { make: 1, name: '<b>x</b>', look: { hat: 999 } });
+  const c = await new Client().open(`t-test-${100000 + Math.floor(Math.random() * 9e5)}`, { make: 1, name: '<b>x</b>', look: { skin: 999 } });
   c.ws.send('null'); c.ws.send('[]'); c.ws.send('{{{');
   if (!c.state) await c.wait((m) => m.t === 'state');
-  assert.equal(c.state.players[0].look.hat, 0);
+  assert.equal(c.state.players[0].look.skin, 0);
   assert.equal(await refused(c.room, { make: 1, name: 'y' }), 'taken');
   c.send({ t: 's', d: [1e9, 'a', 0, 0, 0, 0, 0] });
   c.send({ t: 's', d: [1e9, 0, 0, 0, 999, 255, 99] });

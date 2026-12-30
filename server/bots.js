@@ -7,7 +7,7 @@ const WALK = 13.5, RUN = 21;
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 const eye = (p) => [p.pos[0], p.pos[1] + 3, p.pos[2]];
-const LINES = ['누가 칼 들고 있어요!', '시계탑 쪽 조심하세요', '저는 아니에요', '해킹하러 갈게요', '같이 다녀요', '방금 소리 났어요'];
+const LINES = ['Someone has a knife!', 'Watch out near the clock tower', 'It is not me', 'I am going to hack', 'Stay together', 'I just heard something'];
 
 const spots = [[0, 14], [14, 0], [-14, 0], [0, -14], [0, 60], [60, 0], [-60, 0], [0, -60], ...terminals.map((t) => [t.x + 4, t.z + 4])];
 
@@ -70,17 +70,18 @@ function decide(room, f, p, b, now) {
   const face = (q) => Math.atan2(q.pos[0] - p.pos[0], q.pos[2] - p.pos[2]);
   const act = (a, q) => f.act(p, { a, to: q?.id, ry: q ? face(q) : p.pos[3] });
   const roam = () => { if (!b.goal || !b.path?.length) { const s = pick(spots); go(p, b, s[0] + Math.random() * 4 - 2, s[1] + Math.random() * 4 - 2); } };
-  const armed = others.filter((q) => q.hold === 'knife');
+  const armed = others.filter((q) => now < (q.swungAt ?? 0) + 4000);
 
   if (f.mafia(p)) {
-    // 처음 20초는 시민인 척 돌아다니고, 한 번 쫓은 뒤에는 잠시 쉼
-    if (now < f.startAt + f.ms(20) + b.brave * 8000) return roam();
-    if (now > (b.hunt ?? 0) + 9000) b.hunt = now + 7000 + Math.random() * 9000;
-    const prey = now < b.hunt ? near(others.filter((q) => !f.mafia(q)), 9) : near(others.filter((q) => !f.mafia(q)), 28);
+    // 처음 10초쯤은 시민인 척 돌아다니고, 한 번 쫓은 뒤에는 잠시 쉼
+    if (now < f.startAt + f.ms(10) + b.brave * 6000) return roam();
+    // b.hunt까지는 쉬면서 가까운 사람만 노리고, 그 뒤 12초 동안은 멀리 있는 사람도 쫓음
+    if (now > (b.hunt ?? 0) + 12000) b.hunt = now + 6000 + Math.random() * 7000;
+    const prey = now < b.hunt ? near(others.filter((q) => !f.mafia(q)), 9) : near(others.filter((q) => !f.mafia(q)), 45);
     if (p.role === 'spy' && !p.mask && prey && Math.random() < 0.1) act('disguise');
     if (!prey) { if (p.hold && Math.random() < 0.3) f.draw(p, null); return roam(); }
     const d = dist(p.pos, prey.pos);
-    if (d < 6) { b.path = null; if (now > b.react) { b.react = now + 700 + Math.random() * 1100; act('knife', prey); } return; }
+    if (d < 6) { b.path = null; if (now > b.react) { b.react = now + 450 + Math.random() * 800; act('knife', prey); } return; }
     if (d < 16 && p.role !== 'spy' && Math.random() < 0.12) { act('dash', prey); return go(p, b, prey.pos[0], prey.pos[2], true); }
     if (p.hp < p.maxHp && p.role !== 'spy' && Math.random() < 0.08) act('clone');
     return go(p, b, prey.pos[0], prey.pos[2], (now / 1000 + b.brave * 7) % 7 < 4);

@@ -1,6 +1,6 @@
-// 블록 캐릭터: 머리, 몸통, 팔다리 6조각 + 얼굴 + 모자
+// 블록 캐릭터: 머리, 몸통, 팔다리 6조각 + 스킨(얼굴, 옷 그림, 모자)
 import * as THREE from 'three';
-import { LOOK } from 'shared/avatar.js';
+import { SKINS } from 'shared/avatar.js';
 import { animChar, newMotion } from './motion.js';
 import { makeProp } from './props.js';
 import { ACTIONS, HOLDS } from './moves.js';
@@ -29,10 +29,11 @@ const G = {
   limb: beveledBox(0.98, 2, 0.98),
   head: headShape(),
   face: new THREE.CylinderGeometry(0.632, 0.632, 0.96, 20, 1, true, -0.85, 1.7),
+  art: new THREE.PlaneGeometry(1.86, 1.86),
   cube: new THREE.BoxGeometry(1, 1, 1),
 };
 
-const faceCache = [];
+const faceCache = {};
 function faceTexture(i) {
   if (faceCache[i]) return faceCache[i];
   const c = document.createElement('canvas');
@@ -43,15 +44,15 @@ function faceTexture(i) {
   const eye = (x, y = 96, rx = 13, ry = 23) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); };
   const line = (w, ...p) => { g.lineWidth = w; g.beginPath(); g.moveTo(p[0], p[1]); for (let k = 2; k < p.length; k += 2) g.lineTo(p[k], p[k + 1]); g.stroke(); };
   const smile = (y, r, w) => { g.lineWidth = w; g.beginPath(); g.arc(128, y, r, 0.35, Math.PI - 0.35); g.stroke(); };
-  if (i === 0) { eye(90); eye(166); smile(122, 56, 10); }
-  if (i === 1) {
+  if (i === 'smile') { eye(90); eye(166); smile(122, 56, 10); }
+  if (i === 'grin') {
     eye(88); eye(168);
     g.beginPath(); g.moveTo(72, 142); g.quadraticCurveTo(128, 152, 184, 142); g.quadraticCurveTo(176, 214, 128, 214); g.quadraticCurveTo(80, 214, 72, 142); g.fill();
     g.fillStyle = '#ff6b6b'; g.beginPath(); g.ellipse(128, 198, 28, 13, 0, 0, 7); g.fill();
   }
-  if (i === 2) { eye(90); eye(166); line(10, 98, 174, 158, 174); }
-  if (i === 3) { eye(90, 104, 13, 16); eye(166, 104, 13, 16); line(11, 66, 70, 112, 84); line(11, 144, 74, 188, 60); line(10, 104, 180, 134, 172, 160, 176); }
-  if (i === 4) {
+  if (i === 'flat') { eye(90); eye(166); line(10, 98, 174, 158, 174); }
+  if (i === 'suspect') { eye(90, 104, 13, 16); eye(166, 104, 13, 16); line(11, 66, 70, 112, 84); line(11, 144, 74, 188, 60); line(10, 104, 180, 134, 172, 160, 176); }
+  if (i === 'shades') {
     g.beginPath(); g.roundRect(46, 70, 74, 48, 12); g.roundRect(136, 70, 74, 48, 12); g.fill(); line(12, 40, 78, 216, 78);
     g.strokeStyle = '#6f86a8'; line(7, 62, 100, 82, 82); line(7, 152, 100, 172, 82);
     g.strokeStyle = '#17181d'; smile(140, 40, 9);
@@ -68,23 +69,60 @@ function mat(color, ghost) {
   return matCache.get(key);
 }
 
-function hatParts(i, ghost) {
+// 가슴 그림. 몸통 앞면(256×256)에 그립니다.
+const artCache = {};
+function artTexture(kind) {
+  if (artCache[kind]) return artCache[kind];
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const box = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
+  const poly = (color, ...p) => { g.fillStyle = color; g.beginPath(); g.moveTo(p[0], p[1]); for (let k = 2; k < p.length; k += 2) g.lineTo(p[k], p[k + 1]); g.fill(); };
+  const dot = (color, x, y, r) => { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+  if (kind === 'suit') { poly('#f8f9fa', 78, 0, 178, 0, 128, 140); poly('#c4281c', 116, 0, 140, 0, 136, 24, 146, 100, 128, 128, 110, 100, 120, 24); poly('#39415a', 78, 0, 52, 0, 40, 62, 128, 156); poly('#39415a', 178, 0, 204, 0, 216, 62, 128, 156); dot('#0c0d12', 128, 182, 7); dot('#0c0d12', 128, 220, 7); box('#f8f9fa', 182, 92, 34, 9); }
+  if (kind === 'hoodie') { poly('#5030b0', 60, 150, 196, 150, 222, 232, 34, 232); box('#f1f3f5', 98, 0, 7, 74); box('#f1f3f5', 151, 0, 7, 62); poly('#5030b0', 64, 0, 192, 0, 160, 26, 96, 26); }
+  if (kind === 'chef') { poly('#c92a2a', 66, 0, 190, 0, 144, 36, 158, 72, 128, 52, 98, 72, 112, 36); box('#ced4da', 126, 60, 4, 196); for (const y of [98, 146, 194]) { dot('#343a40', 98, y, 9); dot('#343a40', 158, y, 9); } }
+  if (kind === 'overalls') { box('#1c5d99', 44, 0, 32, 96); box('#1c5d99', 180, 0, 32, 96); box('#1c5d99', 44, 88, 168, 168); box('#17497a', 88, 124, 80, 62); dot('#ffd43b', 60, 100, 10); dot('#ffd43b', 196, 100, 10); }
+  if (kind === 'star') { const p = []; for (let k = 0; k < 10; k++) { const r = k % 2 ? 34 : 80, a = -Math.PI / 2 + (k * Math.PI) / 5; p.push(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } poly('#20242e', ...p); }
+  if (kind === 'royal') { box('#fcc419', 116, 0, 24, 256); poly('#1c7ed6', 0, 10, 0, 62, 220, 256, 256, 256, 256, 236); for (const y of [50, 110, 170, 230]) dot('#fff3bf', 128, y, 8); dot('#fcc419', 70, 92, 20); }
+  if (kind === 'sweater') { for (const [y, col] of [[56, '#f1f3f5'], [150, '#f1f3f5']]) { g.strokeStyle = col; g.lineWidth = 16; g.beginPath(); for (let k = 0; k <= 8; k++) g[k ? 'lineTo' : 'moveTo'](k * 32, y + (k % 2 ? 34 : 0)); g.stroke(); } box('#c92a2a', 0, 112, 256, 14); box('#c92a2a', 0, 206, 256, 14); }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return (artCache[kind] = t);
+}
+
+// 모자. [모양, 색, x, y, z, 가로, 높이, 세로], 머리 가운데가 0이고 머리 꼭대기는 0.6. 원기둥과 반구의 크기는 반지름
+const hatGeo = {
+  box: G.cube,
+  tube: new THREE.CylinderGeometry(1, 1, 1, 20),
+  taper: new THREE.CylinderGeometry(0.85, 1, 1, 20),
+  dome: new THREE.SphereGeometry(1, 20, 10, 0, 7, 0, Math.PI / 2),
+  ball: new THREE.SphereGeometry(1, 14, 10),
+  spike: new THREE.ConeGeometry(1, 1, 4),
+  hood: new THREE.SphereGeometry(1, 24, 14, Math.PI * 0.8, Math.PI * 1.4), // 얼굴 쪽이 열린 공
+};
+const ring = (n, f) => Array.from({ length: n }, (_, k) => f(Math.cos((k / n) * Math.PI * 2), Math.sin((k / n) * Math.PI * 2), k));
+const HATS = {
+  none: [],
+  fedora: [['tube', '#22252f', 0, 0.42, 0, 1.08, 0.1, 1.08], ['taper', '#22252f', 0, 0.82, 0, 0.68, 0.72, 0.68], ['tube', '#c4281c', 0, 0.56, 0, 0.7, 0.18, 0.7]],
+  cap: [['dome', '#e03131', 0, 0.28, 0, 0.69, 0.69, 0.69], ['box', '#c92a2a', 0, 0.32, 0.86, 0.96, 0.1, 0.72], ['tube', '#ffffff', 0, 0.98, 0, 0.1, 0.08, 0.1]],
+  crown: [['tube', '#fcc419', 0, 0.66, 0, 0.65, 0.34, 0.65], ...ring(6, (x, z) => ['spike', '#fcc419', x * 0.54, 1, z * 0.54, 0.17, 0.44, 0.17]), ...ring(6, (x, z, k) => ['box', k % 2 ? '#e03131' : '#1c7ed6', x * 0.62, 0.66, z * 0.62, 0.14, 0.14, 0.14])],
+  beanie: [['dome', '#c92a2a', 0, 0.24, 0, 0.7, 0.8, 0.7], ['tube', '#f8f9fa', 0, 0.28, 0, 0.72, 0.26, 0.72], ['ball', '#f8f9fa', 0, 1.12, 0, 0.22, 0.22, 0.22]],
+  chef: [['tube', '#dee2e6', 0, 0.68, 0, 0.64, 0.5, 0.64], ['ball', '#ffffff', 0, 1.15, 0, 0.86, 0.4, 0.86]],
+  straw: [['tube', '#e9c46a', 0, 0.42, 0, 1.2, 0.08, 1.2], ['dome', '#e9c46a', 0, 0.44, 0, 0.68, 0.62, 0.68], ['tube', '#a63d2f', 0, 0.54, 0, 0.7, 0.15, 0.7]],
+  hood: [['hood', '#6741d9', 0, 0.06, -0.06, 0.84, 0.84, 0.84]],
+};
+function hatParts(kind, ghost) {
   const g = new THREE.Group();
-  const add = (geo, color, x, y, z, sx = 1, sy = 1, sz = 1) => {
-    const m = new THREE.Mesh(geo, mat(color, ghost));
-    m.position.set(x, y, z); m.scale.set(sx, sy, sz);
+  for (const [shape, color, x, y, z, w, h, d] of HATS[kind]) {
+    const m = new THREE.Mesh(hatGeo[shape], shape === 'hood' ? hoodMat(color, ghost) : mat(color, ghost));
+    m.position.set(x, y, z); m.scale.set(w, h, d);
     g.add(m);
-    return m;
-  };
-  const cyl = (a, b, h, n = 20) => new THREE.CylinderGeometry(a, b, h, n);
-  if (i === 1) { add(cyl(1.08, 1.08, 0.1), '#22252f', 0, 0.42, 0); add(cyl(0.58, 0.68, 0.72), '#22252f', 0, 0.82, 0); add(cyl(0.69, 0.7, 0.18), '#c4281c', 0, 0.56, 0); }
-  if (i === 2) { add(new THREE.SphereGeometry(0.69, 20, 10, 0, 7, 0, Math.PI / 2), '#e03131', 0, 0.28, 0); add(G.cube, '#c92a2a', 0, 0.32, 0.86, 0.96, 0.1, 0.72); add(cyl(0.1, 0.1, 0.08), '#ffffff', 0, 0.98, 0); }
-  if (i === 3) { add(cyl(0.66, 0.6, 0.34), '#fcc419', 0, 0.66, 0); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; add(new THREE.ConeGeometry(0.17, 0.44, 4), '#fcc419', Math.cos(a) * 0.54, 1, Math.sin(a) * 0.54); add(G.cube, k % 2 ? '#e03131' : '#1c7ed6', Math.cos(a) * 0.62, 0.66, Math.sin(a) * 0.62, 0.14, 0.14, 0.14); } }
-  if (i === 4) { add(new THREE.SphereGeometry(0.7, 18, 10, 0, 7, 0, Math.PI / 2), '#1098ad', 0, 0.24, 0, 1, 1.15, 1); add(cyl(0.72, 0.72, 0.26), '#e3fafc', 0, 0.28, 0); add(new THREE.SphereGeometry(0.22, 10, 8), '#e3fafc', 0, 1.12, 0); }
-  if (i === 5) { add(G.cube, '#4a2c17', 0, 0.6, -0.06, 1.42, 0.5, 1.4); add(G.cube, '#4a2c17', 0, 0.1, -0.5, 1.42, 0.9, 0.5); add(G.cube, '#5d3a20', -0.2, 0.5, 0.62, 0.9, 0.3, 0.26); add(G.cube, '#5d3a20', 0.15, 0.92, 0, 0.8, 0.24, 0.9); }
-  if (i === 6) { add(new THREE.ConeGeometry(0.56, 1.4, 18), '#e64980', 0, 1.2, 0); add(cyl(0.38, 0.45, 0.16), '#ffe066', 0, 0.98, 0); add(new THREE.SphereGeometry(0.17, 10, 8), '#ffe066', 0, 1.94, 0); }
+  }
   return g;
 }
+const hoods = {};
+const hoodMat = (color, ghost) => (hoods[ghost] ??= Object.assign(mat(color, ghost).clone(), { side: THREE.DoubleSide })); // 안쪽도 보여야 함
 
 const glowTex = () => {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -97,8 +135,18 @@ const haloMat = new THREE.SpriteMaterial({ map: glowTex(), transparent: true, de
 const beamGeo = new THREE.CylinderGeometry(0.7, 0.7, 60, 10, 1, true);
 const beamMat = new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.35, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide });
 
+const pictures = new Map();
+function picture(key, map, ghost) {
+  key += ghost ? '~' : '';
+  if (!pictures.has(key)) pictures.set(key, new THREE.MeshLambertMaterial({ map, transparent: true, opacity: ghost ? 0.6 : 1, depthWrite: false }));
+  return pictures.get(key);
+}
+
+// 화면에서 빼고 그래픽 메모리도 비움 (같이 쓰는 모양은 다음에 쓸 때 다시 올라감)
+export function drop(o) { o.removeFromParent(); o.traverse((m) => m.geometry?.dispose()); }
+
 export class Character {
-  constructor(scene, look) {
+  constructor(scene, look) { // look = { skin: 번호 }
     this.scene = scene;
     this.root = new THREE.Group();
     this.body = new THREE.Group();
@@ -117,7 +165,7 @@ export class Character {
   setHold(kind) {
     if (kind === this.hold && this.prop?.parent === this.armR) return;
     this.hold = kind;
-    this.prop?.removeFromParent();
+    if (this.prop) drop(this.prop);
     this.prop = kind ? makeProp[kind]() : null;
     if (this.prop) { this.prop.position.set(0, -1.85, 0); this.armR.add(this.prop); }
   }
@@ -125,7 +173,7 @@ export class Character {
   // 한 번 하고 끝나는 동작 (휘두르기, 쏘기, 마시기 …)
   act(name) { if (ACTIONS[name]) { this.action = { name, t: 0 }; this.item(ACTIONS[name].item); } }
   item(kind) { // 잠깐 드는 물건
-    this.extra?.removeFromParent();
+    if (this.extra) drop(this.extra);
     this.extra = kind ? makeProp[kind]() : null;
     if (this.extra) { this.extra.position.set(0, -1.9, 0.2); this.armR.add(this.extra); }
     if (this.prop) this.prop.visible = !kind;
@@ -149,7 +197,7 @@ export class Character {
     this.look = look; this.ghost = ghost;
     this.body.clear();
     this.extra = null;
-    const skin = mat(LOOK.skin[look.skin], ghost), shirt = mat(LOOK.shirt[look.shirt], ghost), pants = mat(LOOK.pants[look.pants], ghost);
+    const S = SKINS[look.skin] ?? SKINS[0], skin = mat(S.head, ghost), shirt = mat(S.shirt, ghost), pants = mat(S.pants, ghost), shoes = mat(S.shoes, ghost);
     // 관절 6개: 허리(waist) · 목(head) · 어깨 2 · 엉덩이 2
     this.waist = new THREE.Group();
     const up = new THREE.Group();
@@ -170,18 +218,28 @@ export class Character {
     this.armR = joint(up, G.limb, skin, -1.5, 3.9, -0.9);
     for (const arm of [this.armL, this.armR]) { // 소매
       const sleeve = new THREE.Mesh(G.cube, shirt);
-      sleeve.scale.set(1.03, 0.95, 1.03); sleeve.position.y = -0.36;
+      sleeve.scale.set(1.03, S.long ? 1.6 : 0.95, 1.03); sleeve.position.y = S.long ? -0.68 : -0.36;
       arm.add(sleeve);
     }
     this.legL = joint(this.body, G.limb, pants, 0.5, 2, -1);
     this.legR = joint(this.body, G.limb, pants, -0.5, 2, -1);
+    for (const leg of [this.legL, this.legR]) {
+      const shoe = new THREE.Mesh(G.cube, shoes);
+      shoe.scale.set(1.02, 0.4, 1.08); shoe.position.set(0, -1.8, 0.03);
+      leg.add(shoe);
+    }
     this.head = joint(up, G.head, skin, 0, 4, 0.6);
-    const face = new THREE.Mesh(G.face, new THREE.MeshLambertMaterial({ map: faceTexture(look.face), transparent: true, opacity: ghost ? 0.6 : 1, depthWrite: false }));
+    const face = new THREE.Mesh(G.face, picture(`f${S.face}`, faceTexture(S.face), ghost));
     face.position.y = 0.6;
-    const hat = hatParts(look.hat, ghost);
+    if (S.art !== 'none') {
+      const art = new THREE.Mesh(G.art, picture(`a${S.art}`, artTexture(S.art), ghost));
+      art.position.z = 0.512; art.userData.flat = true;
+      this.torso.add(art);
+    }
+    const hat = hatParts(S.hat, ghost);
     hat.position.y = 0.6;
     this.head.add(face, hat);
-    this.body.traverse((o) => { if (o.isMesh && o !== face) { o.castShadow = !ghost; o.receiveShadow = !ghost; } });
+    this.body.traverse((o) => { if (o.isMesh && o !== face && !o.userData.flat) { o.castShadow = !ghost; o.receiveShadow = !ghost; } });
     if (this.prop) this.armR.add(this.prop);
   }
 

@@ -1,23 +1,19 @@
-// 아바타 꾸미기 선택지. 서버는 번호가 올바른지 확인하고, 클라이언트는 화면에 그립니다.
-export const LOOK = {
-  skin: ['#f5cd30', '#ffd9b8', '#e0a878', '#a5694a', '#6b4330', '#9fd3ff', '#a7e08a', '#e8e8ea'],
-  shirt: ['#0d69ac', '#c4281c', '#2f9e44', '#f59f00', '#7048e8', '#e64980', '#20242e', '#f1f3f5'],
-  pants: ['#4b974b', '#1f2a44', '#5c4033', '#6c757d', '#101218', '#a61e4d', '#0b7285', '#e9d8a6'],
-  hat: ['없음', '중절모', '야구모자', '왕관', '비니', '블록 머리', '고깔'],
-  face: ['미소', '활짝', '무표정', '의심', '선글라스'],
-};
-
-export const LOOK_KEYS = Object.keys(LOOK);
+// 캐릭터 스킨. 스킨을 더 만들려면 이 목록에 한 줄 추가하면 됩니다. 0번이 처음 들어온 사람이 입는 기본 스킨입니다.
+// head: 피부, shirt: 상의, pants: 하의, shoes: 신발, long: 긴소매, hat / face / art: 모자, 표정, 가슴 그림 (public/js/character.js에서 그림)
+export const SKINS = [
+  { name: 'Default', head: '#f5cd30', shirt: '#0d69ac', pants: '#4b974b', shoes: '#3d7d3d', long: false, hat: 'none', face: 'smile', art: 'none' }, // 임시
+  { name: 'Gentleman', head: '#ffd9b8', shirt: '#252a38', pants: '#1b1f2b', shoes: '#0c0d12', long: true, hat: 'fedora', face: 'suspect', art: 'suit' },
+  { name: 'Hoodie', head: '#e0a878', shirt: '#6741d9', pants: '#343a46', shoes: '#f1f3f5', long: true, hat: 'hood', face: 'flat', art: 'hoodie' },
+  { name: 'Chef', head: '#ffd9b8', shirt: '#f1f3f5', pants: '#495057', shoes: '#212529', long: true, hat: 'chef', face: 'grin', art: 'chef' },
+  { name: 'Farmer', head: '#a5694a', shirt: '#c92a2a', pants: '#1c5d99', shoes: '#5c4033', long: true, hat: 'straw', face: 'smile', art: 'overalls' },
+  { name: 'Skater', head: '#6b4330', shirt: '#f59f00', pants: '#20242e', shoes: '#e03131', long: false, hat: 'cap', face: 'shades', art: 'star' },
+  { name: 'Royal', head: '#ffd9b8', shirt: '#a61e4d', pants: '#f1f3f5', shoes: '#4a2c17', long: true, hat: 'crown', face: 'grin', art: 'royal' },
+  { name: 'Winter', head: '#e0a878', shirt: '#1098ad', pants: '#5c4033', shoes: '#3b2a1d', long: true, hat: 'beanie', face: 'smile', art: 'sweater' },
+];
 
 export function cleanLook(raw) {
-  const out = {};
-  for (const k of LOOK_KEYS) {
-    const v = raw?.[k];
-    out[k] = Number.isInteger(v) && v >= 0 && v < LOOK[k].length ? v : 0;
-  }
-  return out;
+  const i = raw?.skin;
+  return { skin: Number.isInteger(i) && i >= 0 && i < SKINS.length ? i : 0 };
 }
 
-export function randomLook() {
-  return Object.fromEntries(LOOK_KEYS.map((k) => [k, Math.floor(Math.random() * LOOK[k].length)]));
-}
+export const randomLook = () => ({ skin: Math.floor(Math.random() * SKINS.length) });

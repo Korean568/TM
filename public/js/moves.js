@@ -35,6 +35,7 @@ export const ACTIONS = {
   whistle: { time: 0.9, item: 'whistle', pose: (c, t) => { const k = ease(0, 0.12, t) * (1 - ease(0.75, 0.9, t)); mix(c.armR, -2.15, 0, 0.62, k); c.waist.rotateX(-0.08 * k); } },
   call: { time: 1, pose: (c, t) => { const k = ease(0, 0.12, t) * (1 - ease(0.8, 1, t)); mix(c.armR, -2.9, 0, -0.1 + Math.sin(t * 16) * 0.15, k); } },
   block: { time: 0.2, pose: (c, t) => { mix(c.armR, -1.75, 0, 0.72, 1); mix(c.armL, -1.75, 0, -0.72, 1); c.waist.rotateX(0.1); } },
+  salute: { time: 1.1, pose: (c, t) => { const k = ease(0, 0.14, t) * (1 - ease(0.9, 1.1, t)); mix(c.armR, -2.55, 0, 0.75, k); mix(c.armL, 0, 0, 0.05, k); c.waist.rotateX(-0.06 * k); } },
   // 붙어 있는 동안 계속하는 동작
   arrest: { time: 9, pose: (c, t) => { mix(c.armR, -1.45 + Math.sin(t * 11) * 0.1, 0, 0.3); mix(c.armL, -1.45 - Math.sin(t * 11) * 0.1, 0, -0.3); c.waist.rotateX(0.15); } },
   hack: { time: 9, pose: (c, t) => { mix(c.armR, -1.25 + Math.sin(t * 19) * 0.13, 0, 0.12); mix(c.armL, -1.25 + Math.sin(t * 16 + 2) * 0.13, 0, -0.12); c.head.rotateX(0.18); } },
@@ -50,5 +51,5 @@ function drink(c, t) {
   const k = ease(0, 0.2, t) * (1 - ease(1.1, 1.3, t)), tip = ease(0.25, 0.5, t);
   mix(c.armR, -2.05 - tip * 0.25, 0, 0.55, k); c.head.rotateX(-0.35 * tip * k);
 }
-export const HEAL_STEPS = ['구급상자 열기', '밴드 붙이기', '붕대 감기', '붕대 자르기'];
+export const HEAL_STEPS = ['Opening the medkit', 'Putting on a plaster', 'Wrapping the bandage', 'Cutting the bandage'];
 export const healStep = (t) => (t < 1 ? 0 : t < 2 ? 1 : t < 3.2 ? 2 : 3);

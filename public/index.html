@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>The Mafia</title>
+<title translate="no">The Mafia</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="vendor/title-font/400.css">
 <link rel="stylesheet" href="vendor/body-font/wght.css">
@@ -12,62 +12,74 @@
 </head>
 <body class="in-menu">
 <canvas id="view"></canvas>
-<div id="labels"></div>
+<div id="labels" translate="no"></div>
 
 <main id="menu">
-  <h1>The <em>Mafia</em></h1>
-  <form id="join" class="panel" autocomplete="off">
-    <label class="field"><span>닉네임</span><input id="name" maxlength="10" placeholder="이름을 입력하세요"></label>
-    <div id="dress"></div>
-    <button type="button" id="play" class="btn green">플레이</button>
+  <h1 translate="no">The <em>Mafia</em></h1>
+  <form id="auth" class="panel menu-form">
+    <div class="tabs"><button type="button" id="tab-login">Log in</button><button type="button" id="tab-signup">Sign up</button></div>
+    <label class="field"><span>ID</span><input id="uid" maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+    <label class="field"><span>Password</span><input id="pw" type="password" maxlength="40" autocomplete="current-password"></label>
+    <label class="field" id="pw2-row" hidden><span>Repeat password</span><input id="pw2" type="password" maxlength="40" autocomplete="new-password"></label>
+    <p id="auth-msg" role="alert"></p>
+    <button id="auth-go" class="btn green">Log in</button>
+    <p class="note">Uses your KS STUDIO account.</p>
+    <button type="button" id="guest">Play as guest</button>
+  </form>
+  <form id="join" class="panel menu-form" autocomplete="off">
+    <div id="account"><b id="who" translate="no"></b><button type="button" id="to-auth">Log out</button></div>
+    <label class="field" id="name-row"><span>Nickname</span><input id="name" maxlength="16" placeholder="Enter a name"></label>
+    <div class="field"><span>Skin</span><div class="cycle"><button type="button" id="skin-prev" aria-label="Previous skin">‹</button><b id="skin-name"></b><button type="button" id="skin-next" aria-label="Next skin">›</button></div></div>
+    <button type="button" id="play" class="btn green">Play</button>
     <div class="code-row">
-      <input id="code" inputmode="numeric" maxlength="6" placeholder="방 번호 6자리" aria-label="방 번호 6자리">
-      <button type="submit" class="btn blue">참가</button>
-      <button type="button" id="create" class="btn blue">방 만들기</button>
+      <input id="code" inputmode="numeric" maxlength="6" placeholder="Room code" aria-label="6-digit room code">
+      <button type="submit" class="btn blue">Join</button>
+      <button type="button" id="create" class="btn blue">Create</button>
     </div>
     <p id="error" role="alert"></p>
   </form>
+  <button type="button" id="lang" translate="no" hidden>🌐 Translate</button>
 </main>
 
 <div id="hud">
   <section id="chat">
     <div id="log" aria-live="polite"></div>
-    <form id="say"><input id="msg" maxlength="80" placeholder="Enter 키를 눌러 채팅" autocomplete="off" aria-label="채팅"></form>
+    <form id="say"><input id="msg" maxlength="80" placeholder="Press Enter to chat" autocomplete="off" aria-label="Chat"></form>
   </section>
 
   <section id="top">
     <div id="phase"><b></b><span></span><i></i></div>
     <div id="goal"></div>
-    <div id="host-tools"><button id="skip">다음 단계로</button><button id="stop">대기실로</button></div>
-    <div id="ghost-note">탈락했습니다. 유령이 되어 구경할 수 있어요.</div>
+    <div id="host-tools"><button id="skip">Next phase</button><button id="stop">To lobby</button></div>
+    <div id="ghost-note"></div>
   </section>
 
   <section id="side">
     <div id="tools">
-      <button id="role-open">내 역할</button>
-      <button id="mute" aria-pressed="false">소리 켜짐</button>
-      <button id="leave">나가기</button>
+      <button id="role-open">My role</button>
+      <button id="mute" aria-pressed="false">Sound on</button>
+      <button id="leave">Exit</button>
     </div>
-    <ul id="players"></ul>
+    <ul id="players" translate="no"></ul>
   </section>
 
   <section id="lobby" class="panel">
     <div class="invite">
-      <div><span id="room-label"></span><b id="room-code"></b></div>
-      <div><span>접속 주소</span><a id="room-url" target="_blank" rel="noopener"></a></div>
-      <button id="copy" type="button">초대 링크 복사</button>
+      <div><span id="room-label"></span><b id="room-code" translate="no"></b></div>
+      <div><span>Address</span><a id="room-url" target="_blank" rel="noopener"></a></div>
+      <button id="copy" type="button">Copy invite link</button>
     </div>
     <div class="host-row">
-      <div class="bots"><button id="bot-minus" aria-label="봇 빼기">−</button><span>봇</span><button id="bot-plus" aria-label="봇 추가">+</button></div>
-      <button id="start" class="btn green">게임 시작</button>
+      <div class="bots"><button id="bot-minus" aria-label="Remove a bot">−</button><span>Bots</span><button id="bot-plus" aria-label="Add a bot">+</button></div>
+      <button id="start" class="btn green">Start game</button>
     </div>
     <p id="lobby-note"></p>
   </section>
 
   <section id="vote" class="panel">
-    <header><b id="vote-title">누구를 지목할까요?</b><span id="vote-count"></span></header>
-    <div id="ballots"></div>
-    <button id="vote-skip" type="button">기권</button>
+    <header><b id="vote-title">Who do you suspect?</b><span id="vote-count"></span></header>
+    <div id="ballots" translate="no"></div>
+    <button id="vote-skip" type="button">Skip</button>
   </section>
 
   <div id="hurt"></div>
@@ -80,25 +92,38 @@
   </div>
   <div id="stamina" aria-hidden="true"><i></i></div>
   <div id="emotes">
-    <button data-e="1"><kbd>Z</kbd>인사</button>
-    <button data-e="2"><kbd>X</kbd>춤</button>
-    <button data-e="3"><kbd>C</kbd>지목</button>
+    <button data-e="1"><kbd>Z</kbd>Hi</button>
+    <button data-e="2"><kbd>X</kbd>Dance</button>
+    <button data-e="3"><kbd>C</kbd>Point</button>
   </div>
-  <button id="jump" aria-label="점프">점프</button>
+  <button id="jump" aria-label="Jump">Jump</button>
   <div id="stick"><i></i></div>
 </div>
 
 <div id="announce" aria-live="assertive"><b></b><span></span></div>
 
-<div id="role">
-  <button id="card" aria-label="역할 카드 뒤집기">
-    <span class="back"><b>?</b><small>눌러서 내 역할 확인</small></span>
-    <span class="front"><small id="role-team"></small><b id="role-name"></b><span id="role-desc"></span></span>
-  </button>
-  <button id="role-close" class="btn blue">닫기</button>
+<div id="intro">
+  <div id="intro-wait">Your role is…</div>
+  <div id="intro-text">
+    <div id="intro-title"><span id="intro-team"></span><b id="intro-name" translate="no"></b></div>
+    <div id="intro-info"><p id="intro-desc"></p><div id="intro-acts"></div><p id="intro-mates"></p></div>
+  </div>
+  <button id="intro-skip" type="button">Skip</button>
 </div>
 
-<div id="offline">연결이 끊겼어요. 다시 연결하는 중…</div>
+<div id="role">
+  <button id="card" aria-label="Flip the role card">
+    <span class="back"><b>?</b><small>Tap to see your role</small></span>
+    <span class="front"><small id="role-team"></small><b id="role-name" translate="no"></b><span id="role-desc"></span></span>
+  </button>
+  <button id="role-close" class="btn blue">Close</button>
+</div>
+
+<div id="offline">Connection lost. Reconnecting…</div>
+<div id="translate" class="panel" role="dialog" aria-labelledby="tr-title" translate="no" hidden>
+  <b id="tr-title"></b><p id="tr-note"></p>
+  <div><button id="tr-yes" type="button" class="btn green"></button><button id="tr-no" type="button" class="btn blue"></button></div>
+</div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

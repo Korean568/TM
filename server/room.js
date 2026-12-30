@@ -11,7 +11,7 @@ const TICK = 50; // 움직임을 모아서 보내는 간격. 그 사이에 움�
 const IDLE = 40000; // 이만큼 아무 신호가 없으면 끊긴 것으로 봄 (화면은 5초마다 신호를 보냄)
 const GRACE = 6000; // 연결이 끊긴 사람을 대기실에서 내보내거나 방장을 넘기기까지의 시간
 const EMPTY_GRACE = 60000; // 아무도 없는 방을 지우기까지의 시간
-const BOT_NAMES = ['네모', '벽돌이', '스터드', '두부', '각설탕', '큐브', '식빵', '레고왕', '픽셀', '상자', '지우개', '주사위', '도토리', '감자', '단추', '초코칩', '구름', '젤리', '만두', '호두'];
+const BOT_NAMES = ['Blocky', 'Brick', 'Stud', 'Tofu', 'Sugar', 'Cube', 'Toast', 'Domino', 'Pixel', 'Crate', 'Eraser', 'Dice', 'Acorn', 'Potato', 'Button', 'Cookie', 'Cloudy', 'Jelly', 'Dumpling', 'Walnut'];
 
 const clean = (s, max) => mask(String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, '')).trim().slice(0, max);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -124,7 +124,7 @@ export class Room {
     const lobby = this.phase === 'lobby';
     const p = {
       id: `p${this.nextId++}`, token: bot ? null : crypto.randomUUID(),
-      ws, bot, seat, look: cleanLook(look), name: this.uniqueName(clean(name, 10) || '플레이어'),
+      ws, bot, seat, look: cleanLook(look), name: this.uniqueName(clean(name, 16) || 'Player'),
       playing: lobby, alive: lobby, role: null, offlineAt: null,
       pos: [...plazaSpot(seat, rules.MAX_PLAYERS, 16), 0, 0, 0], // x, y, z, 방향, 속도, 상태(1 공중, 4 올라가는 중), 감정 표현
       moved: true, needAll: true, // 이번에 위치를 보낼지, 모두의 위치를 받아야 하는지
@@ -136,7 +136,7 @@ export class Room {
       if (!this.host()) this.hostId = p.id;
       this.welcome(p);
     }
-    this.system(`${p.name} 님이 들어왔습니다`);
+    this.system(`${p.name} joined`);
     this.sync();
     return p;
   }
@@ -175,7 +175,7 @@ export class Room {
     delete this.votes[p.id];
     for (const [voter, target] of Object.entries(this.votes)) if (target === p.id) delete this.votes[voter];
     if (!this.list().some((q) => !q.bot)) return this.reset();
-    this.system(`${p.name} 님이 나갔습니다`);
+    this.system(`${p.name} left`);
     this.pickHost();
     this.sync();
     this.fight.dirty = true;
@@ -231,9 +231,9 @@ export class Room {
     this.endsAt = Date.now() + this.total;
     this.fight.enter(name);
     if (def.gather) this.gather(def.gather);
-    if (name === 'day') this.announce('낮이 되었습니다', '기계 5대를 해킹하면 탈출구가 열립니다');
-    if (name === 'night') this.announce('밤이 되었습니다', '문이 잠기고 체력이 회복됩니다');
-    if (name === 'end') this.announce(`${this.fight.winner?.team ?? ''}팀 승리`, this.fight.winner?.why ?? '');
+    if (name === 'day') this.announce('It is daytime', 'Hack all 5 machines to open the exit');
+    if (name === 'night') this.announce('It is night', 'Doors lock and everyone heals');
+    if (name === 'end') this.announce(`${this.fight.winner?.team ?? ''} team wins`, this.fight.winner?.why ?? '');
     for (const p of this.list()) if (p.bot) { p.brain.voteAt = Date.now() + this.total * (0.1 + Math.random() * 0.3); p.brain.path = p.brain.goal = null; }
     this.sync();
     this.timer = setTimeout(() => this.endPhase(), this.total);
@@ -301,7 +301,7 @@ export class Room {
         if (!isHost || this.phase !== 'lobby') return;
         if (m.add) {
           const names = new Set(this.list().map((q) => q.name));
-          this.add({ bot: true, name: pick(BOT_NAMES.filter((n) => !names.has(n))) ?? '봇', look: randomLook() });
+          this.add({ bot: true, name: pick(BOT_NAMES.filter((n) => !names.has(n))) ?? 'Bot', look: randomLook() });
         } else {
           const bot = this.list().findLast((q) => q.bot);
           if (bot) this.remove(bot);
@@ -323,13 +323,13 @@ export class Room {
     if (!text) return;
     const now = Date.now();
     p.chatTimes = p.chatTimes.filter((t) => now - t < 5000);
-    if (!p.bot && p.chatTimes.length >= 5) return this.send(p, { t: 'chat', sys: true, text: '채팅이 너무 빨라요. 잠시 후 다시 보내 주세요.' });
+    if (!p.bot && p.chatTimes.length >= 5) return this.send(p, { t: 'chat', sys: true, text: 'You are chatting too fast. Wait a moment.' });
     p.chatTimes.push(now);
     const out = this.phase !== 'lobby' && !this.fight.active(p), inGame = this.phase !== 'lobby' && this.phase !== 'end';
     const msg = { t: 'chat', id: p.id, name: p.name, text };
     if (out && inGame) return this.cast({ ...msg, ghost: true }, (q) => !this.fight.active(q));
     if (inGame && !rules.PHASES[this.phase].chat) {
-      if (!rules.isMafia(p.role) || p.jailed) return this.send(p, { t: 'chat', sys: true, text: '지금은 채팅할 수 없어요.' });
+      if (!rules.isMafia(p.role) || p.jailed) return this.send(p, { t: 'chat', sys: true, text: "You can't chat right now." });
       return this.cast({ ...msg, team: true }, (q) => rules.isMafia(q.role) || !this.fight.active(q)); // 밤에는 마피아 팀끼리만
     }
     this.cast(msg);
@@ -350,7 +350,7 @@ export class Room {
     this.dirty = false;
     const def = rules.PHASES[this.phase], end = this.phase === 'end';
     const base = {
-      t: 'state', pub: this.pub, phase: this.phase, label: def?.label ?? '대기실', sky: def?.sky ?? 'day',
+      t: 'state', pub: this.pub, phase: this.phase, label: def?.label ?? 'Lobby', sky: def?.sky ?? 'day',
       day: this.day, left: Math.max(0, this.endsAt - Date.now()), total: this.total, locked: !!def?.locked, act: !!def?.act,
       host: this.hostId, min: rules.MIN_PLAYERS, max: rules.MAX_PLAYERS, winner: end ? this.fight.winner : null,
     };

@@ -5,16 +5,19 @@ import { Controls } from './controls.js';
 import { Net, validRoom } from './net.js';
 import { bare, isPub } from 'shared/net.js';
 import { sound } from './sound.js';
-import { $, el, buildDress, addChat, render, renderTimer, announce, setRole, showRole, hideRole } from './ui.js';
-import { cleanLook, randomLook } from 'shared/avatar.js';
+import { $, el, buildSkins, addChat, render, renderTimer, announce, setRole, showRole, hideRole } from './ui.js';
+import { SKINS, cleanLook } from 'shared/avatar.js';
+import { account, ID } from './account.js';
+import { setupTranslate } from './translate.js';
 import { Act } from './act.js';
+import { Intro } from './intro.js';
 
 const touch = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('touch', touch);
 
 // 간판 글씨를 캔버스에 그리기 전에 글꼴을 먼저 불러옵니다.
 await Promise.race([
-  document.fonts.load('40px "Black Han Sans"', 'The Mafia 번 집 1234567890'),
+  document.fonts.load('40px "Black Han Sans"', 'The Mafia House EXIT 1234567890'),
   new Promise((r) => setTimeout(r, 2500)),
 ]).catch(() => {});
 
@@ -42,18 +45,20 @@ resize();
 
 // ── 저장된 내 모습 ─────────────────────────────────────
 let look;
-try { look = JSON.parse(localStorage.getItem('the-mafia-look')); } catch { look = null; }
-look = look ? cleanLook(look) : { ...randomLook(), hat: 1, skin: 1 };
+try { look = JSON.parse(localStorage.getItem('the-mafia-skin')); } catch { look = null; }
+look = cleanLook(look);
 $('#name').value = localStorage.getItem('the-mafia-name') ?? '';
 
 let game = null; // { me, state, at, chars: Map }
 let doll = null; // 첫 화면의 내 캐릭터
 let spin = 0;
+const intro = new Intro();
 const act = new Act({ scene, camera, controls, net, world, getGame: () => game, makeChar, removeChar });
 
 function openMenu(error = '') {
   if (game) for (const c of game.chars.values()) removeChar(c);
   game = null;
+  intro.stop();
   act.reset();
   controls.enabled = false;
   controls.release();
@@ -69,15 +74,15 @@ function openMenu(error = '') {
   doll.place([0, 0, 13, 0]);
 }
 
-buildDress(look, () => {
-  localStorage.setItem('the-mafia-look', JSON.stringify(look));
+buildSkins(look, () => {
+  localStorage.setItem('the-mafia-skin', JSON.stringify(look));
   doll?.setLook(look);
 });
 
 function profile() {
-  const name = $('#name').value.trim();
-  if (!name) { $('#error').textContent = '닉네임을 먼저 입력해 주세요.'; $('#name').focus(); return null; }
-  localStorage.setItem('the-mafia-name', name);
+  const user = account.user, name = user ? user.name : $('#name').value.trim();
+  if (!name) { $('#error').textContent = 'Enter a nickname first.'; $('#name').focus(); return null; }
+  if (!user) localStorage.setItem('the-mafia-name', name);
   $('#error').textContent = '';
   return { name, look };
 }
@@ -99,6 +104,43 @@ async function enter(go) {
   document.body.classList.remove('joining');
   buttons.forEach((b) => { b.disabled = false; });
 }
+// ── 로그인 ───────────────────────────────────────────
+let guest = false, up = false; // up: 회원가입 화면인지
+try { guest = sessionStorage.getItem('the-mafia-guest') === '1'; } catch { /* 저장이 막힌 브라우저 */ }
+function drawAuth() {
+  const user = account.user;
+  $('#menu').dataset.view = user ? 'user' : guest ? 'guest' : 'auth';
+  $('#who').textContent = user ? user.name : 'Guest';
+  $('#to-auth').textContent = user ? 'Log out' : 'Log in';
+  $('#tab-login').setAttribute('aria-pressed', !up); $('#tab-signup').setAttribute('aria-pressed', up);
+  $('#pw2-row').hidden = !up; $('#pw').autocomplete = up ? 'new-password' : 'current-password';
+  $('#auth-go').textContent = up ? 'Create account' : 'Log in';
+}
+function setGuest(on) { guest = on; try { sessionStorage.setItem('the-mafia-guest', on ? '1' : '0'); } catch { /* 이번 화면에서만 기억 */ } drawAuth(); }
+const tab = (v) => () => { sound.click(); up = v; $('#auth-msg').textContent = ''; drawAuth(); };
+$('#tab-login').onclick = tab(false); $('#tab-signup').onclick = tab(true);
+$('#guest').onclick = () => { sound.click(); setGuest(true); $('#name').focus(); };
+$('#to-auth').onclick = () => { sound.click(); account.logout(); $('#error').textContent = ''; setGuest(false); };
+$('#auth').onsubmit = async (e) => {
+  e.preventDefault();
+  const id = $('#uid').value.trim().toLowerCase(), pw = $('#pw').value, say = (t, wait) => { $('#auth-msg').textContent = t; $('#auth-msg').classList.toggle('wait', !!wait); };
+  if (!ID.test(id)) return say('IDs are 2 to 16 letters, numbers or _.');
+  if (pw.length < 4) return say('Passwords have at least 4 characters.');
+  if (up && pw !== $('#pw2').value) return say('The two passwords are different.');
+  const go = $('#auth-go');
+  go.disabled = true; say('Connecting…', true);
+  const slow = setTimeout(() => say('Waking up the login server. This can take up to a minute.', true), 3000);
+  try {
+    await account.enter(up ? 'signup' : 'login', id, pw);
+    $('#pw').value = $('#pw2').value = ''; say('');
+  } catch (err) { say(err.message); }
+  clearTimeout(slow);
+  go.disabled = false;
+  drawAuth();
+};
+drawAuth();
+account.check().then(drawAuth);
+
 let invited = new URLSearchParams(location.search).get('room') ?? '';
 if (!validRoom(invited)) invited = '';
 $('#play').onclick = () => enter(async (p) => {
@@ -112,7 +154,7 @@ $('#create').onclick = () => enter((p) => net.host(p));
 $('#join').onsubmit = (e) => {
   e.preventDefault();
   const code = $('#code').value.trim();
-  if (!/^\d{6}$/.test(code)) { $('#error').textContent = '방 번호 숫자 6자리를 입력해 주세요.'; $('#code').focus(); return; }
+  if (!/^\d{6}$/.test(code)) { $('#error').textContent = 'Enter the 6-digit room code.'; $('#code').focus(); return; }
   enter((p) => net.join(code, p));
 };
 $('#code').oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, ''); };
@@ -151,12 +193,13 @@ net.on('wel', async (m) => {
   doll?.dispose(); doll = null;
   if (game) for (const c of game.chars.values()) removeChar(c);
   game = { me: m.id, code: m.code, state: null, at: 0, chars: new Map() };
+  intro.stop();
   act.reset();
   controls.enabled = true;
   controls.teleport(m.pos);
   document.activeElement?.blur();
-  $('#room-label').textContent = isPub(m.code) ? '공개 서버' : '방 번호';
-  $('#room-code').textContent = isPub(m.code) ? `서버 ${m.code.slice(3)}` : m.code;
+  $('#room-label').textContent = isPub(m.code) ? 'Public server' : 'Game code';
+  $('#room-code').textContent = isPub(m.code) ? `Server ${m.code.slice(3)}` : m.code;
   history.replaceState(null, '', `${location.pathname}?room=${m.code}`);
   if (!lanBase) {
     lanBase = location.origin + location.pathname.replace(/\/(index\.html)?$/, '');
@@ -194,7 +237,7 @@ net.on('state', (s) => {
     if (s.phase === 'night') sound.night();
     if (s.phase === 'day') sound.day();
     if (s.phase === 'vote') sound.vote();
-    if (s.phase !== 'reveal') hideRole();
+    if (s.phase !== 'reveal') { hideRole(); intro.stop(); }
     if (!s.chat) $('#msg').blur();
   }
 });
@@ -225,18 +268,23 @@ net.on('u', ({ u }) => act.onStat(u));
 net.on('w', (w) => act.onWorld(w));
 net.on('fx', (m) => act.fx(m));
 net.on('dead', (m) => act.onDead(m));
-net.on('revived', () => { act.deadInfo = null; act.hint('되살아났습니다'); });
-net.on('bonus', ({ sec }) => act.hint(`시민팀이 죽어서 ${sec}초 늘었습니다`));
+net.on('revived', () => { act.deadInfo = null; act.hint('You came back'); });
+net.on('bonus', ({ sec }) => act.hint(`A Civilian teammate died: +${sec}s`));
 net.on('announce', (m) => announce(m.title, m.sub));
 net.on('role', (m) => {
-  const names = m.mates.map(([id, r]) => `${game?.state?.players.find((p) => p.id === id)?.name ?? '?'} (${r})`);
+  if (!game) return;
+  const find = (id) => game.state?.players.find((p) => p.id === id);
+  const mates = m.mates.map(([id, r]) => ({ name: find(id)?.name ?? '?', look: find(id)?.look ?? look, role: r }));
   act.setRole(m); act.dress();
-  setRole(m.role, names);
-  if (!m.quiet) showRole();
+  setRole(m.role, mates.map((p) => `${p.name} (${p.role})`));
+  if (m.quiet) return;
+  controls.release();
+  document.activeElement?.blur();
+  intro.start({ ...m.role, key: m.key }, find(game.me)?.look ?? look, mates);
 });
 net.on('error', (m) => { document.body.classList.remove('offline'); openMenu(m.text); });
 net.on('offline', () => document.body.classList.add('offline'));
-net.on('replaced', () => openMenu('다른 창에서 게임을 이어서 하고 있어요.'));
+net.on('replaced', () => openMenu('You are playing in another window.'));
 
 const NAME_COLORS = ['#ff8f8f', '#8fd0ff', '#97e6a1', '#ffd479', '#d3b0ff', '#ffa8d2', '#7ee0d6', '#ffbd8a'];
 const nameColor = (p) => NAME_COLORS[p.seat % NAME_COLORS.length];
@@ -249,9 +297,9 @@ press('#start', () => net.send({ t: 'start' }));
 press('#bot-plus', () => net.send({ t: 'bot', add: true }));
 press('#bot-minus', () => net.send({ t: 'bot', add: false }));
 press('#skip', () => net.send({ t: 'skip' }));
-press('#stop', () => { if (confirm('게임을 멈추고 모두 대기실로 돌아갈까요?')) net.send({ t: 'stop' }); });
+press('#stop', () => { if (confirm('Stop the game and send everyone back to the lobby?')) net.send({ t: 'stop' }); });
 press('#leave', () => {
-  if (game?.state?.phase !== 'lobby' && !confirm('게임이 진행 중이에요. 정말 나갈까요?')) return;
+  if (game?.state?.phase !== 'lobby' && !confirm('A game is running. Leave anyway?')) return;
   net.leave();
   history.replaceState(null, '', location.pathname);
   $('#code').value = '';
@@ -260,7 +308,7 @@ press('#leave', () => {
 press('#role-open', showRole);
 press('#role-close', hideRole);
 press('#card', () => $('#role').classList.toggle('flip'));
-const muteLabel = () => { $('#mute').textContent = sound.muted ? '소리 꺼짐' : '소리 켜짐'; $('#mute').setAttribute('aria-pressed', sound.muted); };
+const muteLabel = () => { $('#mute').textContent = sound.muted ? 'Sound off' : 'Sound on'; $('#mute').setAttribute('aria-pressed', sound.muted); };
 press('#mute', () => { sound.toggle(); muteLabel(); });
 muteLabel();
 press('#copy', async () => {
@@ -270,8 +318,8 @@ press('#copy', async () => {
     const t = el('textarea'); t.value = url; document.body.append(t); t.select();
     ok = document.execCommand('copy'); t.remove();
   }
-  $('#copy').textContent = ok ? '복사했어요' : '복사하지 못했어요';
-  setTimeout(() => { $('#copy').textContent = '초대 링크 복사'; }, 1800);
+  $('#copy').textContent = ok ? 'Copied' : "Couldn't copy";
+  setTimeout(() => { $('#copy').textContent = 'Copy invite link'; }, 1800);
 });
 document.querySelectorAll('#emotes button').forEach((b) => { b.onclick = () => { b.blur(); controls.play(Number(b.dataset.e)); }; });
 controls.onJump = sound.jump;
@@ -298,7 +346,7 @@ addEventListener('pointermove', (e) => { if (doll && dragX !== null) { spin += (
 addEventListener('pointerup', () => { dragX = null; });
 
 // ── 매 프레임 ─────────────────────────────────────────
-const HAT_TOP = [0, 0.7, 0.4, 0.7, 0.75, 0.6, 1.5]; // 모자 높이만큼 이름표를 올림
+const HAT_TOP = { none: 0, fedora: 0.7, cap: 0.4, crown: 0.6, beanie: 0.7, chef: 1, straw: 0.5, hood: 0.2 }; // 모자 높이만큼 이름표를 올림
 const v = new THREE.Vector3();
 let last = performance.now(), sentAt = 0, sentKey = '', stepAt = 0, slow = 0, tick = 0;
 
@@ -313,7 +361,7 @@ function sendMove(now) {
 
 function drawLabel(c) {
   const p = c.root.position, isMe = c.id === game.me;
-  const top = p.y + (c.ghost ? 6.4 : 5.9) + HAT_TOP[c.look.hat];
+  const top = p.y + (c.ghost ? 6.4 : 5.9) + HAT_TOP[SKINS[c.look.skin].hat];
   v.set(p.x, top, p.z);
   const far = v.distanceTo(camera.position);
   let show = c.root.visible && far < 75 && !(isMe && !c.bubble);
@@ -373,13 +421,16 @@ function frame(now) {
     focus = controls.pos;
   } else focus = camera.position;
   world.update(Math.min(raw, 2), focus, camera); // 하늘은 실제 시간에 맞춤
-  renderer.render(scene, camera);
+  if (game) controls.enabled = !intro.on;
+  if (intro.on) intro.update(dt, camera.aspect);
+  if (intro.on) renderer.render(intro.scene, intro.camera); else renderer.render(scene, camera);
 }
 
 // 초대 링크로 들어오면 코드가 미리 채워짐
 if (invited && !isPub(invited)) $('#code').value = bare(invited);
 openMenu();
+setupTranslate();
 if (net.session) net.resume(0).catch(() => net.save(null)); // 새로고침하면 하던 방으로
 requestAnimationFrame(frame);
 
-window.__game = { get game() { return game; }, controls, world, net, renderer, act }; // 콘솔에서 상태 확인용
+window.__game = { get game() { return game; }, controls, world, net, renderer, act, intro }; // 콘솔에서 상태 확인용

@@ -7,10 +7,10 @@ const KEY = 'the-mafia-session', RENEW = 'the-mafia-renew';
 const CLOUD = 'wss://the-mafia.zombie-killer-match.workers.dev'; // 깃허브 페이지에서 쓰는 게임 서버 (server/worker.js)
 const API = window.MAFIA_ROOM ?? (location.hostname.endsWith('.github.io') ? CLOUD : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
 const TAG = window.MAFIA_NET ?? ''; // 시험용 방 앞말 (t-xxxx-)
-const BAD = '서버에 연결할 수 없어요. 인터넷을 확인해 주세요.';
+const BAD = "Can't reach the server. Check your internet connection.";
 const WHY = {
-  full: '방이 꽉 찼어요.', none: '그 번호의 방이 없어요. 번호를 다시 확인해 주세요.', taken: '이미 있는 방 번호예요.',
-  busy: '게임이 진행 중이에요.', ver: '새 버전이 나왔어요. 새로고침해 주세요.',
+  full: 'This room is full.', none: 'No room has that code. Check it and try again.', taken: 'That room code is already in use.',
+  busy: 'A game is already running there.', ver: 'There is a new version. Please refresh the page.',
 };
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -75,7 +75,7 @@ export class Net extends EventTarget {
     for (let i = 1; i <= PUBS; i++) {
       try { return await this.open(`pub${i}`, 0, who); } catch (e) { if (!['full', 'busy'].includes(e.type)) throw e; }
     }
-    throw new Error('모든 서버가 꽉 찼어요. 잠시 뒤 다시 해 주세요.');
+    throw new Error('All servers are full. Try again in a moment.');
   }
 
   // 친구 방 만들기
