@@ -52,9 +52,9 @@ export const sound = {
   drink: () => [0, 0.25, 0.5, 0.75].forEach((at) => tone(300, 180, 0.12, { type: 'sine', vol: 0.2, at })),
   whistle: () => [0, 0.35].forEach((at) => { for (let i = 0; i < 6; i++) tone(2300 + (i % 2) * 220, 2300 + (i % 2) * 220, 0.05, { vol: 0.07, at: at + i * 0.045 }); }),
   call: () => [880, 660, 880].forEach((f, i) => tone(f, f, 0.12, { vol: 0.1, at: i * 0.14 })),
-  // 녹음 두 개를 같은 순간에 시작. 멈추는 함수를 돌려줌 (아직 못 받았으면 합성음으로 대신함)
-  voice(evil) {
-    if (!ctx || !voices.length) { sound.reveal(evil); return () => {}; }
+  // 녹음 두 개를 같은 순간에 시작. 멈추는 함수를 돌려줌 (아직 못 받았으면 null)
+  voice() {
+    if (!ctx || !voices.length) return null;
     const g = ctx.createGain(), t = ctx.currentTime + 0.02; g.gain.value = 1.6; g.connect(out);
     const all = voices.map((b) => { const s = ctx.createBufferSource(); s.buffer = b; s.connect(g); s.start(t); return s; });
     return () => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.12); all.forEach((s) => s.stop(ctx.currentTime + 0.6)); };
