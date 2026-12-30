@@ -403,7 +403,7 @@ function frame(now) {
         c.root.position.copy(controls.pos);
         c.root.rotation.y = controls.ry;
         c.speed = controls.speed; c.air = !controls.ground; c.vy = controls.vy; c.turn = controls.turn; c.emote = controls.emote;
-        c.root.visible = controls.shown > 2.2;
+        c.root.visible = controls.shown > 2.2 && !c.hidden;
         const foot = Math.floor(c.m.ph / Math.PI); // 발이 땅에 닿을 때마다 발소리
         if (foot !== stepAt) { stepAt = foot; if (controls.ground && controls.speed > 3) sound.step(); }
       } else { c.glide(dt); c.root.visible = !c.hidden; }

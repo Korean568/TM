@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "app": "powershell -NoProfile -ExecutionPolicy Bypass -File app/build.ps1",
     "start": "node server/index.js",
     "build": "node scripts/build.js",
     "deploy": "node scripts/build.js && npx wrangler deploy",

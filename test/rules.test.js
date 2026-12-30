@@ -3,6 +3,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Room } from '../server/room.js';
 import { ROLES, onPhaseEnd } from '../server/rules.js';
+import { KILL_TIME } from '../shared/acts.js';
 import { ACTS } from '../shared/acts.js';
 import { terminals, exit, houses, jail, jailSpot, clampHome, colliders } from '../shared/map.js';
 import { findPath, sees } from '../server/nav.js';
@@ -39,6 +40,23 @@ test('칼은 휘두를 때만 보이고 바로 사라진다', () => {
   }
 });
 
+test('킬 모션: 모두에게 보이고, 끝날 때까지 죽인 사람은 묶이고 시체는 없다', () => {
+  const start = () => { const k = setup(['mafia', 'citizen', 'sheriff', 'police']), { f, p: [m, c, s, o] } = k; at(m, 0, 40); at(c, 0, 44); at(s, 0, 50); at(o, 4, 40); c.hp = 50; f.act(m, { a: 'knife', to: c.id }); return k; };
+  const bodies = (f) => f.world().bodies.length;
+  const { r, f, p: [m, c, s, o] } = start();
+  for (const q of [m, c, s, o]) assert.equal(got(q, 'fx').filter((x) => x.k === 'kill' && x.id === m.id && x.to === c.id).length, 1);
+  assert.deepEqual([c.alive, bodies(f), f.can(m), m.hold], [false, 0, false, 'knife']);
+  r.move(m, [30, 0, 30, 0, 5, 0, 0]); assert.equal(m.pos[0], 0, '제자리');
+  f.use(o, { k: 'report', id: f.bodies[0].id }); assert.equal(f.bodies[0].found, false, '아직 신고할 수 없음');
+  run(r, KILL_TIME - 0.5); assert.equal(bodies(f), 0); assert.equal(m.hold, 'knife');
+  run(r, KILL_TIME + 0.2); assert.equal(bodies(f), 1); assert.equal(m.hold, null); assert.equal(f.can(m), true);
+  for (const stop of ['gun', 'arrest']) { // 죽인 사람이 죽거나 잡히면 바로 끝남
+    const k = start(), [m2, , s2, o2] = k.p;
+    if (stop === 'gun') { m2.hp = 100; k.f.act(s2, { a: 'gun', to: m2.id }); } else k.f.arrest(m2, o2);
+    assert.equal(got(o2, 'fx').filter((x) => x.k === 'killend').length, 1, stop); assert.ok(bodies(k.f) >= 1);
+  }
+});
+
 test('칼은 두 번 맞아야 죽고, 죽인 뒤 5초 동안 공격할 수 없다', () => {
   const { r, f, p: [m, c, s] } = setup(['mafia', 'citizen', 'sheriff']);
   at(m, 0, 40); at(c, 0, 44);
@@ -52,7 +70,7 @@ test('칼은 두 번 맞아야 죽고, 죽인 뒤 5초 동안 공격할 수 없�
   assert.equal(r.endsAt - end, 30000, '시민팀이 죽으면 30초 늘어난다');
   r.sync();
   assert.equal(got(s, 'state').at(-1).players.find((q) => q.id === c.id).alive, true, '발견 전에는 죽은 것을 모른다');
-  at(s, 0, 47); f.use(s, { k: 'report', id: f.bodies[0].id }); r.sync();
+  at(s, 0, 47); run(r, 10); f.use(s, { k: 'report', id: f.bodies[0].id }); r.sync();
   assert.equal(got(s, 'state').at(-1).players.find((q) => q.id === c.id).alive, false);
 });
 
@@ -117,8 +135,7 @@ test('경찰: 톤파로 체력을 0으로 만들거나 3초 붙잡으면 체포�
   f.act(b, { a: 'arrest', to: n.id }); run(r, 2.5); assert.equal(n.jailed, false);
   run(r, 3.2); assert.equal(n.jailed, true);
   rest(b); at(n, 20, 64); assert.equal(f.act(b, { a: 'arrest', to: a.id }), false, '하루에 한 번');
-  assert.ok(r.endsAt - Date.now() < 12000, // 가짜 시계가 6초쯤 앞서 있음
-    '마피아 팀이 모두 잡히면 곧 밤이 된다');
+  assert.deepEqual([f.winner?.team, f.winner?.why], ['Civilian', 'The whole Mafia team was caught'], '마피아 팀이 모두 잡히면 끝');
 });
 
 test('도망가면 체포가 끊긴다', () => {
@@ -145,7 +162,7 @@ test('마피아를 체포해 처형하면 경찰은 산다', () => {
   assert.deepEqual([m.alive, a.alive], [false, true]);
 });
 
-test('밤: 마피아 팀만 시민팀 중에서 고르고, 체력이 찬다. 하루가 끝나면 시민 승리', () => {
+test('밤: 마피아 팀만 시민팀 중에서 고르고, 체력이 찬다. 날짜 제한 없이 다음 날이 온다', () => {
   const { r, f, p: [m, c, d, s] } = setup(['mafia', 'citizen', 'citizen', 'sheriff']);
   s.hp = 20; r.setPhase('night');
   assert.deepEqual([r.mayVote(m), r.mayVote(c)], [true, false]);
@@ -158,7 +175,9 @@ test('밤: 마피아 팀만 시민팀 중에서 고르고, 체력이 찬다. 하
   assert.match(got(d, 'announce').at(-1).sub, /citizen1 died/);
   assert.doesNotMatch(got(d, 'announce').at(-1).sub, /Citizen|Civilian|role/);
   assert.equal(onPhaseEnd(r, 'vote'), 'result');
-  assert.equal(onPhaseEnd(r, 'result'), 'end'); assert.equal(f.winner.team, 'Civilian');
+  f.hack[0] = 0.5; f.guns.push({ id: 'g', pos: [0, 0, 0] });
+  for (let i = 1; i <= 12; i++) { assert.equal(onPhaseEnd(r, 'result'), 'day'); r.setPhase('day'); assert.equal(r.day, i + 1); assert.equal(onPhaseEnd(r, 'day'), 'night'); r.setPhase('night'); assert.equal(onPhaseEnd(r, 'night'), 'vote'); }
+  assert.deepEqual([f.hack[0], f.guns.length, f.winner], [0.5, 1, null], '해킹과 떨어진 총은 다음 날에도 그대로');
 });
 
 test('시민팀이 모두 죽으면 마피아 승리, 한 명이라도 탈출했으면 시민 승리', () => {

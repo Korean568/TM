@@ -231,7 +231,7 @@ export class Room {
     this.endsAt = Date.now() + this.total;
     this.fight.enter(name);
     if (def.gather) this.gather(def.gather);
-    if (name === 'day') this.announce('It is daytime', 'Hack all 5 machines to open the exit');
+    if (name === 'day') this.announce(`Day ${this.day}`, this.fight.open ? 'The exit is open' : 'Hack all 5 machines to open the exit');
     if (name === 'night') this.announce('It is night', 'Doors lock and everyone heals');
     if (name === 'end') this.announce(`${this.fight.winner?.team ?? ''} team wins`, this.fight.winner?.why ?? '');
     for (const p of this.list()) if (p.bot) { p.brain.voteAt = Date.now() + this.total * (0.1 + Math.random() * 0.3); p.brain.path = p.brain.goal = null; }
@@ -312,6 +312,7 @@ export class Room {
   move(p, a) {
     if (!Array.isArray(a) || a.length !== 7 || !a.every(Number.isFinite)) return;
     if (p.role && p.jailed && ['day', 'night'].includes(this.phase) && Math.hypot(a[0] - jail.x, a[2] - jail.z) > 8) return;
+    if (this.fight.on(p, 'kill')) return; // 킬 모션 중에는 제자리
     const lim = HALF - 1.5;
     const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
     p.pos = [clamp(a[0], -lim, lim), clamp(a[1], 0, 80), clamp(a[2], -lim, lim), a[3] % (Math.PI * 2), clamp(a[4], 0, 40), a[5] & 5, clamp(a[6] | 0, 0, 3)];

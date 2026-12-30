@@ -5,7 +5,6 @@
 
 export const MIN_PLAYERS = 15;
 export const MAX_PLAYERS = 20; // 마을에 집이 20채라서 20명을 넘길 수 없음
-export const DAYS = 1; // 한 판은 하루(낮 + 밤 + 투표). 늘리면 투표 뒤에 다시 낮이 됩니다.
 export const BONUS = 30; // 낮에 시민팀이 죽을 때마다 늘어나는 시간(초)
 export const HACK = 45; // 해킹 기계 하나를 끝내는 데 걸리는 시간(초)
 export const REVIVE = 8; // 킬러가 되살아나기까지(초)
@@ -54,7 +53,7 @@ export const FIRST_PHASE = 'reveal';
 export function onPhaseEnd(game, phase) {
   switch (phase) {
     case 'reveal': return 'day';
-    case 'day': return 'night';
+    case 'day': return game.fight.check() ?? 'night';
     case 'night': { // 마피아 팀이 고른 사람이 죽음
       const target = game.topVoted();
       if (target) game.fight.die(target, null, 'night');
@@ -68,7 +67,7 @@ export function onPhaseEnd(game, phase) {
     }
     case 'result': {
       game.fight.release();
-      return game.fight.check() ?? (game.day < DAYS ? 'day' : game.fight.finish('Civilian', 'They survived to the end'));
+      return game.fight.check() ?? 'day'; // 날짜 제한 없음: 시민팀이 모두 탈출하거나, 마피아 팀이 모두 잡히거나, 시민팀이 모두 죽어야 끝
     }
     default: return 'lobby';
   }

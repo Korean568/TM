@@ -18,5 +18,6 @@ export const ACTS = {
   disguise: { name: 'Disguise', cd: 25, dur: 15 },
   blink: { name: 'Blink', cd: 10, range: 24 },
 };
+export const KILL_TIME = 9.4; // 칼 킬 모션 길이(초). 동작은 public/js/kill.js
 export const HACK_RANGE = 6;
 export const USE_RANGE = 8;

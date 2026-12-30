@@ -112,7 +112,7 @@ export function render(s, meId, onVote) {
 let lastTick = -1;
 export function renderTimer(s, left) {
   const box = $('#phase');
-  put(box.children[0], s.label);
+  put(box.children[0], ['day', 'night'].includes(s.phase) ? `${s.label} ${s.day}` : s.label);
   if (s.phase === 'lobby') {
     box.children[1].textContent = `${s.players.length}/${s.max}`;
     box.children[2].style.transform = 'scaleX(0)';

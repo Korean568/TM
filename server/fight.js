@@ -1,8 +1,8 @@
 // 싸움 판정: 능력, 체력, 체포, 시체, 총, 구급상자, 해킹, 탈출, 승패. 모두 서버에서 정합니다.
 import { BONUS, CALL_GLOW, HACK, KILL_REST, REGEN, REVIVE, ROLES, PHASES, isMafia } from './rules.js';
-import { ACTS, HACK_RANGE, USE_RANGE } from '../shared/acts.js';
+import { ACTS, HACK_RANGE, KILL_TIME, USE_RANGE } from '../shared/acts.js';
 import { HALF, houses, terminals, exit, jailSpot } from '../shared/map.js';
-import { sees } from './nav.js';
+import { floorAt, sees } from './nav.js';
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 const chest = (p) => [p.pos[0], p.pos[1] + 3, p.pos[2]];
@@ -15,7 +15,7 @@ export class Fight {
   clear() {
     this.bodies = []; this.guns = []; this.kits = [];
     this.hack = terminals.map(() => 0);
-    this.open = false; this.winner = null; this.nextId = 1; this.allJailed = false; this.startAt = 0;
+    this.open = false; this.winner = null; this.nextId = 1; this.startAt = 0;
     this.worldDirty = true;
   }
 
@@ -33,7 +33,7 @@ export class Fight {
 
   mafia(p) { return isMafia(p.role); }
   active(p) { return p.playing && p.alive && !p.escaped; }
-  can(p) { return !!PHASES[this.room.phase]?.act && this.active(p) && !p.jailed; }
+  can(p) { return !!PHASES[this.room.phase]?.act && this.active(p) && !p.jailed && !this.on(p, 'kill'); }
   on(p, key) { return (p.until?.[key] ?? 0) > Date.now(); }
   fx(k, p, more = {}) { this.room.cast({ t: 'fx', k, id: p.id, ...more }); }
 
@@ -122,7 +122,7 @@ export class Fight {
       if (t && !this.mafia(p) && this.hack[m.id] < 1 && Math.hypot(p.pos[0] - t.x, p.pos[2] - t.z) < HACK_RANGE) { p.hold = null; this.channel(p, 'hack', m.id, 9999); }
     } else if (m.k === 'report') {
       const b = this.bodies.find((x) => x.id === m.id);
-      if (!b || b.found || dist(p.pos, b.pos) > USE_RANGE) return;
+      if (!b || b.found || b.wait || dist(p.pos, b.pos) > USE_RANGE) return;
       b.found = true;
       const q = this.room.players.get(b.pid);
       if (q) q.known = true;
@@ -143,6 +143,7 @@ export class Fight {
   // ── 피해 ──────────────────────────────────────────────
   hurt(q, dmg, by, kind) {
     if (!this.active(q) || q.jailed) return;
+    if (kind === 'dash' && this.on(by, 'kill')) return; // 킬 모션 중에는 돌진이 멈춤
     const mine = this.mafia(by), theirs = this.mafia(q);
     if (mine && theirs) return; // 같은 마피아 팀은 다치지 않음
     if (kind !== 'dash' && kind !== 'gun' && this.on(q, 'block')) {
@@ -161,17 +162,20 @@ export class Fight {
     if (kind === 'baton') this.arrest(q, by);
     else {
       this.die(q, by, kind);
-      if (mine) for (const a of ['knife', 'dash']) this.cooldown(by, a, KILL_REST);
+      if (mine) for (const a of ['knife', 'dash']) this.cooldown(by, a, this.on(by, 'kill') ? Math.max(KILL_REST, KILL_TIME) : KILL_REST);
     }
   }
 
   die(p, by, kind) {
     if (!p.alive) return;
     const room = this.room, day = room.phase === 'day', now = Date.now();
+    this.stopKill(p);
+    const from = p.pos.slice(0, 4), show = day && (kind === 'knife' || kind === 'dash') && by && this.mafia(by);
+    if (show) this.startKill(p, by, now);
     p.alive = false; p.hp = 0; p.known = false; p.needAll = true;
     Object.assign(p, { chan: null, hold: null, mask: null, until: {}, jailed: false, meDirty: true });
     if (kind === 'vote') { p.known = true; room.cast({ t: 'died', id: p.id }); }
-    if (day) this.bodies.push({ id: `b${this.nextId++}`, pid: p.id, name: p.name, pos: p.pos.slice(0, 4), found: false });
+    if (day) this.bodies.push({ id: `b${this.nextId++}`, pid: p.id, name: p.name, pos: show ? this.landing(by) : from, found: false, ...(show && { wait: by.until.kill, by: by.id }) });
     if (day && (p.role === 'sheriff' || p.role === 'hero')) this.guns.push({ id: `g${this.nextId++}`, pos: p.pos.slice(0, 3) });
     if (day && p.role === 'killer') p.reviveAt = now + this.ms(REVIVE);
     if (day && !this.mafia(p)) { room.extend(this.ms(BONUS)); room.cast({ t: 'bonus', sec: BONUS }); }
@@ -180,19 +184,33 @@ export class Fight {
     if (day) this.finishIfOver();
   }
 
+  // 칼로 죽이면 킬 모션이 나옴. 그동안 죽인 사람은 움직이지 못하고, 시체는 모션이 끝나야 신고할 수 있음
+  startKill(p, by, now) {
+    const chestBy = chest(by), clear = (ry) => sees(chestBy, [by.pos[0] + Math.sin(ry) * 7, chestBy[1], by.pos[2] + Math.cos(ry) * 7]);
+    const to = Math.atan2(p.pos[0] - by.pos[0], p.pos[2] - by.pos[2]);
+    const ry = [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.9, -1.9, 2.5, -2.5, Math.PI].map((d) => to + d).find(clear) ?? to; // 앞이 트인 쪽으로 돌아섬
+    by.pos = [by.pos[0], by.pos[1] > 0.6 ? by.pos[1] : floorAt(by.pos[0], by.pos[2]), by.pos[2], ry, 0, 0, 0];
+    by.moved = by.meDirty = true; by.chan = null; by.hold = 'knife';
+    Object.assign(by.until, { kill: now + this.ms(KILL_TIME), hide: now + this.ms(KILL_TIME), dash: 0, inv: 0 });
+    this.fx('kill', by, { to: p.id, pos: by.pos.slice(0, 4), dur: this.ms(KILL_TIME) });
+  }
+  landing(by) { const [x, y, z, ry] = by.pos, lim = HALF - 1.5, c = (v) => Math.min(lim, Math.max(-lim, v)); return [c(x + Math.sin(ry) * 2.8), y, c(z + Math.cos(ry) * 2.8), ry + Math.PI / 2]; }
+  // 죽인 사람이 죽거나 잡히면 모션이 바로 끝남
+  stopKill(p) {
+    if (!this.on(p, 'kill')) return;
+    p.until.kill = 0; this.fx('killend', p);
+    for (const b of this.bodies) if (b.wait && b.by === p.id) { b.wait = 0; this.worldDirty = true; }
+  }
+
   arrest(q, by) {
+    this.stopKill(q);
     Object.assign(q, { jailed: true, jailBy: by.id, hp: Math.max(1, q.hp), chan: null, hold: null, mask: null, until: {}, meDirty: true });
     const n = this.room.list().filter((p) => p.jailed).length - 1;
     this.room.teleport(q, jailSpot(n));
     this.room.announce(`${q.name} was arrested`, 'They face a vote in the morning');
     this.room.system(`${by.name} arrested ${q.name}`);
     this.dirty = this.room.dirty = true;
-    const maf = this.room.list().filter((p) => this.mafia(p) && (p.alive || p.reviveAt));
-    if (!this.allJailed && maf.length && maf.every((p) => p.jailed)) {
-      this.allJailed = true;
-      this.room.announce('The whole Mafia team is caught', 'Night is coming');
-      this.room.shorten(this.ms(5));
-    }
+    this.finishIfOver(); // 마피아 팀이 모두 잡히면 바로 끝
   }
 
   // 투표로 처형. 시민팀이 처형되면 체포한 경찰도 죽음
@@ -207,25 +225,26 @@ export class Fight {
 
   release() {
     for (const p of this.room.list()) if (p.jailed) { p.jailed = false; p.jailBy = null; p.meDirty = true; }
-    this.allJailed = false; this.dirty = true;
+    this.dirty = true;
   }
 
   // ── 승패 ──────────────────────────────────────────────
   check() {
     const all = this.room.playing();
-    const maf = all.some((p) => this.mafia(p) && (p.alive || p.reviveAt)), civ = all.some((p) => !this.mafia(p) && this.active(p)), out = all.some((p) => p.escaped);
-    if (!maf) return this.finish('Civilian', 'The whole Mafia team was defeated');
+    const maf = all.filter((p) => this.mafia(p) && (p.alive || p.reviveAt)), civ = all.some((p) => !this.mafia(p) && this.active(p)), out = all.some((p) => p.escaped);
+    if (!maf.length) return this.finish('Civilian', 'The whole Mafia team was defeated');
+    if (maf.every((p) => p.jailed)) return this.finish('Civilian', 'The whole Mafia team was caught');
     if (!civ) return out ? this.finish('Civilian', 'They escaped through the exit') : this.finish('Mafia', 'The whole Civilian team is dead');
     return null;
   }
   finish(team, why) { this.winner = { team, why }; return 'end'; }
-  finishIfOver() { if (this.room.phase === 'day' && !this.over && this.check()) { this.over = true; setTimeout(() => { this.over = false; if (this.room.phase === 'day' && this.winner) this.room.setPhase('end'); }, 900); } }
+  finishIfOver() { if (this.room.phase === 'day' && !this.over && this.check()) { this.over = true; setTimeout(() => { this.over = false; if (this.room.phase === 'day' && this.winner) this.room.setPhase('end'); }, 900 + Math.max(0, ...this.bodies.map((b) => (b.wait || 0) - Date.now()))); } }
 
   // 단계가 바뀔 때
   enter(phase) {
     for (const p of this.room.list()) {
       if (!p.until) continue;
-      this.stop(p); p.hold = null; p.mask = null; p.until = {}; p.meDirty = true;
+      this.stop(p); this.stopKill(p); p.hold = null; p.mask = null; p.until = {}; p.meDirty = true;
       if (phase === 'day') { this.startAt = Date.now(); p.cd = {}; p.charge.arrest = ACTS.arrest.charges; }
       if (phase === 'night' && p.reviveAt) this.revive(p);
     }
@@ -234,7 +253,8 @@ export class Fight {
       for (const p of dead) p.known = true;
       this.room.announce('It is morning', dead.length ? `${dead.map((p) => p.name).join(', ')} died` : 'Nobody died');
     }
-    if (phase !== 'day') { this.bodies = []; this.guns = []; this.kits = []; this.worldDirty = true; }
+    if (phase !== 'day') { this.bodies = []; this.kits = []; // 떨어진 총은 다음 날에도 남음
+      this.worldDirty = true; }
     this.dirty = true;
   }
 
@@ -269,6 +289,7 @@ export class Fight {
       if (p.chan) this.runChannel(p, dt, now);
       if (this.open && !this.mafia(p) && Math.abs(p.pos[0] - exit.x) < exit.w && Math.abs(p.pos[2] - exit.z) < exit.d) this.escape(p);
     }
+    for (const b of this.bodies) if (b.wait && now >= b.wait) { b.wait = 0; this.worldDirty = true; }
     if (day) for (const k of this.kits) {
       const p = now > k.at && list.find((q) => this.active(q) && !q.jailed && q.hp < q.maxHp && dist(q.pos, k.pos) < 3.2 && Math.abs(q.pos[1] - k.pos[1]) < 4);
       if (!p) continue;
@@ -321,7 +342,7 @@ export class Fight {
   }
 
   world() {
-    return { t: 'w', bodies: this.bodies, guns: this.guns, kits: this.kits.map(({ id, pos }) => ({ id, pos })), hack: this.hack.map((h) => Math.round(h * 1000) / 1000), open: this.open };
+    return { t: 'w', bodies: this.bodies.filter((b) => !b.wait).map(({ id, pid, name, pos, found }) => ({ id, pid, name, pos, found })), guns: this.guns, kits: this.kits.map(({ id, pos }) => ({ id, pos })), hack: this.hack.map((h) => Math.round(h * 1000) / 1000), open: this.open };
   }
 
   // 보는 사람에 따라 다른 정보: 빛나는 사람은 시민팀만, 체력은 의무병만 봄

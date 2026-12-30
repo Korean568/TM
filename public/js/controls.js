@@ -27,7 +27,7 @@ export class Controls {
     this.enabled = false;
     this.onJump = () => {};
     this.onTap = () => {}; // 화면을 짧게 누름
-    this.boost = 1; this.cola = false; this.dash = 0; this.fly = false; this.cage = null; // 능력이 바꾸는 값
+    this.boost = 1; this.cola = false; this.dash = 0; this.fly = false; this.cage = null; this.frozen = false; // 능력이 바꾸는 값
 
     const typing = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? '');
     addEventListener('keydown', (e) => {
@@ -122,12 +122,12 @@ export class Controls {
     let f = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown') - this.stick.y;
     let s = on('KeyD') - on('KeyA') + this.stick.x;
     const len = Math.hypot(f, s);
-    const moving = this.enabled && len > 0.15;
+    const moving = this.enabled && !this.frozen && len > 0.15;
     const run = (on('ShiftLeft', 'ShiftRight') || this.stick.run) && !this.tired;
     const want = moving ? (run ? RUN : WALK) : 0;
     this.speed += (want - this.speed) * (1 - Math.exp(-dt * (want > this.speed ? 8 : 13)));
     if (this.speed < 0.4) this.speed = 0;
-    if (this.fly) return this.float(dt, f, s, moving, on('Space') - on('ControlLeft', 'KeyV'));
+    if (this.fly) return this.float(dt, f, s, moving, this.frozen ? 0 : on('Space') - on('ControlLeft', 'KeyV'));
     const before = this.ry;
     if (moving) {
       const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
@@ -142,7 +142,7 @@ export class Controls {
     }
     this.turn = (this.ry - before) / Math.max(dt, 0.001);
     this.tire(dt);
-    if (this.enabled && on('Space') && this.ground) { this.vy = JUMP; this.ground = false; this.emote = 0; this.onJump(); }
+    if (this.enabled && !this.frozen && on('Space') && this.ground) { this.vy = JUMP; this.ground = false; this.emote = 0; this.onJump(); }
 
     const n = Math.max(1, Math.ceil(dt / 0.009)), h = dt / n;
     for (let i = 0; i < n; i++) this.step(vx * h, vz * h, h);

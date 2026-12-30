@@ -1,8 +1,9 @@
 // 머더 게임 화면: 능력 버튼, 조준, 체력, 효과, 시체·총·구급상자, 길 안내
 import * as THREE from 'three';
-import { ACTS, HACK_RANGE, USE_RANGE } from 'shared/acts.js';
+import { ACTS, HACK_RANGE, KILL_TIME, USE_RANGE } from 'shared/acts.js';
 import { terminals, exit, jail, clampHome } from 'shared/map.js';
 import { Character, drop } from './character.js';
+import { Kill, LYING } from './kill.js';
 import { sweep } from './world.js';
 import { makeProp } from './props.js';
 import { HEAL_STEPS, healStep } from './moves.js';
@@ -16,45 +17,50 @@ const near2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export class Act {
   constructor({ scene, camera, controls, net, world, getGame, makeChar, removeChar }) {
     Object.assign(this, { scene, camera, controls, net, world, getGame, makeChar, removeChar });
-    this.bits = []; this.decoys = []; this.bodies = new Map(); this.guns = new Map(); this.kits = new Map(); this.marks = new Map();
+    this.bits = []; this.decoys = []; this.kills = []; this.bodies = new Map(); this.guns = new Map(); this.kits = new Map(); this.marks = new Map();
     this.ray = new THREE.Raycaster();
     this.reset();
     controls.onTap = (x, y) => this.tap(x, y);
     addEventListener('keydown', (e) => {
       if (!controls.enabled || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? '')) return;
-      const n = /^Digit([1-4])$/.exec(e.code);
-      if (n && this.acts[n[1] - 1]) this.use(this.acts[n[1] - 1]);
-      if (e.code === 'KeyE') this.interact();
-      if (e.code === 'KeyQ') net.send({ t: 'hold' });
+      const a = e.code === 'KeyQ' ? this.weapon : this.acts.find((k) => `Key${this.keys[k]}` === e.code);
+      if (a) this.use(a);
+      if (e.code === 'KeyF') this.interact();
+      if (e.code === 'KeyG') net.send({ t: 'hold' }); // 무기 집어넣기
     });
     $('#use').addEventListener('pointerdown', (e) => { e.preventDefault(); this.interact(); });
   }
 
   reset() {
-    this.role = null; this.acts = []; this.mates = new Map(); this.me = { ...HP_NONE }; this.meAt = 0;
+    this.role = null; this.acts = []; this.keys = {}; this.mates = new Map(); this.me = { ...HP_NONE }; this.meAt = 0;
     this.w = { bodies: [], guns: [], kits: [], hack: terminals.map(() => 0), open: false };
     this.stat = new Map(); this.deadInfo = null;
     $('#acts').replaceChildren();
     this.syncWorld();
     for (const d of this.decoys) this.removeChar(d); this.decoys = [];
+    for (const k of this.kills) k.end(); this.kills = [];
     for (const b of this.bits) this.scene.remove(b.m); this.bits = [];
-    Object.assign(this.controls, { boost: 1, cola: false, dash: 0, fly: false, cage: null });
+    Object.assign(this.controls, { boost: 1, cola: false, dash: 0, frozen: false, fly: false, cage: null });
   }
 
   get state() { return this.getGame()?.state; }
   get mine() { const g = this.getGame(); return g?.state?.players.find((p) => p.id === g.me); }
+  get weapon() { return this.acts.find((k) => ACTS[k].aim); } // 무기가 없는 군인·군사경찰은 펀치
   get isMafia() { return this.role?.team === 'Mafia'; }
   get out() { const m = this.mine; return !!m && (!m.alive || m.escaped); }
-  get canAct() { return !!this.state?.act && !!this.role && !this.out && !this.me.jailed; }
+  get canAct() { return !!this.state?.act && !!this.role && !this.out && !this.me.jailed && !this.controls.frozen; }
   left(ms) { return Math.max(0, ms - (performance.now() - this.meAt)); }
 
   setRole(m) {
     this.role = { ...m.role, key: m.key };
     this.mates = new Map(m.mates);
-    this.acts = m.role.acts;
-    $('#acts').replaceChildren(...this.acts.map((a, i) => {
+    // 총·칼·톤파·가위는 공격 Q, 나머지 능력은 차례로 E, R, T
+    const own = m.role.acts.find((a) => ACTS[a].aim && ACTS[a].hold), rest = m.role.acts.filter((a) => a !== own);
+    this.acts = own ? [own, ...rest] : rest;
+    this.keys = Object.fromEntries([...(own ? [[own, 'Q']] : []), ...rest.map((a, i) => [a, 'ERT'[i]])]);
+    $('#acts').replaceChildren(...this.acts.map((a) => {
       const b = el('button'); b.type = 'button'; b.dataset.a = a;
-      b.append(el('kbd', '', String(i + 1)), el('span', 'n', ACTS[a].name), el('span', 'c'), el('i'));
+      b.append(el('kbd', '', this.keys[a]), el('span', 'n', ACTS[a].name), el('span', 'c'), el('i'));
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.use(a); });
       return b;
     }));
@@ -110,7 +116,7 @@ export class Act {
   // 화면을 누르면 첫 번째 무기로 공격
   tap(x, y) {
     if (!this.canAct) return;
-    const a = this.acts.find((k) => ACTS[k].aim);
+    const a = this.weapon;
     if (!a) return;
     this.use(a, a === 'gun' ? this.aimAt((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2) : null);
   }
@@ -194,7 +200,7 @@ export class Act {
       c.tag.classList.toggle('mate', !gone && this.isMafia && this.mates.has(p.id) && g.state.phase !== 'end');
       c.tag.classList.toggle('gh', gone);
       if (s.hp) c.nameTag.textContent += ` ${s.hp}%`; // 의무병에게만 옴
-      c.hidden = (gone && !this.out) || !!s.gone || (!!s.inv && !see);
+      c.hidden = (gone && !this.out) || !!s.gone || (!!s.inv && !see) || this.kills.some((k) => k.victimId === p.id);
       c.setHold(gone ? null : s.ch === 'heal' ? 'medkit' : s.h ?? null);
       c.setGlow(!!s.glow && !gone && !isMe); // 내 화면은 눈부시지 않게
       c.block = !!s.blk;
@@ -210,11 +216,11 @@ export class Act {
     sync(this.bodies, this.w.bodies, (o) => { // 쓰러진 사람
       const p = this.state?.players.find((q) => q.id === o.pid), c = new Character(this.scene, p?.look ?? { skin: 0 });
       c.animate(0.016);
-      c.armR.rotation.set(-0.3, 0, -1.1); c.armL.rotation.set(0.2, 0, 1.4); c.legR.rotation.z = -0.35; c.legL.rotation.set(0.25, 0, 0.2);
+      for (const k in LYING) c[k].rotation.set(...LYING[k]);
       c.root.rotation.set(0, o.pos[3], 0); c.body.rotation.x = -Math.PI / 2; c.body.position.set(0, 0.55, 2.5);
       c.root.position.set(o.pos[0], o.pos[1], o.pos[2]);
       const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 20), new THREE.MeshLambertMaterial({ color: '#7a0f17', transparent: true, opacity: 0.85 }));
-      pool.rotation.x = -Math.PI / 2; pool.position.y = 0.12; c.root.add(pool);
+      pool.rotation.x = -Math.PI / 2; pool.position.y = 0.12; pool.scale.setScalar(0.01); c.root.add(pool); c.pool = pool;
       return c;
     });
     sync(this.guns, this.w.guns, (o) => {
@@ -265,6 +271,20 @@ export class Act {
       case 'drink': c.act(m.a); say(sound.drink); break;
       case 'whistle': c.act('whistle'); say(sound.whistle); break;
       case 'call': c.act('call'); sound.call(); this.hint(me ? 'You now glow for the Civilian team' : `${c.nameTag.textContent} called for backup`); break;
+      case 'kill': { // 칼 킬 모션: 모두에게 보임
+        const v = g.chars.get(m.to), mine = m.to === g.me;
+        if (me) { this.controls.pos.set(m.pos[0], m.pos[1], m.pos[2]); this.controls.ry = m.pos[3]; this.controls.vy = this.controls.speed = this.controls.dash = this.controls.emote = 0; } else c.place(m.pos);
+        c.root.position.set(m.pos[0], m.pos[1], m.pos[2]); c.root.rotation.y = m.pos[3];
+        c.setHold('knife'); c.action = null;
+        const p = mine ? this.controls.pos : v?.root.position, from = p && [p.x, p.y, p.z, v?.root.rotation.y ?? 0];
+        this.kills.push(new Kill(this.scene, c, m.to, v?.look ?? { skin: 0 }, from, m.dur, (what, at) => {
+          const d = Math.max(0, 1 - near2(this.controls.pos, at) / 75), say = (f) => { if (d > 0.03) sound.at(d, f); };
+          if (what === 'hit') { this.burst({ x: at.x, y: at.y - 1.5, z: at.z }, '#e03131', 14, { y: 0 }); say(sound.hit); } else if (what === 'slam') { this.burst({ x: at.x, y: 0.2, z: at.z }, '#c9ced9', 12, { y: 0, up: 5, spread: 12, life: 0.45 }); say(sound.punch); } else say(sound.swing);
+        }));
+        if (v) v.hidden = true;
+        break;
+      }
+      case 'killend': this.kills = this.kills.filter((k) => { if (k.killer !== c) return true; k.end(); return false; }); this.dress(); break;
       case 'poof': this.poof(m.pos ? { x: m.pos[0], y: m.pos[1], z: m.pos[2] } : pos); break;
       case 'clone': { // 분신은 앞으로 달려가고 본체는 투명해짐
         const p = g.state.players.find((q) => q.id === m.id), d = this.makeChar({ ...p, name: c.nameTag.textContent, look: c.look });
@@ -290,6 +310,14 @@ export class Act {
     if (c.cola) c.stamina = Math.min(100, c.stamina + dt * 40);
     c.cage = this.out ? null : jailed ? (x, z) => [Math.min(jail.x + 3.9, Math.max(jail.x - 3.9, x)), Math.min(jail.z + 3.9, Math.max(jail.z - 3.9, z))] : home ? (x, z) => clampHome(mine.seat, x, z) : null;
     if (me.chan?.k === 'hack' && c.speed > 4 && now - this.chanAt > 400) { this.net.send({ t: 'stop-use' }); this.chanAt = now + 600; }
+
+    // 킬 모션. 서버가 시체를 보내 주면 그 자리의 모형을 치움
+    for (const k of this.kills) k.update();
+    const over = this.kills.filter((k) => k.over && (k.t > KILL_TIME + 0.8 || this.w.bodies.some((b) => b.pid === k.victimId)));
+    if (over.length) { this.kills = this.kills.filter((k) => !over.includes(k)); over.forEach((k) => k.end()); this.dress(); }
+    c.frozen = this.kills.some((k) => !k.over && (k.killer.id === mine.id || k.victimId === mine.id));
+    if (this.kills.some((k) => k.victimId === mine.id)) this.getGame().chars.get(mine.id).root.visible = false;
+    for (const b of this.bodies.values()) if (b.pool.scale.x < 1) b.pool.scale.setScalar(Math.min(1, b.pool.scale.x + dt * 0.8));
 
     // 분신
     for (const d of this.decoys) {

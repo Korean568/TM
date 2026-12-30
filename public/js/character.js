@@ -4,6 +4,7 @@ import { SKINS } from 'shared/avatar.js';
 import { animChar, newMotion } from './motion.js';
 import { makeProp } from './props.js';
 import { ACTIONS, HOLDS } from './moves.js';
+import { killerPose } from './kill.js';
 
 const BUFFER = 170; // 남의 움직임은 이만큼 늦게 그려서 끊김 없이 이어 붙임 (낚시 게임과 같은 값)
 
@@ -285,6 +286,7 @@ export class Character {
       if (this.action.t >= a.time) { this.action = null; this.item(null); }
     }
     if (this.block) ACTIONS.block.pose(this, 1, this.t);
+    if (this.finish != null) killerPose(this, this.finish);
     if (this.halo) this.halo.children[0].material.opacity = 0.75 + Math.sin(this.t * 7) * 0.2;
     if (this.ghost) this.body.position.y += 0.5 + Math.sin(this.t * 2) * 0.2;
   }
