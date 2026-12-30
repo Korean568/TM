@@ -2,7 +2,7 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Room } from '../server/room.js';
-import { ROLES, onPhaseEnd } from '../server/rules.js';
+import { HACK, ROLES, onPhaseEnd } from '../server/rules.js';
 import { KILL_TIME } from '../shared/acts.js';
 import { ACTS } from '../shared/acts.js';
 import { terminals, exit, houses, jail, jailSpot, clampHome, colliders } from '../shared/map.js';
@@ -199,7 +199,7 @@ test('시민팀이 모두 죽으면 마피아 승리, 한 명이라도 탈출했
   one.f.die(one.p[1], one.p[0], 'knife');
   assert.equal(one.f.check(), 'end'); assert.equal(one.f.winner.team, 'Mafia');
   const { r, f, p: [m, c, d] } = setup(['mafia', 'citizen', 'citizen']);
-  terminals.forEach((t, i) => { at(c, t.x + 3.5, t.z + 2); f.use(c, { k: 'hack', id: i }); run(r, 46); });
+  terminals.forEach((t, i) => { at(c, t.x + 3.5, t.z + 2); f.use(c, { k: 'hack', id: i }); run(r, HACK - 1); assert.ok(f.hack[i] < 1); run(r, 2); assert.equal(f.hack[i], 1); });
   assert.equal(f.open, true);
   at(m, exit.x, exit.z); run(r, 0.1); assert.equal(m.escaped, false, '마피아는 탈출할 수 없다');
   at(c, exit.x, exit.z); run(r, 0.1); assert.equal(c.escaped, true);
