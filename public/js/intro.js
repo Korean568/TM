@@ -14,9 +14,6 @@ const ease = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))
 
 // 역할마다 하는 동작 [시작(초), 동작]. every초마다 되풀이. busy = 계속하는 동작
 const SHOWS = {
-  killer: { hold: 'knife', every: 2, do: [[0, 'dash', 'dash'], [0.42, 'knife', 'swing']] },
-  spy: { hold: 'knife', every: 1.8, do: [[0, 'mask', 'poof'], [0.9, 'knife', 'swing']] },
-  hero: { hold: 'gun', every: 1.4, do: [[0.2, 'gun', 'shot']] },
   citizen: { every: 3.2, do: [[0, 'cola', 'drink'], [1.6, 'energy', 'drink']] },
 };
 
@@ -53,7 +50,7 @@ export class Intro {
   start(role, look, mates) {
     this.stop();
     const evil = role.team === 'Mafia';
-    Object.assign(this, { on: true, at: performance.now(), t: 0, stage: 0, role, look, step: 0, cycle: -1, masked: false, maskLook: null, show: SHOWS[role.key] ?? SHOWS.citizen });
+    Object.assign(this, { on: true, at: performance.now(), t: 0, stage: 0, role, look, step: 0, cycle: -1, show: SHOWS[role.key] ?? SHOWS.citizen });
     this.tint = new THREE.Color(evil ? '#e03131' : '#3b8beb');
     this.rayMat.color.copy(this.tint); this.rayMat.opacity = 0;
     this.me = new Character(this.scene, look);
@@ -62,7 +59,6 @@ export class Intro {
     this.mates = (this.film ? [] : mates).map((m, i) => {
       const c = new Character(this.scene, m.look), side = i % 2 ? 1 : -1, n = Math.floor(i / 2) + 1;
       c.goal = [side * n * 4.4, 0, -1.8 - n * 1.2]; c.place([side * (n * 4.4 + 6), 0, -14, 0]); c.root.visible = false;
-      if (m.role === 'Mafia') this.maskLook = m.look;
       return c;
     });
     const box = $('#intro');
@@ -113,11 +109,7 @@ export class Intro {
   perform(what, noise) {
     const c = this.me;
     c.busy = null;
-    if (what.startsWith('busy:')) { c.busy = what.slice(5); c.busyT = 0; } else if (what === 'mask') { // 스파이: 마피아의 모습으로 바뀌었다가 돌아옴
-      this.masked = !this.masked;
-      if (this.maskLook) c.setLook(this.masked ? this.maskLook : this.look);
-      this.burstSmall();
-    } else c.act(what);
+    if (what.startsWith('busy:')) { c.busy = what.slice(5); c.busyT = 0; } else c.act(what);
     if (what === 'gun') this.flash.intensity = 260;
     if (noise) sound.at(0.8, sound[noise]);
   }
