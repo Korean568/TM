@@ -98,7 +98,7 @@ body > .skiptranslate, .VIpgJd-ZVi9od-aZ2wEe-wOHMyf, #goog-gt-tt { display: none
 #tools button { padding: 7px 10px; white-space: nowrap; }
 #role-open { display: none; color: var(--yellow); }
 .has-role #role-open { display: block; }
-#players { list-style: none; padding: 6px; background: var(--panel); border-radius: 12px; display: grid; gap: 1px; max-height: calc(100vh - 210px); overflow: auto; scrollbar-width: thin; scrollbar-color: #666d85 transparent; }
+#players { list-style: none; padding: 6px; background: var(--panel); border-radius: 12px; display: grid; gap: 1px; max-height: calc(100vh - 250px); overflow: auto; scrollbar-width: thin; scrollbar-color: #666d85 transparent; }
 #players li { display: grid; grid-template-columns: 25px 1fr auto; align-items: center; gap: 8px; padding: 0 6px 0 3px; border-radius: 7px; font-weight: 700; font-size: 13.5px; }
 #players li.me { background: rgba(255, 255, 255, .13); }
 #players img { width: 25px; height: 25px; display: block; }
@@ -167,6 +167,10 @@ body > .skiptranslate, .VIpgJd-ZVi9od-aZ2wEe-wOHMyf, #goog-gt-tt { display: none
 .touch #jump:active { background: rgba(255, 255, 255, .4); }
 .touch #emotes { bottom: calc(118px + var(--safe-b)); }
 .touch #emotes kbd { display: none; }
+#cross { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; transform: translate(-50%, -50%); display: none; pointer-events: none; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);
+  background: linear-gradient(#fff, #fff) 50% 0 / 2px 9px, linear-gradient(#fff, #fff) 50% 100% / 2px 9px, linear-gradient(#fff, #fff) 0 50% / 9px 2px, linear-gradient(#fff, #fff) 100% 50% / 9px 2px; background-repeat: no-repeat; }
+.shiftlock #cross { display: block; }
+.touch #lock { display: none; }
 
 /* ── 싸움: 체력, 능력, 안내 ── */
 #goal { background: var(--panel); border-radius: 9px; padding: 6px 13px; font-size: 14px; font-weight: 700; color: #ffe9a8; white-space: nowrap; }

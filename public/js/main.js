@@ -61,6 +61,7 @@ function openMenu(error = '') {
   intro.stop();
   act.reset();
   controls.enabled = false;
+  controls.setLock(false);
   controls.release();
   document.body.className = `in-menu${touch ? ' touch' : ''}`;
   hideRole();
@@ -237,6 +238,7 @@ net.on('state', (s) => {
     if (s.phase === 'night') sound.night();
     if (s.phase === 'day') sound.day();
     if (s.phase === 'vote') sound.vote();
+    if (s.phase === 'end' || s.phase === 'lobby') controls.setLock(false); // 버튼을 눌러야 하는 화면
     if (s.phase !== 'reveal') { hideRole(); intro.stop(); }
     if (!s.chat) $('#msg').blur();
   }
@@ -321,8 +323,11 @@ press('#copy', async () => {
   $('#copy').textContent = ok ? 'Copied' : "Couldn't copy";
   setTimeout(() => { $('#copy').textContent = 'Copy invite link'; }, 1800);
 });
-document.querySelectorAll('#emotes button').forEach((b) => { b.onclick = () => { b.blur(); controls.play(Number(b.dataset.e)); }; });
+document.querySelectorAll('#emotes [data-e]').forEach((b) => { b.onclick = () => { b.blur(); controls.play(Number(b.dataset.e)); }; });
+$('#lock').onclick = () => { $('#lock').blur(); controls.setLock(!controls.lock); };
 controls.onJump = sound.jump;
+// 시프트락(Ctrl)을 누른 채 W를 누르면 창이 닫히므로 한 번 물어봄
+addEventListener('beforeunload', (e) => { if (game && controls.ctrl) e.preventDefault(); });
 
 $('#say').onsubmit = (e) => {
   e.preventDefault();
@@ -413,7 +418,7 @@ function frame(now) {
     camera.updateMatrixWorld();
     for (const c of game.chars.values()) drawLabel(c);
     for (const c of act.decoys) drawLabel(c);
-    document.querySelectorAll('#emotes button').forEach((b) => b.classList.toggle('on', Number(b.dataset.e) === controls.emote));
+    document.querySelectorAll('#emotes [data-e]').forEach((b) => b.classList.toggle('on', Number(b.dataset.e) === controls.emote));
     if (game.state) renderTimer(game.state, Math.max(0, game.state.left - (now - game.at)));
     $('#stamina').classList.toggle('on', controls.stamina < 99.5);
     $('#stamina').classList.toggle('tired', controls.tired);
@@ -421,7 +426,12 @@ function frame(now) {
     focus = controls.pos;
   } else focus = camera.position;
   world.update(Math.min(raw, 2), focus, camera); // 하늘은 실제 시간에 맞춤
-  if (game) controls.enabled = !intro.on;
+  if (game) {
+    controls.enabled = !intro.on;
+    controls.needCursor(intro.on || document.body.classList.contains('voting') || $('#role').classList.contains('on'));
+    document.body.classList.toggle('shiftlock', controls.locked);
+    $('#lock').classList.toggle('on', controls.lock);
+  }
   if (intro.on) intro.update(dt, camera.aspect);
   if (intro.on) renderer.render(intro.scene, intro.camera); else renderer.render(scene, camera);
 }

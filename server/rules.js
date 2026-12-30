@@ -40,7 +40,7 @@ export function assignRoles(players) {
 //  locked : 집 문이 잠김    act : 능력을 쓸 수 있음
 //  chat   : 모두 채팅 가능   vote : all = 모두 투표, mafia = 마피아 팀만
 export const PHASES = {
-  reveal: { label: 'Your role', seconds: 13, sky: 'dusk', gather: 'home', locked: true, chat: false },
+  reveal: { label: 'Your role', seconds: 16, sky: 'dusk', gather: 'home', locked: true, chat: false },
   day: { label: 'Day', seconds: 120, sky: 'day', chat: true, act: true },
   night: { label: 'Night', seconds: 90, sky: 'night', gather: 'home', locked: true, chat: false, vote: 'mafia' },
   vote: { label: 'Vote', seconds: 60, sky: 'dusk', gather: 'plaza', chat: true, vote: 'all' },

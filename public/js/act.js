@@ -22,8 +22,9 @@ export class Act {
     this.reset();
     controls.onTap = (x, y) => this.tap(x, y);
     addEventListener('keydown', (e) => {
-      if (!controls.enabled || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? '')) return;
+      if (!controls.enabled || e.repeat || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? '')) return;
       const a = e.code === 'KeyQ' ? this.weapon : this.acts.find((k) => `Key${this.keys[k]}` === e.code);
+      if (e.ctrlKey && (a || /^Key[FG]$/.test(e.code))) e.preventDefault(); // 컨트롤(시프트락)을 누른 채로 써도 브라우저 단축키가 되지 않게
       if (a) this.use(a);
       if (e.code === 'KeyF') this.interact();
       if (e.code === 'KeyG') net.send({ t: 'hold' }); // 무기 집어넣기
@@ -40,7 +41,7 @@ export class Act {
     for (const d of this.decoys) this.removeChar(d); this.decoys = [];
     for (const k of this.kills) k.end(); this.kills = [];
     for (const b of this.bits) this.scene.remove(b.m); this.bits = [];
-    Object.assign(this.controls, { boost: 1, cola: false, dash: 0, frozen: false, fly: false, cage: null });
+    Object.assign(this.controls, { boost: 1, cola: false, dash: 0, frozen: false, fly: false, cage: null, busy: false });
   }
 
   get state() { return this.getGame()?.state; }
@@ -137,6 +138,7 @@ export class Act {
   }
   // 버튼으로 쏠 때: 화면 가운데에 가장 가까운 사람
   autoAim() {
+    if (this.controls.locked) return this.aimAt(0, 0); // 시프트락: 가운데 조준점
     let best = null, score = 0.3; const v = new THREE.Vector3();
     for (const c of this.others()) {
       v.copy(c.root.position); v.y += 3; v.project(this.camera);
@@ -305,7 +307,7 @@ export class Act {
     const s = this.state, c = this.controls, me = this.me, mine = this.mine;
     if (!s || !mine) return;
     const jailed = me.jailed && (s.phase === 'day' || s.phase === 'night'), home = s.locked && !this.out && !jailed;
-    c.fly = this.out;
+    c.fly = this.out; c.busy = !!me.chan;
     c.boost = this.out || !s.act ? 1 : (this.left(me.fast) ? 1.35 : 1) * (this.left(me.slow) ? 0.5 : 1);
     c.cola = this.left(me.cola) > 0;
     if (c.cola) c.stamina = Math.min(100, c.stamina + dt * 40);
