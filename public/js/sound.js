@@ -48,6 +48,7 @@ export const sound = {
   block: () => { tone(1400, 900, 0.16, { vol: 0.12 }); noise(0.08, 0.6, 3000); },
   dash: () => noise(0.35, 0.7, 1100),
   poof: () => noise(0.3, 0.4, 600),
+  crack: () => [0, 0.05, 0.12].forEach((at) => noise(0.03, 0.9, 2400, at)), // 마디 꺾는 소리
   heal: () => [523, 784].forEach((f, i) => tone(f, f, 0.2, { type: 'sine', vol: 0.18, at: i * 0.1 })),
   drink: () => [0, 0.25, 0.5, 0.75].forEach((at) => tone(300, 180, 0.12, { type: 'sine', vol: 0.2, at })),
   whistle: () => [0, 0.35].forEach((at) => { for (let i = 0; i < 6; i++) tone(2300 + (i % 2) * 220, 2300 + (i % 2) * 220, 0.05, { vol: 0.07, at: at + i * 0.045 }); }),
