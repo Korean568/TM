@@ -1,6 +1,7 @@
-// 효과음은 파일 없이 그 자리에서 합성합니다.
+// 효과음은 파일 없이 그 자리에서 합성합니다. 역할이 공개될 때만 녹음 파일(public/sound) 두 개를 동시에 틉니다.
 let ctx = null, out = null;
 let gain = 1; // 멀리서 난 소리는 작게
+let voices = []; // 녹음 파일
 let muted = localStorage.getItem('the-mafia-mute') === '1';
 
 for (const ev of ['pointerdown', 'keydown']) {
@@ -10,6 +11,7 @@ for (const ev of ['pointerdown', 'keydown']) {
       out = ctx.createGain();
       out.gain.value = muted ? 0 : 0.5;
       out.connect(ctx.destination);
+      Promise.all(['reveal-2', 'reveal-3'].map((f) => fetch(`sound/${f}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)))).then((v) => { voices = v; }, () => {});
     }
     if (ctx.state === 'suspended') ctx.resume();
   }, { capture: true });
@@ -50,6 +52,13 @@ export const sound = {
   drink: () => [0, 0.25, 0.5, 0.75].forEach((at) => tone(300, 180, 0.12, { type: 'sine', vol: 0.2, at })),
   whistle: () => [0, 0.35].forEach((at) => { for (let i = 0; i < 6; i++) tone(2300 + (i % 2) * 220, 2300 + (i % 2) * 220, 0.05, { vol: 0.07, at: at + i * 0.045 }); }),
   call: () => [880, 660, 880].forEach((f, i) => tone(f, f, 0.12, { vol: 0.1, at: i * 0.14 })),
+  // 녹음 두 개를 같은 순간에 시작. 멈추는 함수를 돌려줌 (아직 못 받았으면 합성음으로 대신함)
+  voice(evil) {
+    if (!ctx || !voices.length) { sound.reveal(evil); return () => {}; }
+    const g = ctx.createGain(), t = ctx.currentTime + 0.02; g.gain.value = 1.6; g.connect(out);
+    const all = voices.map((b) => { const s = ctx.createBufferSource(); s.buffer = b; s.connect(g); s.start(t); return s; });
+    return () => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.12); all.forEach((s) => s.stop(ctx.currentTime + 0.6)); };
+  },
   reveal: (evil) => { noise(0.5, 1.2, 160); (evil ? [98, 147, 156] : [262, 392, 523]).forEach((f, i) => tone(f, f * (evil ? 0.97 : 1), 1.3, { type: evil ? 'sawtooth' : 'triangle', vol: evil ? 0.13 : 0.2, at: i * 0.05 })); },
   done: () => [660, 880, 1320].forEach((f, i) => tone(f, f, 0.14, { type: 'triangle', vol: 0.18, at: i * 0.09 })),
   get muted() { return muted; },

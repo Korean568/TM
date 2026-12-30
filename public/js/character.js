@@ -286,7 +286,7 @@ export class Character {
       if (this.action.t >= a.time) { this.action = null; this.item(null); }
     }
     if (this.block) ACTIONS.block.pose(this, 1, this.t);
-    if (this.finish != null) killerPose(this, this.finish);
+    if (this.finish != null) killerPose(this, this.finish, this.film);
     if (this.halo) this.halo.children[0].material.opacity = 0.75 + Math.sin(this.t * 7) * 0.2;
     if (this.ghost) this.body.position.y += 0.5 + Math.sin(this.t * 2) * 0.2;
   }

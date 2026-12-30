@@ -70,10 +70,10 @@
 - `server/rules.js` 역할, 인원, 체력, 단계 시간, 승리 조건
 - `shared/acts.js` 능력의 쿨타임, 데미지, 거리
 - `server/fight.js` 싸움 판정, `server/bots.js` 봇, `server/nav.js` 봇 길 찾기
-- `public/js/act.js` 능력 버튼과 효과, `public/js/moves.js` 공격·치료 모션, `public/js/kill.js` 칼 킬 모션, `public/js/props.js` 무기 모양
+- `public/js/act.js` 능력 버튼과 효과, `public/js/moves.js` 공격·치료 모션, `public/js/kill.js` 칼 킬 모션과 마피아 역할 모션, `public/js/props.js` 무기 모양
 - `shared/map.js` 마을 지도
 - `shared/avatar.js` 캐릭터 스킨 (맨 위가 기본 스킨), `public/js/character.js` 모자와 옷 그림
-- `public/js/account.js` 로그인, `public/js/translate.js` 구글 번역, `public/js/intro.js` 시작할 때 역할 공개 장면
+- `public/js/account.js` 로그인, `public/js/translate.js` 구글 번역, `public/js/intro.js` 시작할 때 역할 공개 장면 (`public/sound`의 녹음 두 개가 동시에 나옴)
 - `public/js/motion.js` 걷기·뛰기 모션 (피싱 시뮬레이터와 같은 값)
 - `npm test` 서버 자동 테스트, `npm run test:cloud` 같은 테스트를 Cloudflare 실행 환경에서
 

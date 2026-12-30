@@ -4,13 +4,15 @@ import { ACTS } from 'shared/acts.js';
 import { Character } from './character.js';
 import { sound } from './sound.js';
 import { $, el } from './ui.js';
+import { Kill, ROLE_FILMS, filmRoot } from './kill.js';
+import { SKINS } from 'shared/avatar.js';
 
-const WALK = 1.9, SHOW = 2.5, MATES = 4.3, END = 9.6; // 초: 걸어 나옴 · 역할 공개 · 동료 등장 · 끝
+const LEAD = 0.7; // 영상으로 받은 모션(ROLE_FILMS)이 시작하기 전에 밝아지는 시간
+const WALK = 1.9, SHOW = 2.5, MATES_AT = 4.3, END = 9.6; // 초: 걸어 나옴 · 역할 공개 · 동료 등장 · 끝
 const ease = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // 역할마다 하는 동작 [시작(초), 동작]. every초마다 되풀이. busy = 계속하는 동작
 const SHOWS = {
-  mafia: { hold: 'knife', every: 1.5, do: [[0, 'knife', 'swing']] },
   killer: { hold: 'knife', every: 2, do: [[0, 'dash', 'dash'], [0.42, 'knife', 'swing']] },
   spy: { hold: 'knife', every: 1.8, do: [[0, 'mask', 'poof'], [0.9, 'knife', 'swing']] },
   sheriff: { hold: 'gun', every: 1.4, do: [[0.2, 'gun', 'shot']] },
@@ -60,7 +62,9 @@ export class Intro {
     this.rayMat.color.copy(this.tint); this.rayMat.opacity = 0;
     this.me = new Character(this.scene, look);
     this.me.place([0, 0, -13, 0]);
-    this.mates = mates.map((m, i) => {
+    this.film = ROLE_FILMS[role.key] ?? null; this.play = null; this.showAt = this.film ? LEAD + this.film.show : SHOW;
+    if (this.film) this.startFilm();
+    this.mates = (this.film ? [] : mates).map((m, i) => {
       const c = new Character(this.scene, m.look), side = i % 2 ? 1 : -1, n = Math.floor(i / 2) + 1;
       c.goal = [side * n * 4.4, 0, -1.8 - n * 1.2]; c.place([side * (n * 4.4 + 6), 0, -14, 0]); c.root.visible = false;
       if (m.role === 'Mafia') this.maskLook = m.look;
@@ -77,9 +81,22 @@ export class Intro {
     document.body.classList.add('intro');
   }
 
+  // 사용자가 영상으로 보여 준 역할 모션
+  startFilm() {
+    const base = new THREE.Object3D(), c = this.me; base.position.y = 0.3;
+    c.root.position.copy(base.position); c.setHold('knife');
+    const other = (this.look.skin + 1 + Math.floor(Math.random() * (SKINS.length - 1))) % SKINS.length;
+    this.play = new Kill(this.scene, c, null, { skin: other }, null, this.film.time * 1000, (what, at) => {
+      if (what === 'hit') { this.burstSmall('#e03131', { x: at.x, y: at.y - 1.2, z: at.z + 0.5 }, 14, 0.3); sound.at(0.9, sound.hit); } else if (what === 'slam') { this.burstSmall('#c9ced9', { x: at.x + 1.5, y: 0.6, z: at.z }, 10, 0.35); sound.at(0.7, sound.punch); } else sound.at(0.7, sound.swing);
+    }, this.film, base);
+    this.play.begin = this.at + LEAD * 1000;
+  }
+
   stop() {
     if (!this.on) return;
     this.on = false;
+    this.play?.end(); this.play = null;
+    this.hush?.(); this.hush = null;
     this.me.dispose(); this.mates.forEach((c) => c.dispose());
     this.bits.forEach((b) => this.scene.remove(b.m)); this.bits = [];
     $('#intro').className = '';
@@ -106,13 +123,14 @@ export class Intro {
       this.burstSmall();
     } else c.act(what);
     if (what === 'gun') this.flash.intensity = 260;
-    if (noise) sound.at(0.8, sound[noise]);
+    if (noise) sound.at(0.35, sound[noise]); // 녹음 목소리가 잘 들리게 작게
   }
-  burstSmall() {
+  burstSmall(color = '#dfe5f2', at = null, n = 16, size = 0.5) {
     const g = new THREE.BoxGeometry(1, 1, 1);
-    for (let i = 0; i < 16; i++) {
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#dfe5f2' }));
-      m.position.set((Math.random() - 0.5) * 3, 1 + Math.random() * 4, (Math.random() - 0.5) * 2); m.scale.setScalar(0.5 + Math.random() * 0.6);
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color }));
+      m.position.set((Math.random() - 0.5) * 3, 1 + Math.random() * 4, (Math.random() - 0.5) * 2); m.scale.setScalar(size * (1 + Math.random() * 1.2));
+      if (at) m.position.set(at.x + Math.random() - 0.5, at.y + Math.random() * 0.6, at.z + Math.random() - 0.5);
       this.scene.add(m);
       this.bits.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * 8, 3 + Math.random() * 4, (Math.random() - 0.5) * 8), quick: true });
     }
@@ -122,25 +140,32 @@ export class Intro {
     const t = (this.t = (performance.now() - this.at) / 1000), box = $('#intro'), c = this.me;
     if (t > END) return this.stop();
     // 걸어 나오기
-    const k = Math.min(1, t / WALK);
-    c.root.position.set(0, k > 0.62 ? 0.3 : 0, -13 + 13 * k);
-    c.speed = t < WALK ? 9 : 0;
+    const k = Math.min(1, t / WALK), SHOW = this.showAt, MATES = this.film ? SHOW + 0.9 : MATES_AT; let moving = t < WALK;
+    if (this.play) {
+      const f = this.play.t, { z, ry } = filmRoot(this.film, f);
+      this.play.update();
+      moving = f > this.film.walk[0] && f < this.film.walk[1];
+      c.root.position.z = z; c.root.rotation.y = ry; c.speed = moving ? 6 : 0;
+    } else {
+      c.root.position.set(0, k > 0.62 ? 0.3 : 0, -13 + 13 * k);
+      c.speed = moving ? 9 : 0;
+    }
     const foot = Math.floor(c.m.ph / Math.PI);
-    if (foot !== this.foot) { this.foot = foot; if (t < WALK) sound.step(); }
+    if (foot !== this.foot) { this.foot = foot; if (moving) sound.step(); }
     // 조명이 켜지며 공개
     if (this.stage === 0 && t >= SHOW) {
       this.stage = 1; box.className = 'show';
-      c.setHold(this.show.hold ?? null);
-      this.burst(); sound.reveal(this.role.team === 'Mafia');
+      if (!this.film) c.setHold(this.show.hold ?? null);
+      this.burst(); this.hush = sound.voice(this.role.team === 'Mafia');
     }
-    if (this.stage && this.show) {
+    if (this.stage && !this.film) {
       const p = t - SHOW - 0.15, cyc = Math.floor(p / this.show.every);
       if (p >= 0 && cyc !== this.cycle) { this.cycle = cyc; this.step = 0; }
       const next = this.show.do[this.step];
       if (p >= 0 && next && p - cyc * this.show.every >= next[0]) { this.step++; this.perform(next[1], next[2]); }
     }
     if (this.stage === 1 && t >= MATES) { this.stage = 2; box.classList.add('more'); this.mates.forEach((m) => { m.root.visible = true; }); }
-    const lit = ease(SHOW, SHOW + 0.12, t), out = 1 - ease(END - 0.5, END, t);
+    const lit = Math.max(ease(SHOW, SHOW + 0.12, t), this.film ? 0.6 * ease(0, LEAD, t) : 0), out = 1 - ease(END - 0.5, END, t);
     this.front.intensity = 330 * lit * out;
     this.fill.intensity = (0.12 + 0.75 * lit) * out;
     this.back.intensity = 900 * out * ease(0, 0.5, t);
@@ -158,10 +183,11 @@ export class Intro {
     for (const b of this.bits) { b.v.y -= (b.quick ? 6 : 22) * dt; b.m.position.addScaledVector(b.v, dt); b.m.rotation.x += dt * 4; b.m.rotation.y += dt * 5; b.m.scale.multiplyScalar(Math.exp(-dt * (b.quick ? 3.5 : 0.9))); if (b.m.position.y < 0.1 && b.v.y < 0) { b.m.position.y = 0.1; b.v.multiplyScalar(0.3); } }
     // 카메라: 낮은 곳에서 천천히 다가가다가, 공개될 때 확 당김
     const tall = aspect < 1, wide = this.mates.length ? ease(MATES, MATES + 1, t) : 0;
-    const near = (tall ? 27 : 20.5) - 4 * ease(0, SHOW, t) - 0.5 * ease(SHOW, SHOW + 0.18, t) + wide * (tall ? 9 : 5) - ease(SHOW + 1, END, t) * 1.2;
+    const far = this.film ? 1.5 + 5 * ease(SHOW - 1.3, SHOW, t) : 0; // 앞으로 걸어 나와도 칼끝까지 보이게
+    const near = far + (tall ? 27 : 20.5) - 4 * ease(0, SHOW, t) - 0.5 * ease(SHOW, SHOW + 0.18, t) + wide * (tall ? 9 : 5) - ease(SHOW + 1, END, t) * 1.2;
     const shake = this.stage ? Math.exp(-(t - SHOW) * 7) * 0.35 : 0;
     this.camera.aspect = aspect; this.camera.updateProjectionMatrix();
     this.camera.position.set(Math.sin(t * 0.35) * 1.2 + (Math.random() - 0.5) * shake, 2.4 + 1.6 * ease(SHOW, SHOW + 0.6, t) + (Math.random() - 0.5) * shake, near);
-    this.camera.lookAt(0, (tall ? 1.4 : 2.6) - ease(SHOW, SHOW + 0.3, t) * (tall ? 1 : 1.1), 0); // 글씨가 얼굴을 가리지 않게 몸을 위쪽에 둠
+    this.camera.lookAt(0, (tall ? 1.4 : 2.6) - ease(SHOW, SHOW + 0.3, t) * (tall ? 1 : 1.1) + (this.film ? ease(SHOW - 0.6, SHOW + 0.3, t) * 1.3 : 0), 0); // 글씨가 얼굴을 가리지 않게 몸을 위쪽에 둠
   }
 }
