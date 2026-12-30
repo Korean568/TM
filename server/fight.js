@@ -177,7 +177,7 @@ export class Fight {
     if (kind === 'vote') { p.known = true; room.cast({ t: 'died', id: p.id }); }
     if (day) this.bodies.push({ id: `b${this.nextId++}`, pid: p.id, name: p.name, pos: show ? this.landing(by) : from, found: false, ...(show && { wait: by.until.kill, by: by.id }) });
     if (day && (p.role === 'sheriff' || p.role === 'hero')) this.guns.push({ id: `g${this.nextId++}`, pos: p.pos.slice(0, 3) });
-    if (day && p.role === 'killer') p.reviveAt = now + this.ms(REVIVE);
+    p.reviveAt = day && p.role === 'killer' ? now + this.ms(REVIVE) : 0;
     if (day && !this.mafia(p)) { room.extend(this.ms(BONUS)); room.cast({ t: 'bonus', sec: BONUS }); }
     room.send(p, { t: 'dead', by: by?.name ?? null, kind, revive: p.reviveAt ? this.ms(REVIVE) : 0 });
     this.worldDirty = this.dirty = room.dirty = true;
@@ -205,6 +205,7 @@ export class Fight {
   arrest(q, by) {
     this.stopKill(q);
     Object.assign(q, { jailed: true, jailBy: by.id, hp: Math.max(1, q.hp), chan: null, hold: null, mask: null, until: {}, meDirty: true });
+    if (q.role === 'killer') q.reviveAt = Date.now() + this.ms(REVIVE); // 킬러는 갇혀도 부활해서 빠져나옴
     const n = this.room.list().filter((p) => p.jailed).length - 1;
     this.room.teleport(q, jailSpot(n));
     this.room.announce(`${q.name} was arrested`, 'They face a vote in the morning');
@@ -233,7 +234,7 @@ export class Fight {
     const all = this.room.playing();
     const maf = all.filter((p) => this.mafia(p) && (p.alive || p.reviveAt)), civ = all.some((p) => !this.mafia(p) && this.active(p)), out = all.some((p) => p.escaped);
     if (!maf.length) return this.finish('Civilian', 'The whole Mafia team was defeated');
-    if (maf.every((p) => p.jailed)) return this.finish('Civilian', 'The whole Mafia team was caught');
+    if (maf.every((p) => p.jailed && !p.reviveAt)) return this.finish('Civilian', 'The whole Mafia team was caught');
     if (!civ) return out ? this.finish('Civilian', 'They escaped through the exit') : this.finish('Mafia', 'The whole Civilian team is dead');
     return null;
   }
@@ -259,7 +260,7 @@ export class Fight {
   }
 
   revive(p) {
-    p.reviveAt = 0; p.alive = true; p.known = false; p.hp = p.maxHp; p.needAll = p.meDirty = true;
+    p.reviveAt = 0; p.jailed = false; p.jailBy = null; p.alive = true; p.known = false; p.hp = p.maxHp; p.needAll = p.meDirty = true;
     this.bodies = this.bodies.filter((b) => b.pid !== p.id);
     this.room.teleport(p, houses[p.seat].home);
     this.room.send(p, { t: 'revived' });
@@ -370,7 +371,7 @@ export class Fight {
     const left = (t) => Math.max(0, (t ?? 0) - now), cd = {};
     for (const a of ROLES[p.role].acts) if (left(p.cd[a])) cd[a] = Math.round(left(p.cd[a]));
     return {
-      t: 'me', hp: Math.round(p.hp), max: p.maxHp, cd, charge: p.charge, jailed: p.jailed, escaped: p.escaped,
+      t: 'me', hp: Math.round(p.hp), max: p.maxHp, cd, charge: p.charge, jailed: p.jailed, back: p.jailed && p.reviveAt ? Math.max(1, p.reviveAt - now) : 0, escaped: p.escaped,
       fast: left(p.until.fast), slow: left(p.until.slow), cola: left(p.until.cola), inv: left(p.until.inv), mask: left(p.until.mask), block: left(p.until.block),
       chan: p.chan ? { k: p.chan.k, to: p.chan.to, total: p.chan.end - p.chan.from, left: left(p.chan.end) } : null,
     };

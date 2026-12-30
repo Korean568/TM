@@ -138,6 +138,20 @@ test('경찰: 톤파로 체력을 0으로 만들거나 3초 붙잡으면 체포�
   assert.deepEqual([f.winner?.team, f.winner?.why], ['Civilian', 'The whole Mafia team was caught'], '마피아 팀이 모두 잡히면 끝');
 });
 
+test('킬러는 갇혀도 8초 뒤 부활해서 빠져나오고, 투표로 뽑히면 끝이다', () => {
+  const { r, f, p: [a, k, m, c] } = setup(['police', 'killer', 'mafia', 'citizen']);
+  f.arrest(m, a); f.arrest(k, a);
+  assert.deepEqual([k.jailed, f.winner], [true, null], '킬러는 곧 돌아오니 전원 체포로 끝나지 않는다');
+  assert.ok(f.me(k, Date.now()).back > 7000); assert.equal(f.me(m, Date.now()).back, 0);
+  run(r, 7); assert.equal(k.jailed, true);
+  run(r, 9); assert.deepEqual([k.jailed, k.alive, k.hp, k.reviveAt, f.can(k)], [false, true, k.maxHp, 0, true]);
+  assert.ok(Math.hypot(k.pos[0] - jail.x, k.pos[2] - jail.z) > 8);
+  assert.equal(m.jailed, true, '다른 마피아는 그대로 갇혀 있다');
+  f.arrest(k, a); r.setPhase('night'); assert.equal(k.jailed, false, '밤이 되면 바로 부활');
+  f.release(); r.setPhase('vote'); r.vote(c, k.id); onPhaseEnd(r, 'vote');
+  assert.deepEqual([k.alive, k.reviveAt], [false, 0]);
+});
+
 test('도망가면 체포가 끊긴다', () => {
   const { r, f, p: [a, m] } = setup(['police', 'mafia', 'citizen']);
   at(a, 0, 40); at(m, 0, 44);

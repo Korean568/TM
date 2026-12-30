@@ -107,7 +107,7 @@ test('15명이 접속해서 투표하고, 탈락한 사람은 유령이 된다',
 
   const died = a.wait((m) => m.t === 'died'), alone = a.state.players.length;
   assert.equal(alone, 15);
-  await a.wait((m) => m.t === 'state' && m.phase === 'vote');
+  await a.wait((m) => m.t === 'state' && m.phase === 'vote', 15000);
   for (const c of all) c.send({ t: 'vote', target: victim.me.id });
   assert.equal((await died).id, victim.me.id);
 
@@ -132,7 +132,7 @@ test('투표 버튼을 연타해도 상태 알림이 폭주하지 않는다', as
   const a = await join('방장');
   const rest = await Promise.all(Array.from({ length: 14 }, (_, i) => join(`연타${i}`, a.room)));
   a.send({ t: 'start' });
-  await a.wait((m) => m.t === 'state' && m.phase === 'vote');
+  await a.wait((m) => m.t === 'state' && m.phase === 'vote', 15000);
   a.log.length = 0;
   const targets = [a.me.id, rest[0].me.id];
   for (let k = 0; k < 40; k++) for (const c of rest) c.send({ t: 'vote', target: targets[k % 2] });

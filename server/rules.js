@@ -16,7 +16,7 @@ export const CALL_GLOW = 10;
 export const ROLES = {
   mafia: { name: 'Mafia', team: 'Mafia', count: 1, hp: 200, color: '#c92a2a', acts: ['knife', 'dash', 'clone'], desc: 'The leader of the Mafia team. Kill the whole Civilian team with your knife. Even Block cannot stop your Dash.' },
   spy: { name: 'SPY', team: 'Mafia', count: 1, hp: 200, color: '#862e9c', acts: ['knife', 'disguise', 'blink'], desc: 'Disguise yourself as the real Mafia, draw the chase and buy time.' },
-  killer: { name: 'Killer', team: 'Mafia', count: 1, hp: 200, color: '#5c0f14', acts: ['knife', 'dash', 'clone'], desc: 'Kill the Civilian team while posing as the Mafia. You come back if you die by day, but being arrested and voted out is the end.' },
+  killer: { name: 'Killer', team: 'Mafia', count: 1, hp: 200, color: '#5c0f14', acts: ['knife', 'dash', 'clone'], desc: 'Kill the Civilian team while posing as the Mafia. You come back if you die or get arrested by day. Only a vote can stop you.' },
   sheriff: { name: 'Sheriff', team: 'Civilian', count: 1, hp: 100, color: '#e8a200', acts: ['gun', 'punch', 'call'], desc: 'Take down the Mafia team with your gun. The Killer comes back. Shoot a Civilian teammate and you die too.' },
   medic: { name: 'Medic', team: 'Civilian', count: 1, hp: 100, color: '#2f9e44', acts: ['heal', 'kit', 'scissors'], desc: 'Bandage hurt players next to you, and throw out 5 medkits.' },
   police: { name: 'Police', team: 'Civilian', count: 3, hp: 100, color: '#1c7ed6', acts: ['baton', 'arrest', 'whistle', 'call'], desc: 'Arrest the Mafia and bring them to the vote. If someone you wrongly arrested is voted out, you die too.' },

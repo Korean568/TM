@@ -373,8 +373,9 @@ export class Act {
     if (s.phase === 'lobby' || s.phase === 'end' || s.phase === 'reveal') text = '';
     else if (this.out) {
       const left = this.deadInfo?.revive ? Math.ceil((this.deadInfo.revive - (now - this.deadInfo.at)) / 1000) : 0;
-      if (left > 0 && s.phase === 'day') { text = 'You come back in'; num = `${left}s`; }
-    } else if (jailed) text = 'You were arrested. You face a vote in the morning';
+      if (left > 0 && s.phase === 'day') { text = 'Time until you revive:'; num = `${left}s`; }
+    } else if (jailed && me.back) { text = 'You were arrested. Time until you revive:'; num = `${Math.ceil(this.left(me.back) / 1000)}s`; }
+    else if (jailed) text = 'You were arrested. You face a vote in the morning';
     else if (s.phase === 'night') text = this.isMafia ? 'Choose who dies tonight' : 'Your door is locked. You are healing';
     else if (s.phase === 'day') { text = this.isMafia ? 'Kill the whole Civilian team. Hacked:' : this.w.open ? 'Get out through the south exit!' : 'Hack the machines'; if (this.isMafia || !this.w.open) num = `${done}/5`; }
     if (this.left(me.inv)) { text = 'Invisible'; num = `${Math.ceil(this.left(me.inv) / 1000)}s`; }
