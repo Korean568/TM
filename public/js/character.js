@@ -241,15 +241,16 @@ export class Character {
       return j;
     };
     this.torso = joint(up, G.torso, shirt, 0, 3, 0);
-    this.armL = joint(up, G.limb, skin, 1.5, 3.9, -0.9);
-    this.armR = joint(up, G.limb, skin, -1.5, 3.9, -0.9);
+    const hand = S.hand ? mat(S.hand, ghost) : skin;
+    this.armL = joint(up, G.limb, hand, 1.5, 3.9, -0.9);
+    this.armR = joint(up, G.limb, hand, -1.5, 3.9, -0.9);
     for (const arm of [this.armL, this.armR]) { // 소매
       const sleeve = new THREE.Mesh(G.cube, sleeves);
       sleeve.scale.set(1.03, S.long ? 1.6 : 0.95, 1.03); sleeve.position.y = S.long ? -0.68 : -0.36;
       arm.add(sleeve);
       if (S.cuff) { const cuff = new THREE.Mesh(G.cube, mat(S.cuff, ghost)); cuff.scale.set(1.01, 0.16, 1.01); cuff.position.y = -1.54; arm.add(cuff); }
       if (S.claws) for (const [x, z, len] of CLAWS) { // 가시 손가락. 엄지는 몸 쪽
-        const m = new THREE.Mesh(hatGeo.bang, mat('#aeb4c2', ghost));
+        const m = new THREE.Mesh(hatGeo.bang, mat('#1e2026', ghost));
         m.scale.set(0.13, len, 0.13); m.position.set(arm === this.armR ? x : -x, -1.86 - len / 2, z); arm.add(m);
       }
     }
