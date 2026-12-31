@@ -285,6 +285,7 @@ net.on('dead', (m) => act.onDead(m));
 net.on('revived', () => { act.deadInfo = null; act.hint('You came back'); });
 net.on('bonus', ({ sec }) => act.hint(`A Civilian teammate died: +${sec}s`));
 net.on('pay', (m) => { if (m.money !== null) { shop.money = m.money; drawSkins(); } showPay(m); });
+net.on('cut', ({ sec }) => act.hint(`A machine was hacked: -${sec}s`));
 net.on('announce', (m) => announce(m.title, m.sub));
 net.on('role', (m) => {
   if (!game) return;

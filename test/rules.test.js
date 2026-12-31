@@ -2,7 +2,7 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Room } from '../server/room.js';
-import { HACK, ROLES, STUN, onPhaseEnd } from '../server/rules.js';
+import { HACK, HACK_CUT, ROLES, STUN, onPhaseEnd } from '../server/rules.js';
 import { KILL_TIME } from '../shared/acts.js';
 import { ACTS } from '../shared/acts.js';
 import { terminals, exit, houses, jail, jailSpot, clampHome, colliders } from '../shared/map.js';
@@ -241,6 +241,20 @@ test('시민팀이 모두 죽으면 마피아 승리, 한 명이라도 탈출했
   at(c, exit.x, exit.z); run(r, 0.1); assert.equal(c.escaped, true);
   f.die(d, m, 'knife');
   assert.equal(f.check(), 'end'); assert.equal(f.winner.team, 'Civilian');
+});
+
+test('해킹하면 낮 시간이 줄지만 5초는 남고, 마지막 기계 때는 줄지 않는다', () => {
+  const { r, f, p: [, c] } = setup(['mafia', 'citizen', 'citizen']);
+  const hack = (i) => { const t = terminals[i]; at(c, t.x + 3.5, t.z + 2); f.use(c, { k: 'hack', id: i }); run(r, 0.3); assert.equal(f.hack[i], 1); };
+  f.hack = terminals.map(() => 0.999);
+  let end = r.endsAt;
+  hack(0); assert.equal(end - r.endsAt, HACK_CUT * 1000); assert.equal(got(c, 'cut').at(-1).sec, HACK_CUT);
+  r.setEnd(Date.now() + 8000); hack(1);
+  assert.ok(r.endsAt - Date.now() > 4900 && r.endsAt - Date.now() < 5600, '5초는 남는다');
+  end = r.endsAt; hack(2); assert.ok(r.endsAt >= end - 400 && r.endsAt <= end, '5초 아래로는 줄지 않는다');
+  for (let i = 3; i < terminals.length - 1; i++) f.hack[i] = 1;
+  r.setEnd(Date.now() + 60000); end = r.endsAt; hack(terminals.length - 1);
+  assert.equal(f.open, true); assert.equal(r.endsAt, end, '탈출할 시간은 줄지 않는다');
 });
 
 test('의무병: 붙어서 치료하고, 구급상자는 5개', () => {

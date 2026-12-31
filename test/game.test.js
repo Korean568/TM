@@ -155,6 +155,8 @@ test('20명까지 들어오고 21번째는 막힌다', async () => {
   const a = await join('방장');
   const rest = await Promise.all(Array.from({ length: 19 }, (_, i) => join(`친구${i}`, a.room)));
   assert.equal(await refused(a.room, { name: '늦은이' }), 'full');
+  if (a.state.players.length < 20) await a.wait((m) => m.t === 'state' && m.players.length >= 20); // 명단은 조금 늦게 올 수 있음
+  assert.equal(a.state.players.length, 20);
   const seats = new Set(a.state.players.map((p) => p.seat));
   assert.equal(seats.size, 20, '집이 겹치지 않는다');
   for (const c of [a, ...rest]) c.ws.close();

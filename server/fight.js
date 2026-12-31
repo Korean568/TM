@@ -1,5 +1,5 @@
 // 싸움 판정: 능력, 체력, 체포, 시체, 총, 구급상자, 해킹, 탈출, 승패. 모두 서버에서 정합니다.
-import { BONUS, CALL_GLOW, HACK, KILL_REST, REGEN, REVIVE, ROLES, STUN, PHASES, isMafia } from './rules.js';
+import { BONUS, CALL_GLOW, HACK, HACK_CUT, KILL_REST, REGEN, REVIVE, ROLES, STUN, PHASES, isMafia } from './rules.js';
 import { ACTS, HACK_RANGE, KILL_TIME, USE_RANGE } from '../shared/acts.js';
 import { HALF, houses, terminals, exit, jailSpot } from '../shared/map.js';
 import { floorAt, sees } from './nav.js';
@@ -326,7 +326,7 @@ export class Fight {
       this.worldDirty = true;
       for (const q of this.room.list()) if (q.chan?.k === 'hack' && q.chan.to === c.to) this.stop(q);
       const left = this.hack.filter((h) => h < 1).length;
-      if (left) this.room.announce('Hack complete', `Machines left: ${left}`);
+      if (left) { this.room.cut(this.ms(HACK_CUT)); this.room.announce('Hack complete', `Machines left: ${left}`); this.room.cast({ t: 'cut', sec: HACK_CUT }); }
       else { this.open = true; this.room.announce('The exit is open', 'Escape through the gate at the south end'); }
       return;
     }

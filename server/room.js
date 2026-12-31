@@ -271,6 +271,8 @@ export class Room {
 
   // 낮에 시민팀이 죽으면 시간이 늘어남
   extend(ms) { this.setEnd(this.endsAt + ms); this.total = Math.max(this.total, this.endsAt - Date.now()); }
+  // 해킹하면 시간이 줄어듦. 그래도 5초는 남김
+  cut(ms) { const now = Date.now(), min = now + 5000 / this.speed; if (this.endsAt > min) this.setEnd(Math.max(min, this.endsAt - ms)); }
   shorten(ms) { if (this.endsAt - Date.now() > ms) this.setEnd(Date.now() + ms); }
   setEnd(at) {
     clearTimeout(this.timer);

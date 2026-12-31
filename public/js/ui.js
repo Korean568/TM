@@ -2,7 +2,8 @@
 import { SKINS } from 'shared/avatar.js';
 import { portrait } from './portrait.js';
 import { sound } from './sound.js';
-import { shop, moneyName } from './shop.js';
+import { MONEY } from 'shared/money.js';
+import { shop } from './shop.js';
 
 export const $ = (s) => document.querySelector(s);
 const body = document.body.classList;
@@ -32,12 +33,12 @@ export function buildSkins(look, onChange) {
   const show = () => {
     const s = SKINS[look.skin], ko = s.ko && navigator.language.startsWith('ko'); name.translate = !s.ko; name.textContent = ko ? s.ko : s.name;
     const has = shop.owns(look.skin), money = shop.money, buy = $('#buy');
-    $('#money').hidden = money === null; $('#money').textContent = `${money} ${moneyName()}`;
+    $('#money').hidden = money === null; $('#money').textContent = `${money} ${MONEY.name}`;
     $('#skin-name').classList.toggle('locked', !has);
     buy.hidden = has;
     buy.disabled = money === null || money < s.price;
     put($('#buy-text'), money === null ? 'Log in to buy' : money < s.price ? 'Price' : 'Buy');
-    $('#buy-price').textContent = `${s.price} ${moneyName()}`;
+    $('#buy-price').textContent = `${s.price} ${MONEY.name}`;
   };
   const go = (d) => () => { look.skin = (look.skin + d + n) % n; show(); sound.click(); onChange(); };
   $('#buy').onclick = async (e) => {
@@ -63,10 +64,10 @@ export function showPay({ rows, total, money }) {
     return p;
   }));
   const sum = el('p', 'sum');
-  sum.append(num('', moneyName()), el('span'), num('', `+${total}`));
+  sum.append(num('', MONEY.name), el('span'), num('', `+${total}`));
   const note = el('small');
   if (money === null) note.textContent = 'Log in to keep what you earn.';
-  else note.append(el('span', '', 'Total'), ' ', num('', `${money} ${moneyName()}`));
+  else note.append(el('span', '', 'Total'), ' ', num('', `${money} ${MONEY.name}`));
   box.append(sum, note);
 }
 

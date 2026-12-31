@@ -1,6 +1,5 @@
 // 코인과 산 스킨. 서버(server/wallet.js)가 정하고, 여기는 보여 주기만 합니다.
 import { SKINS } from 'shared/avatar.js';
-import { MONEY } from 'shared/money.js';
 import { API } from './net.js';
 import { account } from './account.js';
 
@@ -19,7 +18,6 @@ async function ask(body) {
   return r.json();
 }
 
-export const moneyName = () => (navigator.language.startsWith('ko') ? MONEY.ko : MONEY.name);
 export const shop = {
   on: true,
   get money() { return mine()?.money ?? null; },
