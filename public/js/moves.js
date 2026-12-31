@@ -64,7 +64,7 @@ export function flinch(c, t, side) {
   c.body.position.z -= 0.45 * k; c.body.position.y -= 0.06 * k;
 }
 
-// 크게 다쳤을 때 (체력이 절반 이하인 마피아 팀): 왼손으로 배를 감싸고 구부정하게 서고, 오른다리를 절며 걷고, 비틀거리며 뜀
+// 크게 다쳤을 때 (체력이 절반 이하면 누구나): 축 늘어진 오른팔을 왼손으로 잡고, 오른다리를 절뚝거림
 export function wounded(c, k, t) {
   const { mv, rn, ph } = c.m, idle = 1 - mv, pant = Math.sin(t * 4.6), step = Math.sin(ph), lurch = Math.max(0, step) * mv;
   if (!c.air) {
@@ -77,7 +77,9 @@ export function wounded(c, k, t) {
   const bend = (0.36 + pant * 0.035 * idle + 0.16 * lurch) * k, roll = (0.1 * idle + Math.sin(t * 1.3) * 0.045 * idle + step * lerp(0.13, 0.17, rn) * mv) * k;
   c.waist.rotateX(bend); c.waist.rotateZ(roll);
   c.head.rotateX(-bend * 0.45 + 0.1 * k * idle); c.head.rotateZ(-roll * 0.5);
-  mix(c.armL, -0.62 + pant * 0.03 * idle - lurch * 0.08, 0, -0.78, k); // 배를 감싼 손
-  mix(c.armR, 0.1 - bend * 0.8 + step * lerp(0.3, 0.7, rn) * mv, 0, -0.14 - 0.12 * mv, k * 0.8); // 힘없이 늘어진 팔
+  const sway = pant * 0.02 * idle + step * 0.07 * mv; // 두 팔이 같이 흔들려서 손이 떨어지지 않음
+  mix(c.armR, -0.42 + sway, 0, 0.3, k); // 다친 팔
+  c.armL.position.set(1.5 - 0.75 * k, 3.9 - 0.2 * k, 0.62 * k); // 어깨를 돌려 반대쪽 팔까지 손을 뻗음
+  mix(c.armL, -0.6 + sway, 0, -1.2, k);
 }
 const lerp = (a, b, k) => a + (b - a) * k;

@@ -70,12 +70,12 @@ test('킬 모션: 모두에게 보이고, 끝날 때까지 죽인 사람은 묶�
   }
 });
 
-test('다친 모션은 낮에 체력이 절반 이하인 마피아 팀에게만 나온다', () => {
+test('다친 모션은 낮에 체력이 절반 이하인 모두에게 나온다', () => {
   const { r, f, p: [m, k, s, c] } = setup(['mafia', 'killer', 'spy', 'citizen']);
   const hurt = () => { f.dirty = true; f.tick(0.05, Date.now()); return got(c, 'u').at(-1).u.filter(([, x]) => x.hurt).map(([id]) => id); };
-  m.hp = 101; c.hp = 50; assert.deepEqual(hurt(), []);
-  m.hp = k.hp = s.hp = 100; assert.deepEqual(hurt(), [m.id, k.id, s.id]);
-  f.heal(m, 50); assert.deepEqual(hurt(), [k.id, s.id]);
+  m.hp = 101; c.hp = 51; assert.deepEqual(hurt(), []);
+  m.hp = k.hp = s.hp = 100; c.hp = 50; assert.deepEqual(hurt(), [m.id, k.id, s.id, c.id]);
+  f.heal(m, 50); f.heal(c, 50); assert.deepEqual(hurt(), [k.id, s.id]);
   r.setPhase('vote'); assert.deepEqual(hurt(), []);
 });
 

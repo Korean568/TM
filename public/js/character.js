@@ -278,6 +278,7 @@ export class Character {
     this.t += dt;
     animChar(this, dt, this);
     this.hurtK += ((this.hurt ? 1 : 0) - this.hurtK) * Math.min(1, dt * 5);
+    this.armL.position.set(1.5, 3.9, 0);
     if (this.hurtK > 0.01 && !this.emote) wounded(this, this.hurtK, this.t);
     // 걷기 동작 위에 무기 자세와 공격 동작을 덮어씀
     this.holdK += ((this.hold && HOLDS[this.hold] ? 1 : 0) - this.holdK) * Math.min(1, dt * 12);
