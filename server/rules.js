@@ -6,7 +6,7 @@
 export const MIN_PLAYERS = 15;
 export const MAX_PLAYERS = 20; // 마을에 집이 20채라서 20명을 넘길 수 없음
 export const BONUS = 30; // 낮에 시민팀이 죽을 때마다 늘어나는 시간(초)
-export const HACK = 60; // 해킹 기계 하나를 끝내는 데 걸리는 시간(초)
+export const HACK = 20; // 해킹 기계 하나를 끝내는 데 걸리는 시간(초)
 export const REVIVE = 8; // 킬러가 되살아나기까지(초)
 export const KILL_REST = 5; // 한 명을 죽인 뒤 다시 공격하기까지(초)
 export const REGEN = 4; // 밤에 1초마다 차는 체력
