@@ -10,7 +10,7 @@ import { HEAL_STEPS, healStep } from './moves.js';
 import { sound } from './sound.js';
 import { $, el, put, putNum } from './ui.js';
 
-const HP_NONE = { hp: 0, max: 100, cd: {}, charge: {}, fast: 0, slow: 0, cola: 0, inv: 0, mask: 0, block: 0, chan: null };
+const HP_NONE = { hp: 0, max: 100, cd: {}, charge: {}, fast: 0, slow: 0, cola: 0, inv: 0, mask: 0, block: 0, stun: 0, chan: null };
 const cube = new THREE.BoxGeometry(1, 1, 1), shard = new THREE.IcosahedronGeometry(0.62, 1);
 const near2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -207,6 +207,7 @@ export class Act {
       c.setGlow(!!s.glow && !gone && !isMe); // 내 화면은 눈부시지 않게
       c.block = !!s.blk;
       c.hurt = !!s.hurt && !gone;
+      c.setStun(!!s.stun && !gone);
       if (c.busy !== (s.ch ?? null)) { c.busy = s.ch ?? null; c.busyT = 0; }
     }
   }
@@ -318,7 +319,8 @@ export class Act {
     for (const k of this.kills) k.update();
     const over = this.kills.filter((k) => k.over && (k.t > KILL_TIME + 0.8 || this.w.bodies.some((b) => b.pid === k.victimId)));
     if (over.length) { this.kills = this.kills.filter((k) => !over.includes(k)); over.forEach((k) => k.end()); this.dress(); }
-    c.frozen = this.kills.some((k) => !k.over && (k.killer.id === mine.id || k.victimId === mine.id));
+    c.frozen = this.kills.some((k) => !k.over && (k.killer.id === mine.id || k.victimId === mine.id)) || this.left(me.stun) > 0;
+    if (this.left(me.stun)) c.dash = c.emote = 0;
     if (this.kills.some((k) => k.victimId === mine.id)) this.getGame().chars.get(mine.id).root.visible = false;
     for (const b of this.bodies.values()) if (b.pool.scale.x < 1) b.pool.scale.setScalar(Math.min(1, b.pool.scale.x + dt * 0.8));
 
@@ -380,7 +382,8 @@ export class Act {
     else if (jailed) text = 'You were arrested. You face a vote in the morning';
     else if (s.phase === 'night') text = this.isMafia ? 'Choose who dies tonight' : 'Your door is locked. You are healing';
     else if (s.phase === 'day') { text = this.isMafia ? 'Kill the whole Civilian team. Hacked:' : this.w.open ? 'Get out through the south exit!' : 'Hack the machines'; if (this.isMafia || !this.w.open) num = `${done}/${terminals.length}`; }
-    if (this.left(me.inv)) { text = 'Invisible'; num = `${Math.ceil(this.left(me.inv) / 1000)}s`; }
+    if (this.left(me.stun)) { text = 'You are knocked out'; num = `${Math.ceil(this.left(me.stun) / 1000)}s`; }
+    else if (this.left(me.inv)) { text = 'Invisible'; num = `${Math.ceil(this.left(me.inv) / 1000)}s`; }
     else if (this.left(me.mask)) { text = 'Disguised'; num = `${Math.ceil(this.left(me.mask) / 1000)}s`; }
     putNum(goal, text, num);
     this.markers(on || this.out);

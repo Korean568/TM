@@ -1,5 +1,7 @@
 // 무기를 든 자세와 능력 동작. 걷기·뛰기(motion.js)를 계산한 다음에 팔과 허리만 덮어씁니다.
 // 팔 각도 x: 0 아래, -1.57 앞, -3.14 위.  c = Character, k = 섞는 정도(0~1), t = 동작이 시작된 뒤 지난 시간(초)
+import { Quaternion } from 'three';
+
 const mix = (o, x, y, z, k = 1) => { const r = o.rotation; r.set(r.x + (x - r.x) * k, r.y + (y - r.y) * k, r.z + (z - r.z) * k); };
 const ease = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const twist = (c, v) => { c.waist.rotateY(v); c.head.rotateY(-v); };
@@ -82,4 +84,16 @@ export function wounded(c, k, t) {
   c.armL.position.set(1.5 - 0.75 * k, 3.9 - 0.2 * k, 0.62 * k); // 어깨를 돌려 반대쪽 팔까지 손을 뻗음
   mix(c.armL, -0.6 + sway, 0, -1.2, k);
 }
+// 기절: 무릎을 꿇고 고개를 떨군 채 몸이 천천히 돎
+export function stunned(c, k, t) {
+  const a = t * 2.4, s = Math.sin(a), o = Math.cos(a);
+  mix(c.legR, 1.3, 0, -0.1, k); mix(c.legL, 1.22, 0, 0.12, k);
+  for (const leg of [c.legR, c.legL]) leg.position.y += (2 - leg.position.y) * k;
+  c.body.position.y += (-0.95 - c.body.position.y) * k; // 무릎이 땅에 닿는 높이
+  mix(c.waist, 0.38 + o * 0.09, 0, s * 0.13, k);
+  c.head.quaternion.slerp(NONE, k); c.head.rotateX((0.5 + o * 0.12) * k); c.head.rotateZ(s * 0.22 * k); // 고개가 몸을 따라감
+  c.armL.position.x += (1.5 - c.armL.position.x) * k; c.armL.position.y += (3.9 - c.armL.position.y) * k; c.armL.position.z *= 1 - k;
+  mix(c.armR, -0.42 - o * 0.1, 0, -0.14 - s * 0.05, k); mix(c.armL, -0.42 - o * 0.1, 0, 0.14 - s * 0.05, k);
+}
+const NONE = new Quaternion();
 const lerp = (a, b, k) => a + (b - a) * k;

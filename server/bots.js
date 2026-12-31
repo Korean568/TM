@@ -21,7 +21,7 @@ export function think(room, p, dt, now) {
   }
   if ((b.talk -= dt) < 0) { b.talk = 30 + Math.random() * 50; if (phase?.act && Math.random() < 0.5) room.chat(p, pick(LINES)); }
   const roam = room.phase === 'lobby' || phase?.act;
-  if (!roam || !p.alive || p.jailed || p.escaped || f.on(p, 'kill')) { pos[4] = 0; pos[6] = 0; return; }
+  if (!roam || !p.alive || p.jailed || p.escaped || f.on(p, 'kill') || f.on(p, 'stun')) { pos[4] = 0; pos[6] = 0; return; }
   if (!phase) return wander(b, pos, dt);
   if (p.chan && p.chan.k !== 'hack') { pos[4] = 0; return; }
 

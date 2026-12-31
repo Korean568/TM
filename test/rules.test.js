@@ -2,7 +2,7 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Room } from '../server/room.js';
-import { HACK, ROLES, onPhaseEnd } from '../server/rules.js';
+import { HACK, ROLES, STUN, onPhaseEnd } from '../server/rules.js';
 import { KILL_TIME } from '../shared/acts.js';
 import { ACTS } from '../shared/acts.js';
 import { terminals, exit, houses, jail, jailSpot, clampHome, colliders } from '../shared/map.js';
@@ -63,10 +63,24 @@ test('킬 모션: 모두에게 보이고, 끝날 때까지 죽인 사람은 묶�
   f.use(o, { k: 'report', id: f.bodies[0].id }); assert.equal(f.bodies[0].found, false, '아직 신고할 수 없음');
   run(r, KILL_TIME - 0.5); assert.equal(bodies(f), 0); assert.equal(m.hold, 'knife');
   run(r, KILL_TIME + 0.2); assert.equal(bodies(f), 1); assert.equal(m.hold, null); assert.equal(f.can(m), true);
-  for (const stop of ['gun', 'arrest']) { // 죽인 사람이 죽거나 잡히면 바로 끝남
-    const k = start(), [m2, , s2, o2] = k.p;
-    if (stop === 'gun') { m2.hp = 100; k.f.act(s2, { a: 'gun', to: m2.id }); } else k.f.arrest(m2, o2);
-    assert.equal(got(o2, 'fx').filter((x) => x.k === 'killend').length, 1, stop); assert.ok(bodies(k.f) >= 1);
+  const k = start(), [m2, , s2, o2] = k.p;
+  m2.hp = 100; k.f.act(s2, { a: 'gun', to: m2.id }); assert.deepEqual([m2.hp, k.f.on(m2, 'stun')], [100, false], '죽이는 중에는 다치지도 기절하지도 않음');
+  k.f.arrest(m2, o2); // 잡히면 바로 끝남
+  assert.equal(got(o2, 'fx').filter((x) => x.k === 'killend').length, 1); assert.ok(bodies(k.f) >= 1);
+});
+
+test('마피아 팀은 맞으면 5초 기절하고 그동안 다치지 않는다. 시민팀은 기절하지 않는다', () => {
+  for (const role of ['mafia', 'killer', 'spy']) {
+    const { r, f, p: [m, s, o, c] } = setup([role, 'soldier', 'sheriff', 'citizen']);
+    at(m, 0, 40); at(s, 0, 44); at(o, 0, 50); at(c, 0, 36);
+    f.act(s, { a: 'punch', to: m.id }); assert.deepEqual([m.hp, f.on(m, 'stun'), f.can(m)], [150, true, false]);
+    f.act(o, { a: 'gun', to: m.id }); assert.equal(m.hp, 150, '기절 중에는 무적');
+    assert.equal(f.act(m, { a: 'knife', to: c.id }), false);
+    r.move(m, [20, 0, 40, 0, 13, 0, 0]); assert.equal(m.pos[0], 0, '제자리');
+    f.tick(0.05, Date.now()); assert.equal(got(c, 'u').at(-1).u.find(([id]) => id === m.id)[1].stun, 1); assert.ok(got(m, 'me').at(-1).stun > (STUN - 0.5) * 1000);
+    run(r, STUN - 0.3); assert.equal(f.on(m, 'stun') || m.until.stun > 0, true);
+    run(r, STUN + 0.1); assert.deepEqual([m.until.stun, f.can(m)], [0, true]);
+    f.act(m, { a: 'knife', to: c.id }); assert.deepEqual([c.hp, f.on(c, 'stun'), f.can(c)], [50, false, true]);
   }
 });
 
@@ -111,7 +125,7 @@ test('보안관의 총: 마피아 200은 두 발, 시민팀을 쏘면 둘 다 �
   at(s, -10, 14); at(m, 10, 14);
   f.act(s, { a: 'gun', to: m.id }); assert.equal(m.hp, 100);
   assert.ok(s.cd.gun - Date.now() > 4900, '사격 쿨타임 5초');
-  rest(s); f.act(s, { a: 'gun', to: m.id }); assert.equal(m.alive, false);
+  rest(s); m.until.stun = 0; f.act(s, { a: 'gun', to: m.id }); assert.equal(m.alive, false);
   rest(s); at(c, 0, 14); f.act(s, { a: 'gun', to: c.id });
   assert.deepEqual([c.alive, s.alive, f.guns.length, k.alive], [false, false, 1, true]);
   at(d, -9, 14); f.use(d, { k: 'gun', id: f.guns[0].id });
@@ -134,7 +148,7 @@ test('킬러는 낮에 죽으면 되살아나고, 투표로 처형되면 끝난�
 test('군인: 막으면 펀치 쿨타임이 없어지고, 돌진은 못 막는다', () => {
   const { r, f, p: [m, s] } = setup(['mafia', 'soldier', 'citizen']);
   at(m, 0, 40); at(s, 0, 44);
-  f.act(s, { a: 'punch', to: m.id }); assert.equal(m.hp, 150);
+  f.act(s, { a: 'punch', to: m.id }); assert.equal(m.hp, 150); m.until.stun = 0;
   assert.ok(s.cd.punch - Date.now() > 9900);
   f.act(s, { a: 'block' });
   f.act(m, { a: 'knife', to: s.id });
@@ -149,7 +163,7 @@ test('경찰: 톤파로 체력을 0으로 만들거나 3초 붙잡으면 체포�
   at(a, 0, 40); at(m, 0, 44);
   f.act(a, { a: 'baton', to: m.id }); assert.deepEqual([m.hp, m.jailed], [100, false]);
   assert.ok(a.cd.baton - Date.now() > 14900);
-  rest(a); f.act(a, { a: 'baton', to: m.id });
+  rest(a); m.until.stun = 0; f.act(a, { a: 'baton', to: m.id });
   assert.deepEqual([m.jailed, m.alive, m.jailBy], [true, true, a.id]);
   assert.ok(Math.hypot(m.pos[0] - jail.x, m.pos[2] - jail.z) < 5);
   assert.equal(f.act(m, { a: 'knife', to: a.id }), false, '감옥에서는 능력을 쓸 수 없다');

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { SKINS } from 'shared/avatar.js';
 import { animChar, newMotion } from './motion.js';
 import { makeProp } from './props.js';
-import { ACTIONS, FLINCH, HOLDS, flinch, wounded } from './moves.js';
+import { ACTIONS, FLINCH, HOLDS, flinch, stunned, wounded } from './moves.js';
 import { killerPose } from './kill.js';
 
 const BUFFER = 170; // 남의 움직임은 이만큼 늦게 그려서 끊김 없이 이어 붙임 (낚시 게임과 같은 값)
@@ -136,6 +136,13 @@ const haloMat = new THREE.SpriteMaterial({ map: glowTex(), transparent: true, de
 const beamGeo = new THREE.CylinderGeometry(0.7, 0.7, 60, 10, 1, true);
 const beamMat = new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.35, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide });
 
+const starGeo = (() => { // 별 모양
+  const s = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.13 : 0.3, a = Math.PI / 2 + (i * Math.PI) / 5; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
+  return new THREE.ExtrudeGeometry(s, { depth: 0.08, bevelEnabled: false });
+})();
+const starMat = new THREE.MeshBasicMaterial({ color: '#ffd45e' });
+
 const pictures = new Map();
 function picture(key, map, ghost) {
   key += ghost ? '~' : '';
@@ -159,6 +166,7 @@ export class Character {
     this.ghost = false;
     this.debris = null;
     this.hold = null; this.action = null; this.busy = null; this.busyT = 0; this.holdK = 0;
+    this.stun = false; this.stunK = 0; this.stars = null;
     this.hurt = false; this.hurtK = 0; this.hitT = FLINCH; this.hitSide = 1; // 다친 상태, 맞은 뒤 지난 시간
     this.setLook(look);
   }
@@ -191,6 +199,15 @@ export class Character {
     const beam = new THREE.Mesh(beamGeo, beamMat); beam.position.y = 30;
     this.halo.add(s, beam);
     this.root.add(this.halo);
+  }
+
+  // 기절: 머리 위에 별이 돎
+  setStun(on) {
+    if (this.stun === on) return;
+    this.stun = on;
+    if (!on) { this.stars.removeFromParent(); return; }
+    this.stars ??= new THREE.Group().add(...[0, 1, 2, 3].map((i) => { const m = new THREE.Mesh(starGeo, starMat), a = (i / 4) * Math.PI * 2; m.position.set(Math.cos(a) * 1.15, 0, Math.sin(a) * 1.15); m.rotation.y = -a + Math.PI / 2; return m; }));
+    this.stars.position.y = 5.5; this.root.add(this.stars);
   }
 
   setLook(look, ghost = this.ghost) {
@@ -280,6 +297,9 @@ export class Character {
     this.hurtK += ((this.hurt ? 1 : 0) - this.hurtK) * Math.min(1, dt * 5);
     this.armL.position.set(1.5, 3.9, 0);
     if (this.hurtK > 0.01 && !this.emote) wounded(this, this.hurtK, this.t);
+    this.stunK += ((this.stun ? 1 : 0) - this.stunK) * Math.min(1, dt * 7);
+    if (this.stunK > 0.01) stunned(this, this.stunK, this.t);
+    if (this.stun) { this.stars.position.set(0, 5.5 + Math.sin(this.t * 3) * 0.08, 0.75); this.stars.rotation.y = this.t * 3.4; }
     // 걷기 동작 위에 무기 자세와 공격 동작을 덮어씀
     this.holdK += ((this.hold && HOLDS[this.hold] ? 1 : 0) - this.holdK) * Math.min(1, dt * 12);
     if (this.hold && HOLDS[this.hold]) HOLDS[this.hold](this, this.holdK, this.t);

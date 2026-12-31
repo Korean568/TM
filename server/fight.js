@@ -1,5 +1,5 @@
 // 싸움 판정: 능력, 체력, 체포, 시체, 총, 구급상자, 해킹, 탈출, 승패. 모두 서버에서 정합니다.
-import { BONUS, CALL_GLOW, HACK, KILL_REST, REGEN, REVIVE, ROLES, PHASES, isMafia } from './rules.js';
+import { BONUS, CALL_GLOW, HACK, KILL_REST, REGEN, REVIVE, ROLES, STUN, PHASES, isMafia } from './rules.js';
 import { ACTS, HACK_RANGE, KILL_TIME, USE_RANGE } from '../shared/acts.js';
 import { HALF, houses, terminals, exit, jailSpot } from '../shared/map.js';
 import { floorAt, sees } from './nav.js';
@@ -33,7 +33,7 @@ export class Fight {
 
   mafia(p) { return isMafia(p.role); }
   active(p) { return p.playing && p.alive && !p.escaped; }
-  can(p) { return !!PHASES[this.room.phase]?.act && this.active(p) && !p.jailed && !this.on(p, 'kill'); }
+  can(p) { return !!PHASES[this.room.phase]?.act && this.active(p) && !p.jailed && !this.on(p, 'kill') && !this.on(p, 'stun'); }
   on(p, key) { return (p.until?.[key] ?? 0) > Date.now(); }
   fx(k, p, more = {}) { this.room.cast({ t: 'fx', k, id: p.id, ...more }); }
 
@@ -147,6 +147,7 @@ export class Fight {
     if (kind === 'dash' && this.on(by, 'kill')) return; // 킬 모션 중에는 돌진이 멈춤
     const mine = this.mafia(by), theirs = this.mafia(q);
     if (mine && theirs) return; // 같은 마피아 팀은 다치지 않음
+    if (this.on(q, 'stun') || this.on(q, 'kill')) return this.fx('blocked', q); // 기절했거나 죽이는 중
     if (kind !== 'dash' && kind !== 'gun' && this.on(q, 'block')) {
       q.until.block = 0; q.cd.punch = 0; q.meDirty = true;
       this.fx('blocked', q);
@@ -159,12 +160,19 @@ export class Fight {
     q.hp = Math.max(0, q.hp - dmg);
     q.until.inv = 0;
     q.meDirty = this.dirty = true;
-    if (q.hp > 0) return;
+    if (q.hp > 0) return theirs && this.stun(q);
     if (kind === 'baton') this.arrest(q, by);
     else {
       this.die(q, by, kind);
       if (mine) for (const a of ['knife', 'dash']) this.cooldown(by, a, this.on(by, 'kill') ? Math.max(KILL_REST, KILL_TIME) : KILL_REST);
     }
+  }
+
+  // 마피아 팀만 기절. 그동안 움직이지도 능력을 쓰지도 못함
+  stun(p) {
+    p.stunAt = [p.pos[0], p.pos[2]]; p.pos[4] = 0; p.moved = true; p.hold = null;
+    Object.assign(p.until, { stun: Date.now() + this.ms(STUN), dash: 0, hide: 0 });
+    p.meDirty = this.dirty = true;
   }
 
   die(p, by, kind) {
@@ -358,6 +366,7 @@ export class Fight {
       if (this.on(p, 'block')) s.blk = 1;
       if (this.room.phase === 'day' && this.active(p) && p.hp <= p.maxHp / 2) s.hurt = 1; // 다친 모션
       if (this.on(p, 'glow') && (ghost || !maf)) s.glow = 1;
+      if (this.on(p, 'stun')) s.stun = 1;
       if (p.mask) s.mask = p.mask;
       if (p.jailed) s.jail = 1;
       if (p.escaped) s.esc = 1;
@@ -374,7 +383,7 @@ export class Fight {
     for (const a of ROLES[p.role].acts) if (left(p.cd[a])) cd[a] = Math.round(left(p.cd[a]));
     return {
       t: 'me', hp: Math.round(p.hp), max: p.maxHp, cd, charge: p.charge, jailed: p.jailed, back: p.jailed && p.reviveAt ? Math.max(1, p.reviveAt - now) : 0, escaped: p.escaped,
-      fast: left(p.until.fast), slow: left(p.until.slow), cola: left(p.until.cola), inv: left(p.until.inv), mask: left(p.until.mask), block: left(p.until.block),
+      fast: left(p.until.fast), slow: left(p.until.slow), cola: left(p.until.cola), inv: left(p.until.inv), mask: left(p.until.mask), block: left(p.until.block), stun: left(p.until.stun),
       chan: p.chan ? { k: p.chan.k, to: p.chan.to, total: p.chan.end - p.chan.from, left: left(p.chan.end) } : null,
     };
   }
