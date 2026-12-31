@@ -6,6 +6,7 @@ import { KILL_TIME } from 'shared/acts.js';
 import { SKINS } from 'shared/avatar.js';
 import { Character, drop } from './character.js';
 import { makeProp } from './props.js';
+import { BOOM, POP, blast } from './blast.js';
 
 const smooth = (t) => t * t * (3 - 2 * t);
 const V = (a) => new THREE.Vector3(...a);
@@ -40,6 +41,7 @@ export function killerPose(c, t, film) {
   c.body.position.z = body[3] * k;
   if (body[6]) { c.body.position.y -= 0.8 * body[6]; c.legR.rotation.x -= 1.18 * body[6]; c.legL.rotation.x += 1.18 * body[6]; } // 한쪽 무릎 꿇기
   if (body[8]) { c.legL.rotation.x -= body[8]; c.legL.rotation.z += body[8] * 0.25; } // 왼발을 들어 밟기
+  if (film.turn) c.body.rotation.y = at(film.turn.rows, t, one)[0];
   if (film.things) film.things(c, t);
   if (film.spin) spin(c, film.spin, t, film.pivot); else if (c.prop && film.tilt) c.prop.rotation.x = (Math.PI / 2) * at(film.tilt, t, one)[0]; // 찌를 때는 칼끝이 앞으로
 }
@@ -99,7 +101,7 @@ function medic(c, t) {
 }
 const WRAP = Array.from({ length: 19 }, (_, i) => { const a = (i / 6) * Math.PI * 2; return [1.95 + i * 0.075, -1.4 - Math.cos(a) * 0.3, 0, 0.42 + Math.sin(a) * 0.24]; }); // 왼팔 둘레로 세 바퀴
 
-export function endPose(c) { if (c.things) { c.things.loose.forEach(drop); c.things = null; } c.body.position.z = 0; if (c.prop) c.prop.rotation.x = 0; }
+export function endPose(c) { if (c.things) { c.things.loose.forEach(drop); c.things = null; } c.body.position.z = 0; c.body.rotation.y = 0; if (c.prop) c.prop.rotation.x = 0; }
 
 // 당하는 사람. n: 목 위치, y: 머리 쪽, z: 얼굴 쪽, limp: 팔다리가 늘어진 정도, flee: 허우적거리는 정도
 const key = (t, n, y, z, limp, flee = 0) => {
@@ -146,8 +148,24 @@ export function layTorn(c) { for (const k of PARTS) { const { p, q } = spot(TORN
 
 const KILL = { time: KILL_TIME, armR: ARM_R, armL: ARM_L, body: BODY, path: PATH, events: EVENTS, tilt: [[4.3, 0], [4.5, 1], [7.1, 1], [7.3, 0]] };
 
-// Kid 스킨: 기본 킬 모션과 같지만 칼로 찌르는 대신 주먹으로 때림
-const KILLS = { claws: CLAWS, fists: { ...KILL, bare: true } }; // 스킨의 kill → 전용 킬 모션
+// Kid 스킨의 킬 모션 (사용자가 영상으로 보여 준 동작): 배를 주먹으로 침 → 한 손으로 목을 잡아 들어 올림 → 돌아서서 등 뒤로 내던짐 → 앞에 뜬 빨간 판을 주먹으로 침 → 뒤에서 일어나려던 사람이 터짐 → 돌아봄
+// turn: 몸을 돌린 각도. until까지는 당하는 사람도 같이 돌고, 그 뒤로는 처음 방향 기준
+const CHOKED = [[1, 5.5, 2.4], [0, 1, 0.1], [0, 0, -1]], FACEDOWN = [[0.8, 0.55, 4.5], [0.4, 0, 0.9], [0, -1, 0]];
+const BLAST = {
+  time: KILL_TIME, bare: true, things: blast, grip: [[1.35, 0], [1.6, 1], [4.3, 1], [4.4, 0]], tear: { head: BOOM, toss: BOOM, body: BOOM, up: 3.4 },
+  turn: { until: 4.4, rows: [[0, 0], [1.95, 0], [2.8, Math.PI], [7.05, Math.PI], [7.85, Math.PI * 2]] },
+  armR: [[0, -0.5, 0, -0.1], [0.34, 0.95, 0, -0.45], [0.46, 0.95, 0, -0.45], [0.6, -1.15, 0, 0.35], [0.85, -1.1, 0, 0.35], [1.25, 0, 0, -0.15], [4.15, 0.05, 0, -0.25], [4.45, 0.35, 0, -0.5], [4.8, -0.1, 0, -0.3], [5.3, 0, 0, -0.12], [5.75, 0, 0, -0.12], [6.02, 0.95, 0, -0.45], [6.24, 1, 0, -0.45], [BOOM - 0.02, -1.6, 0, 0.12], [6.95, -1.57, 0, 0.12], [7.5, -0.15, 0, -0.15], [8, 0, 0, -0.12], [KILL_TIME, 0, 0, -0.12]],
+  armL: [[0, 0, 0, 0.12], [0.6, 0.25, 0, 0.25], [1.1, 0, 0, 0.15], [1.42, -1.35, 0, 0], [1.6, -1.4, 0, 0], [2.05, -2, 0, -0.25], [4.12, -2, 0, -0.25], [4.3, -1.65, 0, -0.2], [4.6, -3.5, 0, -0.1], [4.85, -3.4, 0, -0.1], [5.25, -0.2, 0, 0.15], [5.5, 0, 0, 0.1], [KILL_TIME, 0, 0, 0.1]],
+  body: [[0, 0, 0, 0, 0, 0.05], [0.4, -0.05, -0.55, 0, 0.2, 0.14], [0.6, 0.25, 0.6, 0, 0.7, 0.2], [0.85, 0.2, 0.5, 0, 0.7, 0.2], [1.42, 0.12, -0.2, 0.05, 0.6, 0.14], [2.05, -0.08, -0.1, -0.12, 0.1, 0.16], [2.8, -0.08, -0.05, -0.18, 0, 0.18], [4.12, -0.08, -0.05, -0.18, 0, 0.18], [4.3, 0.22, 0, 0, 0, 0.2], [4.6, -0.32, 0, -0.3, 0, 0.22], [4.85, -0.22, 0, -0.15, 0, 0.2], [5.3, 0, 0, 0, 0, 0.1], [5.75, 0, 0, 0, 0, 0.1], [6.05, -0.05, -0.55, 0, 0, 0.16], [BOOM - 0.02, 0.15, 0.55, 0, 0, 0.2], [6.95, 0.12, 0.5, 0, 0, 0.2], [7.45, 0, 0, 0, 0, 0.12], [7.9, 0, 0, 0.22, 0, 0.06], [9, 0, 0, 0.22, 0, 0.05], [KILL_TIME, 0, 0, 0, 0, 0.05]],
+  path: [
+    key(0.25, [0.1, 4, 3.1], [0, 1, 0], [0, 0, -1], 0.2), key(0.58, [0.1, 4, 3.1], [0, 1, 0], [0, 0, -1], 0.2), key(0.74, [0.1, 3.6, 3.4], [0, 0.8, -0.6], [0, -0.6, -0.8], 0.5), key(1.15, [0.2, 3.5, 3.3], [0, 0.8, -0.6], [0, -0.6, -0.8], 0.5), key(1.5, [0.9, 4, 2.7], [0, 1, 0], [0, 0, -1], 0.3, 0.5),
+    key(2.05, ...CHOKED, 0.5, 0.9), key(2.8, ...CHOKED, 0.5, 0.9), key(3.2, CHOKED[0], [0.1, 1, 0.1], CHOKED[2], 0.5, 1), key(3.6, CHOKED[0], [-0.1, 1, 0.1], CHOKED[2], 0.5, 1), key(4.12, ...CHOKED, 0.6, 0.8), key(4.39, [1, 4.9, 2.5], [0, 1, 0.1], [0, 0, -1], 0.8, 0.3),
+    key(4.4, [-1, 4.9, -2.5], [0, 1, -0.1], [0, 0, 1], 0.8, 0.3), key(4.62, [-0.4, 7.9, 0.4], [0, 0.7, 0.7], [0, -0.7, 0.7], 1), key(4.84, ...FACEDOWN, 0.1), key(4.94, [0.8, 1, 4.6], [0.4, 0.1, 0.9], [0, -1, 0.1], 0.2), key(5.06, ...FACEDOWN, 0),
+    key(5.5, ...FACEDOWN, 0), key(5.95, [0.8, 1.2, 4.4], [0.35, 0.25, 0.85], [0, -0.9, 0.25], 0, 0.5), key(6.3, [0.8, 1.9, 4.2], [0.3, 0.5, 0.8], [0, -0.8, 0.5], 0, 0.9), key(BOOM, [0.8, 2, 4.2], [0.3, 0.5, 0.8], [0, -0.8, 0.5], 0, 0.9),
+  ],
+  events: [[0.42, 'swing'], [0.6, 'hit'], [1.5, 'grab'], [4.42, 'swing'], [4.84, 'slam'], [POP, 'beep'], [6.26, 'swing'], [BOOM, 'boom']],
+};
+const KILLS = { claws: CLAWS, fists: BLAST }; // 스킨의 kill → 전용 킬 모션
 export const killFilm = (look) => KILLS[SKINS[look.skin]?.kill] ?? KILL;
 
 // 마피아 역할 모션 (사용자가 영상으로 보여 준 동작): 붙잡은 사람을 찌름 → 머리 위로 들어 왼쪽으로 던짐 → 걸어 나옴 → 옆으로 돌아서며 칼을 화면에 겨눔
@@ -357,8 +375,9 @@ export class Kill {
     while (i < PATH.length - 1 && PATH[i + 1].t <= t) i++;
     const a = PATH[i], b = PATH[i + 1] ?? a, m = a === b || t < a.t ? 0 : smooth(Math.min(1, (t - a.t) / (b.t - a.t)));
     const n = a.n.clone().lerp(b.n, m), q = a.q.clone().slerp(b.q, m), limp = a.limp + (b.limp - a.limp) * m, flee = a.flee + (b.flee - a.flee) * m;
-    n.applyQuaternion(k.quaternion).add(k.position); q.premultiply(k.quaternion);
-    if (film.grip) { this.killer.root.updateMatrixWorld(true); n.lerp(this.killer.armL.localToWorld(new THREE.Vector3(0, -2, 0)).add(new THREE.Vector3(0, 0.1, 0.55).applyQuaternion(k.quaternion)), at(film.grip, t, one)[0]); }
+    const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), film.turn && t < film.turn.until ? at(film.turn.rows, t, one)[0] : 0).premultiply(k.quaternion);
+    n.applyQuaternion(turn).add(k.position); q.premultiply(turn);
+    if (film.grip) { this.killer.root.updateMatrixWorld(true); n.lerp(this.killer.armL.localToWorld(new THREE.Vector3(0, -2, 0)).add(new THREE.Vector3(0, 0.1, 0.55).applyQuaternion(turn)), at(film.grip, t, one)[0]); }
     if (this.from && t < PATH[0].t) { const s = smooth(t / PATH[0].t); n.lerpVectors(this.from.n, n, s); q.slerpQuaternions(this.from.q, q, s); }
     d.root.quaternion.copy(q);
     d.root.position.copy(n).addScaledVector(new THREE.Vector3(0, 4, 0).applyQuaternion(q), -1);
@@ -394,7 +413,7 @@ export class Kill {
       const s = Math.min(1, (t - start) / 0.62), hop = Math.min(1, Math.max(0, (t - start - 0.62) / 0.25)), to = spot(TORN[n]), turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
       to.p.applyQuaternion(turn).add(new THREE.Vector3(0, 0, 2.8)).applyQuaternion(k.quaternion).add(k.position); to.q.premultiply(turn).premultiply(k.quaternion);
       b.m.position.lerpVectors(b.p, to.p, s);
-      b.m.position.y = b.p.y + (to.p.y - b.p.y) * s * s + Math.sin(s * Math.PI) * 0.9 + Math.sin(hop * Math.PI) * 0.35;
+      b.m.position.y = b.p.y + (to.p.y - b.p.y) * s * s + Math.sin(s * Math.PI) * (this.film.tear.up ?? 0.9) + Math.sin(hop * Math.PI) * 0.35;
       b.m.quaternion.slerpQuaternions(b.q, to.q, s);
       if (s < 1) b.m.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), s * Math.PI * 2));
     }

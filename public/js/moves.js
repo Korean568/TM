@@ -8,7 +8,7 @@ const twist = (c, v) => { c.waist.rotateY(v); c.head.rotateY(-v); };
 
 export const HOLDS = {
   knife: (c, k, t) => mix(c.armR, -0.75 + Math.sin(t * 2) * 0.05, 0, -0.12, k),
-  fists: (c, k, t) => { const s = Math.sin(t * 5) * 0.06; mix(c.armR, -1.35 + s, 0, 0.3, k); mix(c.armL, -1.5 - s, 0, -0.3, k); }, // 권투 자세
+  fists: (c, k, t) => mix(c.armR, -0.95 + Math.sin(t * 2) * 0.05, 0, 0.05, k), // 오른 주먹만 듦
   baton: (c, k, t) => mix(c.armR, -0.85 + Math.sin(t * 2) * 0.05, 0, -0.12, k),
   scissors: (c, k) => mix(c.armR, -0.9, 0, 0.05, k),
   gun: (c, k, t) => { mix(c.armR, -1.5 + Math.sin(t * 2) * 0.02, 0, 0.12, k); mix(c.armL, -1.38, 0, -0.62, k * 0.9); },
@@ -30,10 +30,9 @@ export const ACTIONS = {
     const pull = ease(0, 0.09, t) * (1 - ease(0.09, 0.17, t)), out = ease(0.09, 0.17, t) * (1 - ease(0.24, 0.4, t));
     mix(c.armR, 0.9 * pull - 1.57 * out, 0, 0.18 * out, Math.min(1, pull + out)); mix(c.armL, -1.2, 0, -0.5, 0.7 * (pull + out)); twist(c, 0.5 * pull - 0.75 * out);
   } },
-  jab: { time: 0.45, pose: (c, t) => { // 권투 자세에서 오른손을 크게 내지름. 칼을 휘두르는 시간과 같음
-    const pull = ease(0, 0.1, t) * (1 - ease(0.12, 0.2, t)), out = ease(0.12, 0.2, t) * (1 - ease(0.28, 0.45, t));
-    mix(c.armR, -1.35 + 1.3 * pull - 0.25 * out, 0, 0.3 - 0.5 * pull - 0.1 * out); mix(c.armL, -1.5, 0, -0.3); c.armR.position.z = 0.55 * out; twist(c, 0.55 * pull - 0.8 * out);
-    if (t > 0.44) c.armR.position.z = 0;
+  jab: { time: 0.45, pose: (c, t) => { // 오른 주먹 하나만 뒤로 젖혔다가 크게 휘두름. 칼을 휘두르는 시간과 같음
+    const pull = ease(0, 0.12, t), hit = ease(0.12, 0.22, t), back = ease(0.31, 0.45, t), a = -0.95 + 1.85 * pull - 2.55 * hit, z = 0.05 - 0.6 * pull + 1.05 * hit;
+    mix(c.armR, a + (-0.95 - a) * back, 0, z + (0.05 - z) * back); twist(c, (-0.55 * pull + 1.2 * hit) * (1 - back));
   } },
   gun: { time: 0.35, pose: (c, t) => { const r = Math.exp(-t * 11); mix(c.armR, -1.5 - r * 0.7, 0, 0.12); mix(c.armL, -1.4 - r * 0.6, 0, -0.62); c.waist.rotateX(-r * 0.12); } },
   dash: { time: 0.45, pose: (c, t) => { const k = 1 - ease(0.35, 0.45, t); mix(c.armR, -1.57, 0, 0.05, k); mix(c.armL, 1, 0, 0.2, k); c.waist.rotateX(0.45 * k); c.head.rotateX(-0.4 * k); } },

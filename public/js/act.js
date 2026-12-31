@@ -154,7 +154,7 @@ export class Act {
     if (this.me.chan) return null;
     if (this.role.key === 'citizen') { const g = this.w.guns.find((o) => at(o) < USE_RANGE - 1.5); if (g) return { k: 'gun', id: g.id, text: 'Pick up the gun' }; }
     const b = this.w.bodies.find((o) => !o.found && at(o) < USE_RANGE - 1);
-    if (b) return { k: 'report', id: b.id, text: 'Report the body' };
+    if (b) return { k: 'report', id: b.id, text: 'Report the corpse' };
     if (!this.isMafia) { const i = terminals.findIndex((t, n) => this.w.hack[n] < 1 && Math.hypot(p.x - t.x, p.z - t.z) < HACK_RANGE - 0.3); if (i >= 0) return { k: 'hack', id: i, text: 'Hack' }; }
     return null;
   }
@@ -285,7 +285,10 @@ export class Act {
         const p = mine ? this.controls.pos : v?.root.position, from = p && [p.x, p.y, p.z, v?.root.rotation.y ?? 0];
         this.kills.push(new Kill(this.scene, c, m.to, v?.look ?? { skin: 0 }, from, m.dur, (what, at) => {
           const d = Math.max(0, 1 - near2(this.controls.pos, at) / 75), say = (f) => { if (d > 0.03) sound.at(d, f); };
-          if (what === 'hit' || what === 'rip') { this.burst({ x: at.x, y: at.y - (what === 'rip' ? 0 : 1.5), z: at.z }, '#e03131', what === 'rip' ? 26 : 14, { y: 0 }); say(sound.hit); if (what === 'rip') say(sound.crack); } else if (what === 'slam') { this.burst({ x: at.x, y: 0.2, z: at.z }, '#c9ced9', 12, { y: 0, up: 5, spread: 12, life: 0.45 }); say(sound.punch); } else say(sound.swing);
+          if (what === 'hit' || what === 'rip') { this.burst({ x: at.x, y: at.y - (what === 'rip' ? 0 : 1.5), z: at.z }, '#e03131', what === 'rip' ? 26 : 14, { y: 0 }); say(sound.hit); if (what === 'rip') say(sound.crack); } else if (what === 'boom') {
+            for (const color of ['#ff2b2b', '#ff8a5c', '#1a0a0c']) this.burst({ x: at.x, y: 1, z: at.z }, color, 16, { y: 0, up: 16, spread: 26, size: 0.6, life: 0.9 });
+            say(sound.boom); $('#blast').animate([{ opacity: 0.5 * d }, { opacity: 0 }], 800);
+          } else if (what === 'beep') say(sound.click); else if (what === 'slam') { this.burst({ x: at.x, y: 0.2, z: at.z }, '#c9ced9', 12, { y: 0, up: 5, spread: 12, life: 0.45 }); say(sound.punch); } else say(sound.swing);
         }, film));
         if (v) v.hidden = true;
         break;
