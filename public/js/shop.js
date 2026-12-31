@@ -23,7 +23,7 @@ export const shop = {
   get money() { return mine()?.money ?? null; },
   set money(n) { if (mine()) save({ ...w, money: n }); },
   get ticket() { return mine()?.ticket; },
-  owns(i) { return (!shop.on && !SKINS[i].rare) || !SKINS[i].price || !!mine()?.skins.includes(SKINS[i].name); },
+  owns(i) { const s = SKINS[i]; return (!s.rare && (!shop.on || !s.price)) || !!mine()?.skins.includes(SKINS[i].name); },
   // 로그인한 사람의 지갑을 받아 옴
   async refresh() {
     const user = account.user;
@@ -33,11 +33,14 @@ export const shop = {
       if (now && account.user === user) save({ ...old, ...now, id: user.id });
     } catch { /* 연결이 안 되면 전에 받은 것을 보여 줌 */ }
   },
+  // 안 되면 이유를 알려 줌. 되면 빈 글자
   async buy(i) {
-    const now = await ask({ ticket: shop.ticket, buy: SKINS[i].name });
-    if (!now) return false;
+    const go = async () => { for (let n = 0; ; n++) try { return await ask({ ticket: shop.ticket, buy: SKINS[i].name }); } catch (e) { if (n) throw e; await new Promise((r) => setTimeout(r, 1200)); } }; // 서버가 바뀌는 순간이면 한 번 더. 이미 산 것은 두 번 빠지지 않음
+    let now = await go();
+    if (!now) { await shop.refresh(); now = shop.ticket && await go(); } // 표가 낡았으면 새로 받아서 다시
+    if (!now) return 'Log in again to buy it.';
     const { ok, ...rest } = now;
     save({ ...w, ...rest });
-    return ok;
+    return ok ? '' : rest.money < SKINS[i].price ? 'Not enough Coins.' : "It isn't on sale right now.";
   },
 };

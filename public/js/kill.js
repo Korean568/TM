@@ -144,9 +144,11 @@ const TORN = { torso: [0.2, 0.55, 0.1, -Math.PI / 2, 0.35, 0], head: [-1.2, 0.62
 const PARTS = Object.keys(TORN), spot = ([x, y, z, rx, ry, rz]) => ({ p: new THREE.Vector3(x, y, z), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')) });
 export function layTorn(c) { for (const k of PARTS) { const { p, q } = spot(TORN[k]); c.root.add(c[k]); c[k].position.copy(p); c[k].quaternion.copy(q); } }
 
-const KILLS = { claws: CLAWS }; // 스킨의 kill → 전용 킬 모션
-export const killFilm = (look) => KILLS[SKINS[look.skin]?.kill] ?? KILL;
 const KILL = { time: KILL_TIME, armR: ARM_R, armL: ARM_L, body: BODY, path: PATH, events: EVENTS, tilt: [[4.3, 0], [4.5, 1], [7.1, 1], [7.3, 0]] };
+
+// Kid 스킨: 기본 킬 모션과 같지만 칼로 찌르는 대신 주먹으로 때림
+const KILLS = { claws: CLAWS, fists: { ...KILL, bare: true } }; // 스킨의 kill → 전용 킬 모션
+export const killFilm = (look) => KILLS[SKINS[look.skin]?.kill] ?? KILL;
 
 // 마피아 역할 모션 (사용자가 영상으로 보여 준 동작): 붙잡은 사람을 찌름 → 머리 위로 들어 왼쪽으로 던짐 → 걸어 나옴 → 옆으로 돌아서며 칼을 화면에 겨눔
 const TURN = 1.15, AIM = 1, GRIP = [[1.7, 4.4, 2.2], [-0.05, 1, 0.05], [0, 0, 1]];

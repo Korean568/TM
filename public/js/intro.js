@@ -78,7 +78,7 @@ export class Intro {
   startFilm() {
     const base = new THREE.Object3D(), c = this.me; base.position.y = 0.3;
     c.setHold(this.film.hold === undefined ? 'knife' : this.film.hold);
-    if (this.film.paint) { const m = new THREE.MeshLambertMaterial({ color: this.film.paint }); c.prop.children.forEach((o) => { if (o.material.color.getHSL({}).l < 0.037) o.material = m; }); } // 어두운 배경에서도 총과 톤파가 보이게
+    if (this.film.paint && c.prop) { const m = new THREE.MeshLambertMaterial({ color: this.film.paint }); c.prop.children.forEach((o) => { if (o.material.color.getHSL({}).l < 0.037) o.material = m; }); } // 어두운 배경에서도 총과 톤파가 보이게
     const other = (this.look.skin + 1 + Math.floor(Math.random() * (SKINS.length - 1))) % SKINS.length;
     this.play = new Kill(this.scene, c, null, { skin: other }, null, this.film.time * 1000, (what, at) => {
       if (what === 'hit') { this.burstSmall('#e03131', { x: at.x, y: at.y - 1.2, z: at.z + 0.5 }, 14, 0.3); sound.at(0.9, sound.hit); } else if (what === 'slam') { this.burstSmall('#c9ced9', { x: at.x + 1.5, y: 0.6, z: at.z }, 10, 0.35); sound.at(0.7, sound.punch); } else if (what === 'click') sound.click(); else if (what === 'tap') sound.at(0.35, sound.punch); else if (what === 'clash') { const p = this.me.root.position; this.burstSmall('#ffe066', { x: p.x, y: p.y + 4, z: p.z + 2 }, 9, 0.13); sound.at(0.6, sound.punch); } else if (what === 'crack') sound.crack(); else if (what === 'pop') { this.burstSmall('#ffffff', at, 14, 0.14); sound.click(); sound.at(0.5, sound.poof); } else sound.at(0.7, sound.swing);

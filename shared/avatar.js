@@ -1,7 +1,7 @@
 // 캐릭터 스킨. 스킨을 더 만들려면 이 목록에 한 줄 추가하면 됩니다. 0번이 처음 들어온 사람이 입는 기본 스킨입니다.
 // head: 피부, shirt: 상의, pants: 하의, shoes: 신발, long: 긴소매, hat / face / art: 모자, 표정, 가슴 그림 (public/js/character.js에서 그림)
 // sleeve: 소매 색이 상의와 다를 때, ko: 한국어 이름, price: 코인 가격 (없으면 무료). 산 스킨은 name으로 기억하니 name은 바꾸지 말 것
-// cuff: 소매 끝 색, months: 살 수 있는 달 (산 사람은 언제나 입음), rare: 운영자만 무료이고 봇은 입지 않음, hood: 목 뒤로 넘긴 후드 색, hand: 손 색이 피부와 다를 때, claws: 가시 손가락, kill: 전용 킬 모션 (kill.js의 KILLS)
+// cuff: 소매 끝 색, months: 살 수 있는 달 (산 사람은 언제나 입음), rare: 운영자만 무료이고 봇은 입지 않음, only: 팔지 않고 정해진 계정만 입음, hood: 목 뒤로 넘긴 후드 색, hand: 손 색이 피부와 다를 때, claws: 가시 손가락, fists: 칼 대신 주먹을 씀 (세기와 거리는 칼과 같음), kill: 전용 킬 모션 (kill.js의 KILLS)
 const PSYCOP = { name: 'Psycop', ko: '사이콥', head: '#ecbf7d', shirt: '#70462a', sleeve: '#70462a', cuff: '#15161a', pants: '#1d1e24', shoes: '#0c0d10', long: true, hat: 'psycop', face: 'none', art: 'jacket' };
 export const SKINS = [
   PSYCOP,
@@ -11,6 +11,7 @@ export const SKINS = [
   { name: 'Farmer', price: 100, head: '#a5694a', shirt: '#c92a2a', pants: '#1c5d99', shoes: '#5c4033', long: true, hat: 'straw', face: 'smile', art: 'overalls' },
   { name: 'Winter', price: 200, months: [12, 1, 2], head: '#e0a878', shirt: '#1098ad', pants: '#5c4033', shoes: '#3b2a1d', long: true, hat: 'beanie', face: 'smile', art: 'sweater' },
   { ...PSYCOP, name: 'Cruel', ko: 'Cruel', price: 1000, rare: true, hand: '#15161a', claws: true, kill: 'claws' },
+  { name: 'Kid', ko: 'Kid', rare: true, only: true, head: '#f1b793', shirt: '#8c8c90', pants: '#222226', shoes: '#141417', long: true, hat: 'sidecap', face: 'laugh', art: 'none', fists: true, kill: 'fists' },
 ];
 
 export function cleanLook(raw) {
@@ -21,4 +22,4 @@ export function cleanLook(raw) {
 const common = SKINS.flatMap((s, i) => (s.rare ? [] : [i]));
 export const randomLook = () => ({ skin: common[Math.floor(Math.random() * common.length)] });
 // 지금 살 수 있는지 (한국 시간 기준)
-export const onSale = (s, now = Date.now()) => !s.months || s.months.includes(new Date(now + 9 * 3600e3).getUTCMonth() + 1);
+export const onSale = (s, now = Date.now()) => !s.only && (!s.months || s.months.includes(new Date(now + 9 * 3600e3).getUTCMonth() + 1));

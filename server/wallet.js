@@ -39,8 +39,9 @@ export class Purse {
   async buy(pass, name) {
     const w = await this.load(), s = SKINS.find((x) => x.name === name);
     if (!w.pass || w.pass !== pass) return null;
+    if (s && !w.skins.includes(name) && !onSale(s)) return { money: w.money, skins: w.skins, ok: false };
     if (!s?.price || w.skins.includes(name)) return { money: w.money, skins: w.skins, ok: !!s };
-    if (w.money < s.price || !onSale(s)) return { money: w.money, skins: w.skins, ok: false };
+    if (w.money < s.price) return { money: w.money, skins: w.skins, ok: false };
     w.money -= s.price; w.skins = [...w.skins, name];
     await this.save(w);
     return { money: w.money, skins: w.skins, ok: true };
@@ -56,9 +57,13 @@ export class Purse {
 const split = (ticket) => { const s = String(ticket ?? ''), i = s.lastIndexOf('.'); return i > 0 && i <= 40 ? [s.slice(0, i), s.slice(i + 1)] : null; };
 
 export class Bank {
+  // gifts = 한 사람에게만 준 스킨 (아이디:스킨, 쉼표로 구분). 이것도 서버 설정(GIFTS)에 둠
   // purse(아이디) = 그 사람의 지갑, admins = 운영자 아이디 (쉼표로 구분). 저장소가 공개라서 코드에 적지 않고 서버 설정(ADMINS)에 둠
-  constructor(purse, api = KS, admins = '') { this.purse = purse; this.api = api; this.admins = admins.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean); }
-  skins(id, list) { return this.admins.includes(id.toLowerCase()) ? [...new Set([...list, ...RARE])] : list; }
+  constructor(purse, api = KS, admins = '', gifts = '') { this.purse = purse; this.api = api; this.admins = admins.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean); this.gifts = gifts.split(',').map((s) => s.trim().split(':')).filter((g) => g.length === 2); }
+  skins(id, list) {
+    const me = id.toLowerCase(), extra = this.admins.includes(me) ? RARE : this.gifts.filter((g) => g[0].toLowerCase() === me).map((g) => g[1]);
+    return [...new Set([...list, ...extra])];
+  }
 
   async login(token) {
     const id = await whoIs(token, this.api);
@@ -91,10 +96,10 @@ export class Bank {
 }
 
 // 이 컴퓨터 서버에서 시험할 때 쓰는 지갑. 서버를 끄면 사라짐
-export function memoryBank(api, admins) {
+export function memoryBank(api, admins, gifts) {
   const all = new Map();
   return new Bank((id) => {
     if (!all.has(id)) { const m = new Map(); all.set(id, new Purse({ get: (k) => structuredClone(m.get(k)), put: (k, v) => { m.set(k, structuredClone(v)); } })); }
     return all.get(id);
-  }, api, admins);
+  }, api, admins, gifts);
 }

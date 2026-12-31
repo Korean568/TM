@@ -304,10 +304,10 @@ test('지갑: Cruel은 운영자만 무료, 겨울 스킨은 겨울에만 팔고
   const stores = new Map(), purse = (id) => { if (!stores.has(id)) stores.set(id, new Map()); const m = stores.get(id); return new Purse({ get: (k) => structuredClone(m.get(k)), put: (k, v) => { m.set(k, structuredClone(v)); } }); };
   const bank = new Bank(purse, '', 'Boss, other');
   for (const [id, money, skins] of [['boss', 0, []], ['kid', 1500, ['Royal', 'Chef', 'Skater']], ['poor', 999, []]]) stores.set(id, new Map([['w', { money, skins, pass: 'x' }]]));
-  assert.deepEqual((await bank.check('boss.x')).skins, ['Cruel']);
+  assert.deepEqual((await bank.check('boss.x')).skins, ['Cruel', 'Kid']);
   assert.equal(await bank.check('boss.y'), null);
   assert.deepEqual(stores.get('boss').get('w').skins, [], '운영자에서 빠지면 다시 잠긴다');
-  assert.deepEqual(await bank.buy('boss.x', 'Cruel'), { money: 0, skins: ['Cruel'], ok: true });
+  assert.deepEqual(await bank.buy('boss.x', 'Cruel'), { money: 0, skins: ['Cruel', 'Kid'], ok: true });
   const kid = await bank.check('kid.x');
   assert.deepEqual([kid.money, kid.skins], [2200, ['Chef']], 'Royal 500 + Skater 200');
   assert.deepEqual(await bank.buy('kid.x', 'Cruel'), { money: 1200, skins: ['Chef', 'Cruel'], ok: true });
@@ -318,6 +318,25 @@ test('지갑: Cruel은 운영자만 무료, 겨울 스킨은 겨울에만 팔고
   assert.deepEqual(['2026-12-01', '2027-02-28', '2027-03-01T12:00', '2027-07-01'].map((d) => onSale(winter, Date.parse(d))), [true, true, false, false]);
   assert.equal(onSale(SKINS[1], Date.parse('2027-07-01')), true);
   for (let i = 0; i < 200; i++) assert.ok(!SKINS[randomLook().skin].rare, '봇은 Cruel을 입지 않는다');
+});
+
+test('지갑: Kid는 팔지 않고, 운영자와 받은 사람만 입는다', async () => {
+  const stores = new Map(['boss', 'scp신1', 'rich'].map((id) => [id, new Map([['w', { money: 9999, skins: [], pass: 'x' }]])]));
+  const bank = new Bank((id) => { const m = stores.get(id); return new Purse({ get: (k) => structuredClone(m.get(k)), put: (k, v) => { m.set(k, structuredClone(v)); } }); }, '', 'boss', 'SCP신1:Kid');
+  assert.deepEqual((await bank.check('boss.x')).skins, ['Cruel', 'Kid']);
+  assert.deepEqual((await bank.check('scp신1.x')).skins, ['Kid'], 'Cruel은 받지 않는다');
+  assert.deepEqual((await bank.check('rich.x')).skins, []);
+  assert.deepEqual(await bank.buy('rich.x', 'Kid'), { money: 9999, skins: [], ok: false });
+  const kid = SKINS.findIndex((s) => s.name === 'Kid'), ws = { readyState: 1, send() {}, close() {} };
+  for (const b of [null, bank]) {
+    const { r } = setup(['mafia', 'citizen']);
+    r.setPhase('lobby'); r.bank = b;
+    const p = r.add({ name: 'x', look: { skin: kid }, ws });
+    assert.equal(p.look.skin, 0);
+    if (!b) continue;
+    await r.openWallet(p, 'rich.x', { skin: kid }); assert.equal(p.look.skin, 0);
+    await r.openWallet(p, 'scp신1.x', { skin: kid }); assert.equal(p.look.skin, kid);
+  }
 });
 
 test('안 산 Cruel은 지갑이 없는 서버에서도 입을 수 없다', () => {

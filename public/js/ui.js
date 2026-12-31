@@ -37,17 +37,18 @@ export function buildSkins(look, onChange) {
     $('#skin-name').classList.toggle('locked', !has);
     buy.hidden = has;
     buy.disabled = money === null || money < s.price || !onSale(s);
-    put($('#buy-text'), !onSale(s) ? 'Only sold in winter' : money === null ? 'Log in to buy' : money < s.price ? 'Price' : 'Buy');
-    $('#buy-price').textContent = `${s.price} ${MONEY.name}`;
+    put($('#buy-text'), s.only ? 'Not for sale' : !onSale(s) ? 'Only sold in winter' : money === null ? 'Log in to buy' : money < s.price ? 'Price' : 'Buy');
+    $('#buy-price').textContent = s.only ? '' : `${s.price} ${MONEY.name}`;
   };
-  const go = (d) => () => { look.skin = (look.skin + d + n) % n; show(); sound.click(); onChange(); };
+  const go = (d) => () => { look.skin = (look.skin + d + n) % n; $('#error').textContent = ''; show(); sound.click(); onChange(); };
   $('#buy').onclick = async (e) => {
     const b = e.currentTarget, i = look.skin;
     b.disabled = true;
-    let ok = false;
-    try { ok = await shop.buy(i); } catch { /* 아래에서 알림 */ }
+    $('#error').textContent = '';
+    let why = "Can't reach the shop. Try again in a moment.";
+    try { why = await shop.buy(i); } catch { /* 아래에서 알림 */ }
     show(); onChange();
-    if (ok) sound.click(); else $('#error').textContent = "Couldn't buy it. Try again in a moment.";
+    if (why) $('#error').textContent = why; else sound.click();
   };
   $('#skin-prev').onclick = go(-1); $('#skin-next').onclick = go(1);
   show();

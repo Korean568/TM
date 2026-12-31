@@ -16,6 +16,8 @@ const BOT_NAMES = ['Vinnie', 'Rocco', 'Sal', 'Tony', 'Frankie', 'Lucky', 'Gino',
 const clean = (s, max) => mask(String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, '')).trim().slice(0, max);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
+const locked = (s, bank) => s.rare || (bank && s.price); // 지갑에서 산 것을 확인해야 입을 수 있는 스킨
+
 export class Room {
   constructor(code, { pub = false, speed = 1, bank = null, onClose = () => {} } = {}) {
     this.bank = bank; // 코인과 산 스킨 (wallet.js). 없으면 모든 스킨이 무료
@@ -148,7 +150,7 @@ export class Room {
     const lobby = this.phase === 'lobby';
     const p = {
       id: `p${this.nextId++}`, token: bot ? null : crypto.randomUUID(),
-      ws, bot, seat, uid: null, look: !bot && SKINS[cleanLook(look).skin][this.bank ? 'price' : 'rare'] ? { skin: 0 } : cleanLook(look), name: this.uniqueName(clean(name, 16) || 'Player'),
+      ws, bot, seat, uid: null, look: !bot && locked(SKINS[cleanLook(look).skin], this.bank) ? { skin: 0 } : cleanLook(look), name: this.uniqueName(clean(name, 16) || 'Player'),
       playing: lobby, alive: lobby, role: null, offlineAt: null,
       pos: [...plazaSpot(seat, rules.MAX_PLAYERS, 16), 0, 0, 0], // x, y, z, 방향, 속도, 상태(1 공중, 4 올라가는 중), 감정 표현
       moved: true, needAll: true, // 이번에 위치를 보낼지, 모두의 위치를 받아야 하는지

@@ -260,7 +260,7 @@ export class Act {
     const me = m.id === g.me, pos = me ? this.controls.pos : c.root.position, far = near2(this.controls.pos, pos), vol = Math.max(0, 1 - far / 75);
     const say = (f) => { if (vol > 0.03) sound.at(vol, f); };
     switch (m.k) {
-      case 'swing': c.act(m.a); say(m.a === 'punch' ? sound.punch : sound.swing); break;
+      case 'swing': c.act(m.a); say(m.a === 'punch' || (m.a === 'knife' && c.fists) ? sound.punch : sound.swing); break;
       case 'shot': {
         c.setHold('gun'); c.act('gun'); say(sound.shot);
         const from = new THREE.Vector3(pos.x, pos.y + 4.1, pos.z);

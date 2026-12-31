@@ -51,6 +51,11 @@ function faceTexture(i) {
     g.beginPath(); g.moveTo(72, 142); g.quadraticCurveTo(128, 152, 184, 142); g.quadraticCurveTo(176, 214, 128, 214); g.quadraticCurveTo(80, 214, 72, 142); g.fill();
     g.fillStyle = '#ff6b6b'; g.beginPath(); g.ellipse(128, 198, 28, 13, 0, 0, 7); g.fill();
   }
+  if (i === 'laugh') { // 입을 크게 벌리고 웃음 (블로그 오프닝의 잼민이 얼굴)
+    g.fillRect(82, 56, 16, 54); g.fillRect(158, 56, 16, 54);
+    g.fillStyle = '#7a1d1d'; g.beginPath(); g.arc(128, 142, 56, 0, Math.PI); g.closePath(); g.fill();
+    g.fillStyle = '#ffffff'; g.fillRect(82, 142, 92, 15);
+  }
   if (i === 'flat') { eye(90); eye(166); line(10, 98, 174, 158, 174); }
   if (i === 'suspect') { eye(90, 104, 13, 16); eye(166, 104, 13, 16); line(11, 66, 70, 112, 84); line(11, 144, 74, 188, 60); line(10, 104, 180, 134, 172, 160, 176); }
   const t = new THREE.CanvasTexture(c);
@@ -109,6 +114,7 @@ const HATS = {
   brown: hair('#4a2f1d', 0.8),
   none: [],
   fedora: [['tube', '#22252f', 0, 0.42, 0, 1.08, 0.1, 1.08], ['taper', '#22252f', 0, 0.82, 0, 0.68, 0.72, 0.68], ['tube', '#c4281c', 0, 0.56, 0, 0.7, 0.18, 0.7]],
+  sidecap: [['tube', '#b3202a', 0, 0.42, 0, 0.68, 0.2, 0.68], ['dome', '#b3202a', 0, 0.5, 0, 0.68, 0.42, 0.68], ['ball', '#9a1a23', 0, 0.92, 0, 0.09, 0.05, 0.09], ['box', '#9a1a23', 0.8, 0.36, 0.08, 0.74, 0.08, 0.86]], // 챙이 옆으로 간 빨간 모자
   beanie: [['dome', '#c92a2a', 0, 0.24, 0, 0.7, 0.8, 0.7], ['tube', '#f8f9fa', 0, 0.28, 0, 0.72, 0.26, 0.72], ['ball', '#f8f9fa', 0, 1.12, 0, 0.22, 0.22, 0.22]],
   chef: [['tube', '#dee2e6', 0, 0.68, 0, 0.64, 0.5, 0.64], ['ball', '#ffffff', 0, 1.15, 0, 0.86, 0.4, 0.86]],
   straw: [['tube', '#e9c46a', 0, 0.42, 0, 1.2, 0.08, 1.2], ['dome', '#e9c46a', 0, 0.44, 0, 0.68, 0.62, 0.68], ['tube', '#a63d2f', 0, 0.54, 0, 0.7, 0.15, 0.7]],
@@ -180,15 +186,17 @@ export class Character {
 
   // 손에 든 물건
   setHold(kind) {
-    if (kind === this.hold && this.prop?.parent === this.armR) return;
+    if (kind === 'knife' && this.fists) kind = 'fists';
+    if (kind === this.hold && (!this.prop || this.prop.parent === this.armR)) return;
     this.hold = kind;
     if (this.prop) drop(this.prop);
-    this.prop = kind ? makeProp[kind]() : null;
+    this.prop = makeProp[kind]?.() ?? null; // 주먹은 든 것이 없음
     if (this.prop) { this.prop.position.set(0, -1.85, 0); this.armR.add(this.prop); }
   }
 
   // 한 번 하고 끝나는 동작 (휘두르기, 쏘기, 마시기 …)
-  act(name) { if (ACTIONS[name]) { this.action = { name, t: 0 }; this.item(ACTIONS[name].item); } }
+  get fists() { return !!SKINS[this.look.skin]?.fists; }
+  act(name) { if (name === 'knife' && this.fists) name = 'jab'; if (ACTIONS[name]) { this.action = { name, t: 0 }; this.item(ACTIONS[name].item); } }
   flinch() { this.hitT = 0; this.hitSide *= -1; } // 맞으면 움찔
   item(kind) { // 잠깐 드는 물건
     if (this.extra) drop(this.extra);

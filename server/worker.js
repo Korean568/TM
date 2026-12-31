@@ -10,7 +10,7 @@ import { ROOM, bare, isPub } from '../shared/net.js';
 const PAGE = 'https://korean568.github.io'; // 게임 화면을 올린 곳
 const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
-const bankOf = (env) => new Bank((id) => env.WALLET.get(env.WALLET.idFromName(id)), env.KS_API || undefined, env.ADMINS);
+const bankOf = (env) => new Bank((id) => env.WALLET.get(env.WALLET.idFromName(id)), env.KS_API || undefined, env.ADMINS, env.GIFTS);
 
 export default {
   async fetch(req, env) {
