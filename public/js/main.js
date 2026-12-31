@@ -5,9 +5,10 @@ import { Controls } from './controls.js';
 import { Net, validRoom } from './net.js';
 import { bare, isPub } from 'shared/net.js';
 import { sound } from './sound.js';
-import { $, el, buildSkins, addChat, render, renderTimer, announce, setRole, showRole, hideRole } from './ui.js';
+import { $, el, buildSkins, addChat, showPay, render, renderTimer, announce, setRole, showRole, hideRole } from './ui.js';
 import { SKINS, cleanLook } from 'shared/avatar.js';
 import { account, ID } from './account.js';
+import { shop } from './shop.js';
 import { setupTranslate } from './translate.js';
 import { Act } from './act.js';
 import { Intro } from './intro.js';
@@ -48,6 +49,8 @@ let look;
 try { look = JSON.parse(localStorage.getItem('the-mafia-skin')); } catch { look = null; }
 look = cleanLook(look);
 $('#name').value = localStorage.getItem('the-mafia-name') ?? '';
+let saved = { ...look }; // 마지막으로 고른, 내가 가진 스킨. look은 미리 보는 것이라 아직 안 산 것일 수 있음
+const wear = () => (shop.owns(saved.skin) ? saved : { skin: 0 });
 
 let game = null; // { me, state, at, chars: Map }
 let doll = null; // 첫 화면의 내 캐릭터
@@ -75,8 +78,8 @@ function openMenu(error = '') {
   doll.place([0, 0, 13, 0]);
 }
 
-buildSkins(look, () => {
-  localStorage.setItem('the-mafia-skin', JSON.stringify(look));
+const drawSkins = buildSkins(look, () => {
+  if (shop.owns(look.skin)) { saved = { ...look }; localStorage.setItem('the-mafia-skin', JSON.stringify(look)); }
   doll?.setLook(look);
 });
 
@@ -85,7 +88,7 @@ function profile() {
   if (!name) { $('#error').textContent = 'Enter a nickname first.'; $('#name').focus(); return null; }
   if (!user) localStorage.setItem('the-mafia-name', name);
   $('#error').textContent = '';
-  return { name, look };
+  return { name, look: wear(), ticket: shop.ticket };
 }
 // 접속하는 동안 버튼을 잠그고, 실패하면 이유를 보여 줌
 async function enter(go) {
@@ -116,6 +119,13 @@ function drawAuth() {
   $('#tab-login').setAttribute('aria-pressed', !up); $('#tab-signup').setAttribute('aria-pressed', up);
   $('#pw2-row').hidden = !up; $('#pw').autocomplete = up ? 'new-password' : 'current-password';
   $('#auth-go').textContent = up ? 'Create account' : 'Log in';
+  drawSkins();
+}
+// 코인과 산 스킨을 받아 옴. 그사이 게임에 들어갔으면 서버에도 알려 줌
+async function openWallet() {
+  await shop.refresh();
+  drawSkins();
+  if (game && shop.ticket) net.send({ t: 'ticket', ticket: shop.ticket, look: wear() });
 }
 function setGuest(on) { guest = on; try { sessionStorage.setItem('the-mafia-guest', on ? '1' : '0'); } catch { /* 이번 화면에서만 기억 */ } drawAuth(); }
 const tab = (v) => () => { sound.click(); up = v; $('#auth-msg').textContent = ''; drawAuth(); };
@@ -134,13 +144,14 @@ $('#auth').onsubmit = async (e) => {
   try {
     await account.enter(up ? 'signup' : 'login', id, pw);
     $('#pw').value = $('#pw2').value = ''; say('');
+    openWallet();
   } catch (err) { say(err.message); }
   clearTimeout(slow);
   go.disabled = false;
   drawAuth();
 };
 drawAuth();
-account.check().then(drawAuth);
+account.check().then(() => { drawAuth(); openWallet(); });
 
 let invited = new URLSearchParams(location.search).get('room') ?? '';
 if (!validRoom(invited)) invited = '';
@@ -235,6 +246,7 @@ net.on('state', (s) => {
   world.setNames(s.players);
   render(s, game.me, vote);
   if (before && before.phase !== s.phase) {
+    if (s.phase === 'reveal' || s.phase === 'lobby') $('#pay').replaceChildren();
     if (s.phase === 'night') sound.night();
     if (s.phase === 'day') sound.day();
     if (s.phase === 'vote') sound.vote();
@@ -272,6 +284,7 @@ net.on('fx', (m) => act.fx(m));
 net.on('dead', (m) => act.onDead(m));
 net.on('revived', () => { act.deadInfo = null; act.hint('You came back'); });
 net.on('bonus', ({ sec }) => act.hint(`A Civilian teammate died: +${sec}s`));
+net.on('pay', (m) => { if (m.money !== null) { shop.money = m.money; drawSkins(); } showPay(m); });
 net.on('announce', (m) => announce(m.title, m.sub));
 net.on('role', (m) => {
   if (!game) return;

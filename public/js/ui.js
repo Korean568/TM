@@ -2,6 +2,7 @@
 import { SKINS } from 'shared/avatar.js';
 import { portrait } from './portrait.js';
 import { sound } from './sound.js';
+import { shop, moneyName } from './shop.js';
 
 export const $ = (s) => document.querySelector(s);
 const body = document.body.classList;
@@ -28,10 +29,45 @@ export function putNum(e, t, num = '') {
 // ── 스킨 고르기 ──────────────────────────────────────
 export function buildSkins(look, onChange) {
   const n = SKINS.length, name = $('#skin-name');
-  const show = () => { const s = SKINS[look.skin], ko = s.ko && navigator.language.startsWith('ko'); name.translate = !s.ko; name.textContent = ko ? s.ko : s.name; };
+  const show = () => {
+    const s = SKINS[look.skin], ko = s.ko && navigator.language.startsWith('ko'); name.translate = !s.ko; name.textContent = ko ? s.ko : s.name;
+    const has = shop.owns(look.skin), money = shop.money, buy = $('#buy');
+    $('#money').hidden = money === null; $('#money').textContent = `${money} ${moneyName()}`;
+    $('#skin-name').classList.toggle('locked', !has);
+    buy.hidden = has;
+    buy.disabled = money === null || money < s.price;
+    put($('#buy-text'), money === null ? 'Log in to buy' : money < s.price ? 'Price' : 'Buy');
+    $('#buy-price').textContent = `${s.price} ${moneyName()}`;
+  };
   const go = (d) => () => { look.skin = (look.skin + d + n) % n; show(); sound.click(); onChange(); };
+  $('#buy').onclick = async (e) => {
+    const b = e.currentTarget, i = look.skin;
+    b.disabled = true;
+    let ok = false;
+    try { ok = await shop.buy(i); } catch { /* 아래에서 알림 */ }
+    show(); onChange();
+    if (ok) sound.click(); else $('#error').textContent = "Couldn't buy it. Try again in a moment.";
+  };
   $('#skin-prev').onclick = go(-1); $('#skin-next').onclick = go(1);
   show();
+  return show;
+}
+
+// ── 한 판이 끝나고 받은 코인 ─────────────────────────────
+const WHY = { win: 'Victory', lose: 'Defeat', join: 'Joined the game', kill: 'Kills and arrests', live: 'Survival time' };
+export function showPay({ rows, total, money }) {
+  const box = $('#pay'), num = (cls, t) => { const e = el('b', cls, t); e.translate = false; return e; };
+  box.replaceChildren(...rows.map(([k, n, count]) => {
+    const p = el('p'), more = k === 'kill' ? `×${count}` : k === 'live' ? `${Math.floor(count / 60)}:${String(count % 60).padStart(2, '0')}` : '';
+    p.append(el('span', '', WHY[k]), num('more', more), num('', `+${n}`));
+    return p;
+  }));
+  const sum = el('p', 'sum');
+  sum.append(num('', moneyName()), el('span'), num('', `+${total}`));
+  const note = el('small');
+  if (money === null) note.textContent = 'Log in to keep what you earn.';
+  else note.append(el('span', '', 'Total'), ' ', num('', `${money} ${moneyName()}`));
+  box.append(sum, note);
 }
 
 // ── 채팅 ────────────────────────────────────────────

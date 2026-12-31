@@ -12,6 +12,8 @@ export const KILL_REST = 5; // 한 명을 죽인 뒤 다시 공격하기까지(�
 export const STUN = 5; // 마피아 팀이 맞으면 기절하는 시간(초). 기절했거나 죽이는 중에는 다치지도 기절하지도 않음
 export const REGEN = 4; // 밤에 1초마다 차는 체력
 export const CALL_GLOW = 10;
+// 한 판이 끝날 때 받는 코인. 처치 = 상대 팀을 죽이거나 마피아 팀을 체포(같은 사람은 한 번만), 버티기 = 낮에 잡히지 않고 살아 있던 시간
+export const PAY = { win: 50, lose: 20, join: 10, kill: 15, live: 3, every: 30, liveMax: 60 };
 
 // count: 시작할 때 인원. 남는 사람은 모두 citizen
 export const ROLES = {

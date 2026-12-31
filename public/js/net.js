@@ -5,7 +5,7 @@ import { VER, PUBS, ROOM, isPub } from 'shared/net.js';
 
 const KEY = 'the-mafia-session', RENEW = 'the-mafia-renew';
 const CLOUD = 'wss://the-mafia.zombie-killer-match.workers.dev'; // 깃허브 페이지에서 쓰는 게임 서버 (server/worker.js)
-const API = window.MAFIA_ROOM ?? (location.hostname.endsWith('.github.io') ? CLOUD : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
+export const API = window.MAFIA_ROOM ?? (location.hostname.endsWith('.github.io') ? CLOUD : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
 const TAG = window.MAFIA_NET ?? ''; // 시험용 방 앞말 (t-xxxx-)
 const BAD = "Can't reach the server. Check your internet connection.";
 const WHY = {
@@ -60,7 +60,7 @@ export class Net extends EventTarget {
           done = true;
           clearTimeout(timer);
           this.ws = ws; this.miss = 0; this.beatAt = performance.now();
-          this.save({ code, token: m.token, name: who.name, look: who.look });
+          this.save({ code, token: m.token, name: who.name, look: who.look, ticket: who.ticket });
           ok(code);
         }
         if (this.ws !== ws) return;

@@ -3,20 +3,28 @@
 //   npm run test:cloud  Cloudflare 실행 환경(worker.js)을 이 컴퓨터에서 켜서 같은 시험
 import { describe, it as test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { spawn, spawnSync } from 'node:child_process';
 import WebSocket from 'ws';
 import { boxes, colliders, houses, plazaSpot } from '../shared/map.js';
 import { mask } from '../server/words.js';
 import { VER } from '../shared/net.js';
+import { PAY } from '../server/rules.js';
+import { SKINS } from '../shared/avatar.js';
 
 const CLOUD = !!process.env.CLOUD;
+
+// 가짜 로그인 서버. 열쇠가 good-아이디 면 그 사람으로 답함 (진짜 KS STUDIO 서버는 시험에 쓰지 않음)
+const ks = http.createServer((q, s) => s.end(JSON.stringify({ data: { me: { uid: q.headers.authorization?.match(/^Bearer good-(.+)$/)?.[1] ?? '' } } })));
+await new Promise((ok) => ks.listen(0, '127.0.0.1', ok));
+const KS_API = `http://127.0.0.1:${ks.address().port}`;
 
 const procs = [];
 let base, fast; // fast = 시간이 훨씬 빨리 가는 서버
 function launch(speed, port) {
-  const env = { ...process.env, PORT: '0', GAME_SPEED: String(speed) };
+  const env = { ...process.env, PORT: '0', GAME_SPEED: String(speed), BANK: '1', KS_API };
   const proc = CLOUD
-    ? spawn(`npx --no-install wrangler dev --port ${port} --inspector-port ${port + 1000} --persist-to .wrangler/test-${port} --var GAME_SPEED:${speed}`, { env, shell: true })
+    ? spawn(`npx --no-install wrangler dev --port ${port} --inspector-port ${port + 1000} --persist-to .wrangler/test-${port} --var GAME_SPEED:${speed} --var KS_API:${KS_API}`, { env, shell: true })
     : spawn(process.execPath, ['server/index.js'], { env });
   procs.push(proc);
   return new Promise((ok, no) => {
@@ -28,6 +36,7 @@ function launch(speed, port) {
   });
 }
 before(async () => { [base, fast] = await Promise.all([launch(40, 8791), launch(500, 8792)]); }, { timeout: 90000 });
+after(() => ks.close());
 after(() => procs.forEach((p) => (CLOUD && process.platform === 'win32' ? spawnSync('taskkill', ['/pid', p.pid, '/t', '/f']) : p.kill())));
 
 class Client {
@@ -162,6 +171,47 @@ test('봇과 함께 한 판이 끝까지 가고 대기실로 돌아온다', asyn
   const lobby = await c.wait((m) => m.t === 'state' && m.phase === 'lobby');
   assert.ok(lobby.players.every((p) => p.alive));
   c.ws.close();
+});
+
+test('로그인한 사람은 한 판이 끝나면 코인을 받고, 그 코인으로 산 스킨만 입는다', async () => {
+  const wallet = async (body) => { const r = await fetch(`http://${fast}/wallet`, { method: 'POST', body: JSON.stringify(body) }); return [r.status, await r.json()]; };
+  const uid = `u${Math.random().toString(36).slice(2, 10)}`, hoodie = SKINS.findIndex((s) => s.name === 'Hoodie'), price = SKINS[hoodie].price;
+  assert.equal((await wallet({ token: 'fake' }))[0], 401, '가짜 열쇠');
+  assert.equal((await wallet({ ticket: `${uid}.x` }))[0], 401, '가짜 표');
+  assert.equal((await wallet({ ticket: `${uid}.null` }))[0], 401);
+  const [, me] = await wallet({ token: `good-${uid}` });
+  assert.deepEqual([me.money, me.skins], [0, []]);
+  assert.equal((await wallet({ ticket: me.ticket, buy: 'Hoodie' }))[1].ok, false, '돈이 없으면 못 산다');
+
+  const c = await new Client().open(String(Math.floor(100000 + Math.random() * 900000)), { make: 1, name: '부자', look: { skin: hoodie }, ticket: me.ticket }, fast);
+  const g = await new Client().open(c.room, { make: 2, name: '손님', look: { skin: hoodie } }, fast);
+  if (!g.state) await g.wait((m) => m.t === 'state');
+  assert.ok(g.state.players.every((p) => p.look.skin === 0), '안 산 스킨은 입을 수 없다');
+  assert.ok(!JSON.stringify([...c.log, ...g.log]).includes(uid), '아이디는 다른 사람에게 가지 않는다');
+  for (let i = 0; i < 13; i++) c.send({ t: 'bot', add: true });
+  await c.wait((m) => m.t === 'state' && m.players.length === 15);
+  let money = 0;
+  for (let n = 0; n < 10 && money < price; n++) {
+    const paid = Promise.all([c, g].map((x) => x.wait((m) => m.t === 'pay', 40000)));
+    c.send({ t: 'start' });
+    const [a, b] = await paid, won = c.state.players.find((p) => p.id === c.me.id);
+    assert.ok(won);
+    assert.equal(a.total, a.rows.reduce((s, r) => s + r[1], 0));
+    assert.ok(a.rows.some(([k, v]) => (k === 'win' && v === PAY.win) || (k === 'lose' && v === PAY.lose)));
+    assert.ok(a.rows.some(([k, v]) => k === 'join' && v === PAY.join));
+    assert.equal(a.money, money += a.total);
+    assert.equal(b.money, null, '게스트는 모으지 못한다');
+    if (c.state.phase !== 'lobby') await c.wait((m) => m.t === 'state' && m.phase === 'lobby', 20000);
+  }
+  c.ws.close(); g.ws.close();
+  const [, got] = await wallet({ ticket: me.ticket, buy: 'Hoodie' });
+  assert.deepEqual([got.ok, got.money, got.skins], [true, money - price, ['Hoodie']]);
+  assert.equal((await wallet({ ticket: me.ticket, buy: 'Hoodie' }))[1].money, money - price, '두 번 사도 돈은 한 번만');
+  const [, again] = await wallet({ token: `good-${uid}` });
+  assert.deepEqual([again.money, again.skins, again.ticket], [money - price, ['Hoodie'], me.ticket]);
+  const d = await new Client().open(String(Math.floor(100000 + Math.random() * 900000)), { make: 1, name: '부자', look: { skin: hoodie }, ticket: me.ticket }, fast);
+  if (d.state?.players[0].look.skin !== hoodie) await d.wait((m) => m.t === 'state' && m.players[0].look.skin === hoodie);
+  d.ws.close();
 });
 
 test('게임 중에 끊겨도 같은 자리로 돌아온다', async () => {

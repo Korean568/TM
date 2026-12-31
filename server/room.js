@@ -1,6 +1,6 @@
 // 방 하나. 인터넷 서버(worker.js)와 이 컴퓨터 서버(index.js)가 똑같이 이 파일을 씁니다.
 import * as rules from './rules.js';
-import { cleanLook, randomLook } from '../shared/avatar.js';
+import { SKINS, cleanLook, randomLook } from '../shared/avatar.js';
 import { HALF, houses, jail, plazaSpot, terminals } from '../shared/map.js';
 import { VER } from '../shared/net.js';
 import { mask } from './words.js';
@@ -17,7 +17,8 @@ const clean = (s, max) => mask(String(s ?? '').replace(/[\u0000-\u001f\u007f-\u0
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 export class Room {
-  constructor(code, { pub = false, speed = 1, onClose = () => {} } = {}) {
+  constructor(code, { pub = false, speed = 1, bank = null, onClose = () => {} } = {}) {
+    this.bank = bank; // 코인과 산 스킨 (wallet.js). 없으면 모든 스킨이 무료
     this.code = code;
     this.pub = pub; // 공개 서버인지
     this.conns = new Set();
@@ -102,7 +103,30 @@ export class Room {
     if (!this.pub && !m.make && !this.players.size) return no('none');
     if (!this.pub && m.make === 1 && this.players.size) return no('taken');
     if (this.pub && m.make !== 2 && this.phase !== 'lobby') return no('busy');
-    return this.add({ ws, name: m.name, look: m.look }) ?? no('full');
+    const p = this.add({ ws, name: m.name, look: m.look });
+    if (p && this.bank && m.ticket) this.openWallet(p, m.ticket, cleanLook(m.look));
+    return p ?? no('full');
+  }
+
+  // 누구의 지갑인지 확인하고, 산 스킨이면 입혀 줌
+  async openWallet(p, ticket, want) {
+    const w = await this.bank.check(ticket).catch(() => null);
+    if (!w || !this.players.has(p.id)) return;
+    for (const q of this.list()) if (q.uid === w.id) q.uid = null; // 한 방에서 한 계정은 한 번만 받음
+    p.uid = w.id;
+    if (w.skins.includes(SKINS[want.skin].name)) { p.look = want; this.dirty = true; }
+  }
+
+  // 한 판이 끝나면 코인을 나눠 줌
+  payout() {
+    const P = rules.PAY;
+    if (this.bank) for (const p of this.list()) {
+      if (p.bot || !p.playing || !p.role) continue;
+      const win = rules.ROLES[p.role].team === this.fight.winner?.team, live = Math.min(P.liveMax, Math.floor(p.lived / P.every) * P.live);
+      const rows = [[win ? 'win' : 'lose', win ? P.win : P.lose], ['join', P.join], ['kill', p.kills.size * P.kill, p.kills.size], ['live', live, Math.floor(p.lived)]].filter((r) => r[1]);
+      const total = rows.reduce((a, r) => a + r[1], 0), tell = (money) => this.send(p, { t: 'pay', rows, total, money });
+      if (p.uid) this.bank.pay(p.uid, total).then(tell, () => tell(null)); else tell(null);
+    }
   }
 
   resume(ws, token) {
@@ -124,7 +148,7 @@ export class Room {
     const lobby = this.phase === 'lobby';
     const p = {
       id: `p${this.nextId++}`, token: bot ? null : crypto.randomUUID(),
-      ws, bot, seat, look: cleanLook(look), name: this.uniqueName(clean(name, 16) || 'Player'),
+      ws, bot, seat, uid: null, look: this.bank && !bot && SKINS[cleanLook(look).skin].price ? { skin: 0 } : cleanLook(look), name: this.uniqueName(clean(name, 16) || 'Player'),
       playing: lobby, alive: lobby, role: null, offlineAt: null,
       pos: [...plazaSpot(seat, rules.MAX_PLAYERS, 16), 0, 0, 0], // x, y, z, 방향, 속도, 상태(1 공중, 4 올라가는 중), 감정 표현
       moved: true, needAll: true, // 이번에 위치를 보낼지, 모두의 위치를 받아야 하는지
@@ -233,6 +257,7 @@ export class Room {
     if (def.gather) this.gather(def.gather);
     if (name === 'day') this.announce(`Day ${this.day}`, this.fight.open ? 'The exit is open' : `Hack all ${terminals.length} machines to open the exit`);
     if (name === 'night') this.announce('It is night', 'Doors lock and everyone heals');
+    if (name === 'end') this.payout();
     if (name === 'end') this.announce(`${this.fight.winner?.team ?? ''} team wins`, this.fight.winner?.why ?? '');
     for (const p of this.list()) if (p.bot) { p.brain.voteAt = Date.now() + this.total * (0.1 + Math.random() * 0.3); p.brain.path = p.brain.goal = null; }
     this.sync();
@@ -292,6 +317,9 @@ export class Room {
       case 'act': return this.fight.act(p, m);
       case 'use': return this.fight.use(p, m);
       case 'stop-use': return p.until && this.fight.stop(p);
+      case 'ticket': // 로그인 확인이 늦게 끝난 사람
+        if (this.bank && !p.uid && (p.asked = (p.asked ?? 0) + 1) <= 5) this.openWallet(p, m.ticket, cleanLook(m.look));
+        return;
       case 'leave': p.ws?.close(1000, 'bye'); return this.remove(p);
       case 'start': return isHost && this.start();
       case 'skip': return isHost && this.endPhase();

@@ -26,7 +26,7 @@ export class Fight {
     this.clear();
     for (const p of this.room.list()) {
       const r = ROLES[p.role];
-      Object.assign(p, { hp: r.hp, maxHp: r.hp, cd: {}, until: {}, swungAt: 0, charge: { kit: ACTS.kit.charges, arrest: ACTS.arrest.charges }, chan: null, hold: null, mask: null, jailed: false, jailBy: null, escaped: false, known: false, reviveAt: 0, dashHit: null, meDirty: true });
+      Object.assign(p, { hp: r.hp, maxHp: r.hp, cd: {}, until: {}, swungAt: 0, charge: { kit: ACTS.kit.charges, arrest: ACTS.arrest.charges }, chan: null, hold: null, mask: null, kills: new Set(), lived: 0, jailed: false, jailBy: null, escaped: false, known: false, reviveAt: 0, dashHit: null, meDirty: true });
     }
     this.dirty = true;
   }
@@ -179,6 +179,7 @@ export class Fight {
     if (!p.alive) return;
     const room = this.room, day = room.phase === 'day', now = Date.now();
     this.stopKill(p);
+    if (by && this.mafia(by) !== this.mafia(p)) by.kills.add(p.id);
     const from = p.pos.slice(0, 4), show = day && (kind === 'knife' || kind === 'dash') && by && this.mafia(by);
     if (show) this.startKill(p, by, now);
     p.alive = false; p.hp = 0; p.known = false; p.needAll = true;
@@ -213,6 +214,7 @@ export class Fight {
 
   arrest(q, by) {
     this.stopKill(q);
+    if (this.mafia(q) && !this.mafia(by)) by.kills.add(q.id);
     Object.assign(q, { jailed: true, jailBy: by.id, hp: Math.max(1, q.hp), chan: null, hold: null, mask: null, until: {}, meDirty: true });
     if (q.role === 'killer') q.reviveAt = Date.now() + this.ms(REVIVE); // 킬러는 갇혀도 부활해서 빠져나옴
     const n = this.room.list().filter((p) => p.jailed).length - 1;
@@ -292,6 +294,7 @@ export class Fight {
         if (now - (p.hpAt ?? 0) > 500) { p.hpAt = now; p.meDirty = true; }
       }
       if (!day || !this.active(p) || p.jailed) continue;
+      p.lived += dt * room.speed;
       if (p.dashHit) {
         if (!this.on(p, 'dash')) p.dashHit = null;
         else for (const q of list) if (q !== p && !p.dashHit.has(q.id) && !this.mafia(q) && this.active(q) && dist(p.pos, q.pos) < 5 && Math.abs(p.pos[1] - q.pos[1]) < 5 && sees(chest(p), chest(q))) { p.dashHit.add(q.id); this.hurt(q, ACTS.dash.dmg, p, 'dash'); }

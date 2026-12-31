@@ -6,12 +6,14 @@ import { stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Room } from './room.js';
+import { memoryBank } from './wallet.js';
 import { ROOM, bare, isPub } from '../shared/net.js';
 
 // 이 컴퓨터에서 켜는 서버. 인터넷 없이 같은 와이파이끼리 하거나 고친 것을 시험할 때 씁니다.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = process.env.PORT === undefined ? 3000 : Number(process.env.PORT);
 const SPEED = Number(process.env.GAME_SPEED) || 1;
+const bank = process.env.BANK ? memoryBank(process.env.KS_API) : null; // 코인은 인터넷 서버에만 저장됨. 시험할 때만 BANK=1로 켬
 
 // 주소 앞부분 → 폴더. 여기에 없는 폴더(server 등)는 밖에서 볼 수 없습니다.
 const MOUNTS = [
@@ -44,6 +46,13 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'application/json' });
       return res.end(JSON.stringify(lanUrls(server.address().port)));
     }
+    if (url === '/wallet' && bank) {
+      let text = '';
+      for await (const d of req) if ((text += d).length > 4000) break;
+      const [status, body] = req.method === 'POST' ? await bank.answer(text) : [200, { on: true }];
+      res.writeHead(status, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify(body));
+    }
     if (url === '/') url = '/index.html';
     const [prefix, dir] = MOUNTS.find(([p]) => url.startsWith(p));
     const base = path.join(ROOT, dir);
@@ -62,7 +71,7 @@ const server = http.createServer(async (req, res) => {
 // 방 번호 → 방. 인터넷 서버(worker.js)와 같은 주소(/join?room=)와 같은 메시지를 씁니다.
 const rooms = new Map();
 function getRoom(name) {
-  if (!rooms.has(name)) rooms.set(name, new Room(bare(name), { pub: isPub(name), speed: SPEED, onClose: () => rooms.delete(name) }));
+  if (!rooms.has(name)) rooms.set(name, new Room(bare(name), { pub: isPub(name), speed: SPEED, bank, onClose: () => rooms.delete(name) }));
   return rooms.get(name);
 }
 
