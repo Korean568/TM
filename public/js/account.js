@@ -1,5 +1,5 @@
 // 로그인과 회원가입. KS STUDIO 게임 광장과 같은 계정을 씁니다. (운영자 허락을 받음)
-// 비밀번호는 KS STUDIO 서버로만 보내고 저장하지 않습니다. 이 게임의 서버로는 이름만 갑니다.
+// 비밀번호는 KS STUDIO 서버로만 보내고 저장하지 않습니다. 이 게임의 서버는 로그인 열쇠를 받아 본인 확인만 하고 저장하지 않습니다 (server/wallet.js).
 const API = window.KS_API ?? 'https://ksstudio-server.onrender.com';
 const KEY = 'the-mafia-account';
 export const ID = /^[a-z0-9_\u3131-\u318e\uac00-\ud7a3]{2,16}$/;
