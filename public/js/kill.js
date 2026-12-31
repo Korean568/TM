@@ -101,7 +101,7 @@ function medic(c, t) {
 }
 const WRAP = Array.from({ length: 19 }, (_, i) => { const a = (i / 6) * Math.PI * 2; return [1.95 + i * 0.075, -1.4 - Math.cos(a) * 0.3, 0, 0.42 + Math.sin(a) * 0.24]; }); // 왼팔 둘레로 세 바퀴
 
-export function endPose(c) { if (c.things) { c.things.loose.forEach(drop); c.things = null; } c.body.position.z = 0; c.body.rotation.y = 0; if (c.prop) c.prop.rotation.x = 0; }
+export function endPose(c) { if (c.things) { c.things.loose.forEach(drop); c.things = null; } c.body.position.z = 0; c.body.rotation.y = 0; c.mouth = null; if (c.prop) { c.prop.rotation.x = 0; const u = c.prop.userData; if (u.juice) { u.juice.scale.y = 1; u.juice.position.z = 0.54; u.bubbles.forEach((b) => { b.visible = true; }); } } }
 
 // 당하는 사람. n: 목 위치, y: 머리 쪽, z: 얼굴 쪽, limp: 팔다리가 늘어진 정도, flee: 허우적거리는 정도
 const key = (t, n, y, z, limp, flee = 0) => {
@@ -165,7 +165,57 @@ const BLAST = {
   ],
   events: [[0.42, 'swing'], [0.6, 'hit'], [1.5, 'grab'], [4.42, 'swing'], [4.84, 'slam'], [POP, 'beep'], [6.26, 'swing'], [BOOM, 'boom']],
 };
-const KILLS = { claws: CLAWS, fists: BLAST }; // 스킨의 kill → 전용 킬 모션
+// Scientist 스킨의 킬 모션 (사용자 설명: 비커에 있는 물약을 먹임): 배를 쳐서 무릎 꿇림 → 턱을 잡음 → 비커를 흔들어 보임 → 입에 부음 → 초록색이 되어 목을 잡고 비틀거림 → 쓰러짐
+const POUR = [3.15, 5.25], KNEEL = [[0, 3.05, 3.7], [0, 1, 0.02], [0, 0, -1]];
+const ramp = (t, a, b) => smooth(Math.min(1, Math.max(0, (t - a) / (b - a))));
+const SICK = new THREE.Color('#58c24a');
+// 피부(머리와 손)를 초록색으로 물들임. k: 0~1
+export function poison(d, k) {
+  d.sick ??= [d.head.children[0], d.armL.children[0], d.armR.children[0]].map((m) => { m.material = m.material.clone(); return { m, was: m.material.color.clone() }; });
+  for (const { m, was } of d.sick) m.material.color.lerpColors(was, SICK, k * 0.85);
+}
+function potion(c, t) {
+  if (c.prop?.userData.juice) { // 부은 만큼 줄어듦
+    const { juice, bubbles } = c.prop.userData, left = 1 - 0.94 * Math.min(1, Math.max(0, (t - POUR[0]) / (POUR[1] - POUR[0])));
+    juice.scale.y = left; juice.position.z = 0.1 + 0.44 * left; bubbles.forEach((b) => { b.visible = left > 0.95; });
+  }
+  c.things ??= (() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, 1, 8), new THREE.MeshBasicMaterial({ color: '#4be37a' })); c.scene.add(m); return { loose: [m], stream: m }; })();
+  const m = c.things.stream, mouth = c.mouth;
+  m.visible = !!mouth && !!c.prop && t > POUR[0] && t < POUR[1];
+  if (!m.visible) return;
+  c.root.updateMatrixWorld(true);
+  const from = c.prop.localToWorld(new THREE.Vector3(0, -0.35, 1.5)), way = mouth.clone().sub(from);
+  m.position.copy(from).addScaledVector(way, 0.5); m.scale.set(1, way.length(), 1); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize());
+}
+// 물약을 먹는 사람의 자세
+function drinker(d, t, c) {
+  const pose = (o, x, y, z, k) => o.quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)), k);
+  const kneel = ramp(t, 0.62, 1) * (1 - ramp(t, 5.55, 6)), drink = ramp(t, 2.75, 3.1) * (1 - ramp(t, 5.3, 5.5)), choke = ramp(t, 5.5, 5.85) * (1 - ramp(t, 7.75, 7.95)), shake = Math.sin(t * 38) * 0.07 * choke;
+  pose(d.legR, 1.3, 0, -0.1, kneel); pose(d.legL, 1.22, 0, 0.12, kneel);
+  const stand = choke * (1 - kneel); pose(d.legR, 0.1 + shake * 2, 0, -0.16, stand); pose(d.legL, -0.12 - shake * 2, 0, 0.16, stand);
+  const grab = Math.sin(t * 13) * 0.12 * drink; // 비커를 밀어내려고 함
+  pose(d.armR, -1.5 + grab, 0, 0.35, drink); pose(d.armL, -1.5 - grab, 0, -0.35, drink);
+  pose(d.armR, -2.35, 0, 0.82, choke); pose(d.armL, -2.35, 0, -0.82, choke); // 두 손으로 목을 잡음
+  const gulp = Math.max(0, Math.sin((t - POUR[0]) * Math.PI * 2 * 1.9)) * 0.1;
+  pose(d.head, -0.62 + gulp, 0, 0, drink); pose(d.head, 0.25 + shake * 2, shake * 3, shake * 2, choke);
+  poison(d, ramp(t, 4, 6.6));
+  d.root.updateMatrixWorld(true);
+  c.mouth = d.head.localToWorld(new THREE.Vector3(0, 0.42, 0.6));
+}
+const POTION = {
+  time: KILL_TIME, things: potion, victim: drinker, sick: true, tilt: [[0, 0], [2.7, 0], [3.1, 1.2], [4.4, 1.45], [5.2, 1.6], [5.55, 0]],
+  armR: [[0, -1.05, 0, -0.05], [0.6, -1.05, 0, -0.2], [1.7, -1.05, 0, -0.1], [2.05, -1.75, 0, 0.1], [2.2, -1.75, 0, 0.3], [2.35, -1.75, 0, 0], [2.5, -1.75, 0, 0.3], [2.65, -1.75, 0, 0.1], [3.1, -1.95, 0, 0.5], [5.2, -2, 0, 0.5], [5.55, -1.3, 0, 0], [7.9, -1.1, 0, -0.1], [8.3, -1.75, 0, 0.25], [8.9, -1.75, 0, 0.25], [KILL_TIME, -1.05, 0, -0.05]],
+  armL: [[0, -0.1, 0, 0.12], [0.35, 0.9, 0, 0.4], [0.44, 0.9, 0, 0.4], [0.58, -1.2, 0, -0.35], [0.85, -1.1, 0, -0.3], [1.2, -0.7, 0, 0], [1.5, -1.35, 0, -0.45], [5.25, -1.35, 0, -0.45], [5.42, -1.05, 0, -0.3], [5.6, -1.6, 0, -0.2], [5.85, -1.4, 0, 0], [6.3, 0, 0, 0.15], [KILL_TIME, 0, 0, 0.12]],
+  body: [[0, 0, 0, 0, 0, 0.05], [0.4, -0.05, 0.5, 0, 0.2, 0.14], [0.58, 0.25, -0.55, 0, 0.8, 0.2], [0.85, 0.2, -0.45, 0.05, 0.8, 0.2], [1.5, 0.22, -0.1, 0.1, 0.9, 0.18], [2.05, 0.08, 0.1, 0, 0.9, 0.16], [2.65, 0.08, 0.1, 0, 0.9, 0.16], [3.1, 0.18, 0, 0.12, 0.9, 0.18], [5.2, 0.24, 0, 0.12, 0.9, 0.18], [5.42, 0, 0.1, 0.1, 0.8, 0.16], [5.6, 0.2, -0.15, 0, 0.9, 0.18], [6.1, 0, 0, 0, 0.2, 0.08], [7.9, 0.02, 0, 0.1, 0, 0.05], [8.3, 0, 0, 0.12, 0, 0.05], [8.9, 0, 0, 0.12, 0, 0.05], [KILL_TIME, 0, 0, 0, 0, 0.05]],
+  path: [
+    key(0.25, [0, 4, 3.4], [0, 1, 0], [0, 0, -1], 0.1), key(0.56, [0, 4, 3.4], [0, 1, 0], [0, 0, -1], 0.1), key(0.72, [0, 3.6, 3.7], [0, 0.85, -0.5], [0, -0.5, -0.85], 0.4), key(1, [0, 2.95, 3.8], [0, 0.93, -0.35], [0, -0.35, -0.93], 0.3), key(1.5, ...KNEEL, 0.2),
+    key(2.75, ...KNEEL, 0.2, 0.25), key(3.15, ...KNEEL, 0.2), key(5.25, ...KNEEL, 0.2), key(5.45, ...KNEEL, 0.3), key(5.62, [0, 3.2, 4], [0, 0.95, 0.3], [0, 0.3, -0.95], 0.3), key(6, [0.1, 3.9, 4.3], [0.05, 1, -0.05], [0, 0, -1], 0),
+    key(6.35, [0.55, 3.85, 4.2], [0.18, 1, -0.1], [0, 0, -1], 0), key(6.75, [-0.35, 3.8, 4.1], [-0.2, 1, -0.15], [0.2, 0, -1], 0), key(7.15, [0.35, 3.75, 3.9], [0.2, 1, -0.2], [-0.2, 0, -1], 0), key(7.6, [-0.2, 3.8, 3.6], [-0.1, 1, 0], [0, 0, -1], 0),
+    key(8.05, [-1.5, 0.55, 2.8], [-1, 0, 0], ...FLAT, 0), key(8.16, [-1.5, 0.9, 2.8], [-1, 0.08, 0], ...FLAT, 0), key(8.3, [-1.5, 0.55, 2.8], [-1, 0, 0], ...FLAT, 0),
+  ],
+  events: [[0.42, 'swing'], [0.58, 'hit'], [0.98, 'slam'], [1.48, 'grab'], ...[3.35, 3.88, 4.4, 4.93].map((t) => [t, 'gulp']), [5.6, 'swing'], ...[5.95, 6.45, 6.95, 7.4].map((t) => [t, 'fizz']), [8.05, 'slam']],
+};
+const KILLS = { claws: CLAWS, fists: BLAST, potion: POTION }; // 스킨의 kill → 전용 킬 모션
 export const killFilm = (look) => KILLS[SKINS[look.skin]?.kill] ?? KILL;
 
 // 마피아 역할 모션 (사용자가 영상으로 보여 준 동작): 붙잡은 사람을 찌름 → 머리 위로 들어 왼쪽으로 던짐 → 걸어 나옴 → 옆으로 돌아서며 칼을 화면에 겨눔
@@ -382,6 +432,7 @@ export class Kill {
     d.root.quaternion.copy(q);
     d.root.position.copy(n).addScaledVector(new THREE.Vector3(0, 4, 0).applyQuaternion(q), -1);
     this.limbs(d, q, limp, flee, t);
+    film.victim?.(d, t, this.killer);
     if (film.tear) this.tear(t);
     events(n);
   }

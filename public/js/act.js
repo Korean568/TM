@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ACTS, HACK_RANGE, KILL_TIME, USE_RANGE } from 'shared/acts.js';
 import { terminals, exit, jail, clampHome } from 'shared/map.js';
 import { Character, drop } from './character.js';
-import { Kill, LYING, killFilm, layTorn } from './kill.js';
+import { Kill, LYING, killFilm, layTorn, poison } from './kill.js';
 import { sweep } from './world.js';
 import { makeProp } from './props.js';
 import { HEAL_STEPS, healStep } from './moves.js';
@@ -34,7 +34,7 @@ export class Act {
   reset() {
     this.role = null; this.acts = []; this.keys = {}; this.mates = new Map(); this.me = { ...HP_NONE }; this.meAt = 0;
     this.w = { bodies: [], guns: [], kits: [], hack: terminals.map(() => 0), open: false };
-    this.stat = new Map(); this.deadInfo = null; this.torn = new Set(); // torn: Cruel의 킬 모션에 당한 사람
+    this.stat = new Map(); this.deadInfo = null; this.torn = new Set(); this.sick = new Set(); // 조각난 사람, 물약을 먹고 초록색이 된 사람
     $('#acts').replaceChildren();
     this.syncWorld();
     for (const d of this.decoys) this.removeChar(d); this.decoys = [];
@@ -220,11 +220,13 @@ export class Act {
     sync(this.bodies, this.w.bodies, (o) => { // 쓰러진 사람
       const p = this.state?.players.find((q) => q.id === o.pid), c = new Character(this.scene, p?.look ?? { skin: 0 });
       c.animate(0.016);
-      if (this.torn.has(o.pid) || this.kills.some((k) => k.victimId === o.pid && k.torn)) { this.torn.add(o.pid); layTorn(c); }
+      this.kills.forEach((k) => { if (k.victimId === o.pid) this.leave(k); });
+      const sick = this.sick.has(o.pid);
+      if (this.torn.has(o.pid)) layTorn(c); if (sick) poison(c, 1);
       for (const k in LYING) c[k].rotation.set(...LYING[k]);
       c.root.rotation.set(0, o.pos[3], 0); c.body.rotation.x = -Math.PI / 2; c.body.position.set(0, 0.55, 2.5);
       c.root.position.set(o.pos[0], o.pos[1], o.pos[2]);
-      const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 20), new THREE.MeshLambertMaterial({ color: '#7a0f17', transparent: true, opacity: 0.85 }));
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 20), new THREE.MeshLambertMaterial({ color: sick ? '#3c9a45' : '#7a0f17', transparent: true, opacity: 0.85 }));
       pool.rotation.x = -Math.PI / 2; pool.position.y = 0.12; pool.scale.setScalar(0.01); c.root.add(pool); c.pool = pool;
       return c;
     });
@@ -247,6 +249,7 @@ export class Act {
       this.bits.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * spread, up * (0.3 + Math.random()), (Math.random() - 0.5) * spread), t: 0, life: life * (0.7 + Math.random() * 0.6), g: 20 });
     }
   }
+  leave(k) { if (k.torn) this.torn.add(k.victimId); if (k.film.sick) this.sick.add(k.victimId); } // 시체에 남는 흔적
   splash(p, ry) { this.burst({ x: p.x + Math.sin(ry) * 3.2, y: p.y, z: p.z + Math.cos(ry) * 3.2 }, '#4be37a', 12, { y: 3.4, up: 5, spread: 7, size: 0.32, life: 0.5 }); } // 비커의 약이 튐
   poof(pos) { this.burst(pos, '#dfe5f2', 16, { up: 4, spread: 12, size: 1.1, life: 0.55 }); sound.poof(); }
   line(a, b) {
@@ -286,15 +289,15 @@ export class Act {
         const p = mine ? this.controls.pos : v?.root.position, from = p && [p.x, p.y, p.z, v?.root.rotation.y ?? 0];
         this.kills.push(new Kill(this.scene, c, m.to, v?.look ?? { skin: 0 }, from, m.dur, (what, at) => {
           const d = Math.max(0, 1 - near2(this.controls.pos, at) / 75), say = (f) => { if (d > 0.03) sound.at(d, f); };
-          if (what === 'hit' || what === 'rip') { this.burst({ x: at.x, y: at.y - (what === 'rip' ? 0 : 1.5), z: at.z }, '#e03131', what === 'rip' ? 26 : 14, { y: 0 }); if (c.hold === 'beaker') this.burst({ x: at.x, y: at.y - 0.6, z: at.z }, '#4be37a', 14, { y: 0, size: 0.36 }); say(sound.hit); if (what === 'rip') say(sound.crack); } else if (what === 'boom') {
+          if (what === 'hit' || what === 'rip') { this.burst({ x: at.x, y: at.y - (what === 'rip' ? 0 : 1.5), z: at.z }, '#e03131', what === 'rip' ? 26 : 14, { y: 0 }); say(sound.hit); if (what === 'rip') say(sound.crack); } else if (what === 'boom') {
             for (const color of ['#ff2b2b', '#ff8a5c', '#1a0a0c']) this.burst({ x: at.x, y: 1, z: at.z }, color, 16, { y: 0, up: 16, spread: 26, size: 0.6, life: 0.9 });
             say(sound.boom); $('#blast').animate([{ opacity: 0.5 * d }, { opacity: 0 }], 800);
-          } else if (what === 'beep') say(sound.click); else if (what === 'slam') { this.burst({ x: at.x, y: 0.2, z: at.z }, '#c9ced9', 12, { y: 0, up: 5, spread: 12, life: 0.45 }); say(sound.punch); } else say(sound.swing);
+          } else if (what === 'beep') say(sound.click); else if (what === 'gulp') { this.burst({ x: at.x, y: at.y + 0.4, z: at.z }, '#4be37a', 5, { y: 0, up: 3, spread: 4, size: 0.2, life: 0.4 }); say(sound.gulp); } else if (what === 'fizz') { this.burst({ x: at.x, y: at.y + 0.6, z: at.z }, '#6dff95', 9, { y: 0, up: 7, spread: 4, size: 0.26, life: 0.6 }); say(sound.fizz); } else if (what === 'slam') { this.burst({ x: at.x, y: 0.2, z: at.z }, '#c9ced9', 12, { y: 0, up: 5, spread: 12, life: 0.45 }); say(sound.punch); } else say(sound.swing);
         }, film));
         if (v) v.hidden = true;
         break;
       }
-      case 'killend': this.kills = this.kills.filter((k) => { if (k.killer !== c) return true; if (k.torn) this.torn.add(k.victimId); k.end(); return false; }); this.dress(); break;
+      case 'killend': this.kills = this.kills.filter((k) => { if (k.killer !== c) return true; this.leave(k); k.end(); return false; }); this.dress(); break;
       case 'poof': this.poof(m.pos ? { x: m.pos[0], y: m.pos[1], z: m.pos[2] } : pos); break;
       case 'clone': { // 분신은 앞으로 달려가고 본체는 투명해짐
         const p = g.state.players.find((q) => q.id === m.id), d = this.makeChar({ ...p, name: c.nameTag.textContent, look: c.look });
@@ -324,7 +327,7 @@ export class Act {
     // 킬 모션. 서버가 시체를 보내 주면 그 자리의 모형을 치움
     for (const k of this.kills) k.update();
     const over = this.kills.filter((k) => k.over && (k.t > KILL_TIME + 0.8 || this.w.bodies.some((b) => b.pid === k.victimId)));
-    if (over.length) { this.kills = this.kills.filter((k) => !over.includes(k)); over.forEach((k) => { if (k.torn) this.torn.add(k.victimId); k.end(); }); this.dress(); }
+    if (over.length) { this.kills = this.kills.filter((k) => !over.includes(k)); over.forEach((k) => { this.leave(k); k.end(); }); this.dress(); }
     c.frozen = this.kills.some((k) => !k.over && (k.killer.id === mine.id || k.victimId === mine.id)) || this.left(me.stun) > 0;
     if (this.left(me.stun)) c.dash = c.emote = 0;
     if (this.kills.some((k) => k.victimId === mine.id)) this.getGame().chars.get(mine.id).root.visible = false;
