@@ -31,6 +31,19 @@ const got = (q, t) => q.ws.log.filter((m) => m.t === t);
 const run = (r, sec) => { const real = Date.now; let now = real(); try { Date.now = () => now; for (let i = 0; i < sec * 20; i++) { now += 50; r.fight.tick(0.05, now); } } finally { Date.now = real; } };
 const rest = (q) => { q.cd = {}; };
 
+test('해킹 기계는 15대, 시작할 때 경찰은 1명이다', () => { assert.equal(terminals.length, 15); assert.equal(ROLES.police.count, 1); });
+
+test('모든 역할의 능력은 쓸 때만 손에 보이고 바로 사라진다', () => {
+  for (const role in ROLES) for (const a of ROLES[role].acts) {
+    const { r, f, p: [m, c] } = setup([role, 'citizen', 'mafia']);
+    at(m, 0, 40); at(c, 0, 45); c.hp = 50;
+    assert.equal(f.act(m, { a, to: a === 'knife' || a === 'gun' ? undefined : c.id }), true, `${role} ${a}`);
+    if (ACTS[a].hold) assert.equal(m.hold, ACTS[a].hold);
+    run(r, ACTS[a].chan ? ACTS[a].chan + 0.3 : 1);
+    assert.equal(m.hold, null, `${role} ${a}`); assert.equal(m.chan, null);
+  }
+});
+
 test('칼은 휘두를 때만 보이고 바로 사라진다', () => {
   const { r, f, p: [m, c] } = setup(['mafia', 'citizen']);
   at(m, 0, 40); at(c, 0, 70);

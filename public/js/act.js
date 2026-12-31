@@ -11,7 +11,7 @@ import { sound } from './sound.js';
 import { $, el, put, putNum } from './ui.js';
 
 const HP_NONE = { hp: 0, max: 100, cd: {}, charge: {}, fast: 0, slow: 0, cola: 0, inv: 0, mask: 0, block: 0, chan: null };
-const cube = new THREE.BoxGeometry(1, 1, 1);
+const cube = new THREE.BoxGeometry(1, 1, 1), shard = new THREE.IcosahedronGeometry(0.62, 1);
 const near2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Act {
@@ -24,10 +24,9 @@ export class Act {
     addEventListener('keydown', (e) => {
       if (!controls.enabled || e.repeat || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? '')) return;
       const a = e.code === 'KeyQ' ? this.weapon : this.acts.find((k) => `Key${this.keys[k]}` === e.code);
-      if (e.ctrlKey && (a || /^Key[FG]$/.test(e.code))) e.preventDefault(); // 컨트롤(시프트락)을 누른 채로 써도 브라우저 단축키가 되지 않게
+      if (e.ctrlKey && (a || e.code === 'KeyF')) e.preventDefault(); // 컨트롤(시프트락)을 누른 채로 써도 브라우저 단축키가 되지 않게
       if (a) this.use(a);
       if (e.code === 'KeyF') this.interact();
-      if (e.code === 'KeyG') net.send({ t: 'hold' }); // 무기 집어넣기
     });
     $('#use').addEventListener('pointerdown', (e) => { e.preventDefault(); this.interact(); });
   }
@@ -239,7 +238,7 @@ export class Act {
   // ── 효과 ──────────────────────────────────────────────
   burst(pos, color, n = 10, { up = 8, spread = 9, size = 0.5, life = 0.6, y = 3 } = {}) {
     for (let i = 0; i < n; i++) {
-      const m = new THREE.Mesh(cube, new THREE.MeshBasicMaterial({ color, transparent: true }));
+      const m = new THREE.Mesh(shard, new THREE.MeshBasicMaterial({ color, transparent: true }));
       m.position.set(pos.x, pos.y + y, pos.z); m.scale.setScalar(size * (0.6 + Math.random() * 0.8));
       this.scene.add(m);
       this.bits.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * spread, up * (0.3 + Math.random()), (Math.random() - 0.5) * spread), t: 0, life: life * (0.7 + Math.random() * 0.6), g: 20 });
@@ -379,7 +378,7 @@ export class Act {
     } else if (jailed && me.back) { text = 'You were arrested. Time until you revive:'; num = `${Math.ceil(this.left(me.back) / 1000)}s`; }
     else if (jailed) text = 'You were arrested. You face a vote in the morning';
     else if (s.phase === 'night') text = this.isMafia ? 'Choose who dies tonight' : 'Your door is locked. You are healing';
-    else if (s.phase === 'day') { text = this.isMafia ? 'Kill the whole Civilian team. Hacked:' : this.w.open ? 'Get out through the south exit!' : 'Hack the machines'; if (this.isMafia || !this.w.open) num = `${done}/5`; }
+    else if (s.phase === 'day') { text = this.isMafia ? 'Kill the whole Civilian team. Hacked:' : this.w.open ? 'Get out through the south exit!' : 'Hack the machines'; if (this.isMafia || !this.w.open) num = `${done}/${terminals.length}`; }
     if (this.left(me.inv)) { text = 'Invisible'; num = `${Math.ceil(this.left(me.inv) / 1000)}s`; }
     else if (this.left(me.mask)) { text = 'Disguised'; num = `${Math.ceil(this.left(me.mask) / 1000)}s`; }
     putNum(goal, text, num);
@@ -390,7 +389,10 @@ export class Act {
   markers(on) {
     const s = this.state, list = [];
     if (on && s.phase === 'day') {
-      if (!this.isMafia || this.out) terminals.forEach((t, i) => { if (this.w.hack[i] < 1) list.push([`t${i}`, t.x, 8, t.z, 'Hack', '']); });
+      if (!this.isMafia || this.out) { // 화면이 복잡하지 않게 가까운 기계 5대만
+        const p = this.controls.pos, far = (t) => Math.hypot(t.x - p.x, t.z - p.z);
+        terminals.map((t, i) => ({ ...t, i })).filter(({ i }) => this.w.hack[i] < 1).sort((a, b) => far(a) - far(b)).slice(0, 5).forEach((t) => list.push([`t${t.i}`, t.x, 8, t.z, 'Hack', '']));
+      }
       if (this.w.open) list.push(['exit', exit.x, 14, exit.z, 'Exit', 'go']);
       if (this.role?.key === 'citizen') for (const g of this.w.guns) list.push([g.id, g.pos[0], g.pos[1] + 5, g.pos[2], 'Gun', 'gun']);
       for (const b of this.w.bodies) if (b.found) list.push([b.id, b.pos[0], b.pos[1] + 4, b.pos[2], b.name, 'body']);

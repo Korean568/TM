@@ -17,7 +17,7 @@ document.body.classList.toggle('touch', touch);
 
 // 간판 글씨를 캔버스에 그리기 전에 글꼴을 먼저 불러옵니다.
 await Promise.race([
-  document.fonts.load('40px "Black Han Sans"', 'The Mafia House EXIT 1234567890'),
+  document.fonts.load('600 40px "Oswald Variable"', 'The Mafia House EXIT 1234567890'),
   new Promise((r) => setTimeout(r, 2500)),
 ]).catch(() => {});
 

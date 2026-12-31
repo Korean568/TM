@@ -19,11 +19,11 @@ export const ROLES = {
   killer: { name: 'Killer', team: 'Mafia', count: 1, hp: 200, color: '#5c0f14', acts: ['knife', 'dash', 'clone'], desc: 'Kill the Civilian team while posing as the Mafia. You come back if you die or get arrested by day. Only a vote can stop you.' },
   sheriff: { name: 'Sheriff', team: 'Civilian', count: 1, hp: 100, color: '#e8a200', acts: ['gun', 'punch', 'call'], desc: 'Take down the Mafia team with your gun. The Killer comes back. Shoot a Civilian teammate and you die too.' },
   medic: { name: 'Medic', team: 'Civilian', count: 1, hp: 100, color: '#2f9e44', acts: ['heal', 'kit', 'scissors'], desc: 'Bandage hurt players next to you, and throw out 5 medkits.' },
-  police: { name: 'Police', team: 'Civilian', count: 3, hp: 100, color: '#1c7ed6', acts: ['baton', 'arrest', 'whistle', 'call'], desc: 'Arrest the Mafia and bring them to the vote. If someone you wrongly arrested is voted out, you die too.' },
+  police: { name: 'Police', team: 'Civilian', count: 1, hp: 100, color: '#1c7ed6', acts: ['baton', 'arrest', 'whistle', 'call'], desc: 'Arrest the Mafia and bring them to the vote. If someone you wrongly arrested is voted out, you die too.' },
   soldier: { name: 'Soldier', team: 'Civilian', count: 1, hp: 100, color: '#5c7a29', acts: ['punch', 'block'], cd: { punch: 10 }, desc: 'Army soldier. Block a knife and your Punch is ready again at once. You cannot block a Dash.' },
   mp: { name: 'MP', team: 'Civilian', count: 1, hp: 100, color: '#364fc7', acts: ['punch', 'arrest', 'call'], desc: 'Army military police. Slow someone with a Punch, then arrest them. If someone you wrongly arrested is voted out, you die too.' },
   hero: { name: 'Hero', team: 'Civilian', count: 0, hp: 100, color: '#f76707', acts: ['gun', 'cola', 'energy'], desc: "You took over the Sheriff's gun. Shoot a Civilian teammate and you die too." },
-  citizen: { name: 'Citizen', team: 'Civilian', count: 0, hp: 100, color: '#868e96', acts: ['cola', 'energy'], desc: 'You have no weapon, so run. Hack 5 machines to open the exit. If the Sheriff dies, pick up the gun to become the Hero.' },
+  citizen: { name: 'Citizen', team: 'Civilian', count: 0, hp: 100, color: '#868e96', acts: ['cola', 'energy'], desc: 'You have no weapon, so run. Hack all 15 machines to open the exit. If the Sheriff dies, pick up the gun to become the Hero.' },
 };
 export const isMafia = (role) => ROLES[role]?.team === 'Mafia';
 

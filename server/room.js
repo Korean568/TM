@@ -1,7 +1,7 @@
 // 방 하나. 인터넷 서버(worker.js)와 이 컴퓨터 서버(index.js)가 똑같이 이 파일을 씁니다.
 import * as rules from './rules.js';
 import { cleanLook, randomLook } from '../shared/avatar.js';
-import { HALF, houses, jail, plazaSpot } from '../shared/map.js';
+import { HALF, houses, jail, plazaSpot, terminals } from '../shared/map.js';
 import { VER } from '../shared/net.js';
 import { mask } from './words.js';
 import { Fight } from './fight.js';
@@ -11,7 +11,7 @@ const TICK = 50; // 움직임을 모아서 보내는 간격. 그 사이에 움�
 const IDLE = 40000; // 이만큼 아무 신호가 없으면 끊긴 것으로 봄 (화면은 5초마다 신호를 보냄)
 const GRACE = 6000; // 연결이 끊긴 사람을 대기실에서 내보내거나 방장을 넘기기까지의 시간
 const EMPTY_GRACE = 60000; // 아무도 없는 방을 지우기까지의 시간
-const BOT_NAMES = ['Blocky', 'Brick', 'Stud', 'Tofu', 'Sugar', 'Cube', 'Toast', 'Domino', 'Pixel', 'Crate', 'Eraser', 'Dice', 'Acorn', 'Potato', 'Button', 'Cookie', 'Cloudy', 'Jelly', 'Dumpling', 'Walnut'];
+const BOT_NAMES = ['Vinnie', 'Rocco', 'Sal', 'Tony', 'Frankie', 'Lucky', 'Gino', 'Carlo', 'Enzo', 'Dino', 'Marco', 'Nico', 'Stella', 'Rosa', 'Bella', 'Gloria', 'Ruby', 'Vera', 'Mabel', 'Dolly'];
 
 const clean = (s, max) => mask(String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, '')).trim().slice(0, max);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -231,7 +231,7 @@ export class Room {
     this.endsAt = Date.now() + this.total;
     this.fight.enter(name);
     if (def.gather) this.gather(def.gather);
-    if (name === 'day') this.announce(`Day ${this.day}`, this.fight.open ? 'The exit is open' : 'Hack all 5 machines to open the exit');
+    if (name === 'day') this.announce(`Day ${this.day}`, this.fight.open ? 'The exit is open' : `Hack all ${terminals.length} machines to open the exit`);
     if (name === 'night') this.announce('It is night', 'Doors lock and everyone heals');
     if (name === 'end') this.announce(`${this.fight.winner?.team ?? ''} team wins`, this.fight.winner?.why ?? '');
     for (const p of this.list()) if (p.bot) { p.brain.voteAt = Date.now() + this.total * (0.1 + Math.random() * 0.3); p.brain.path = p.brain.goal = null; }
@@ -292,7 +292,6 @@ export class Room {
       case 'act': return this.fight.act(p, m);
       case 'use': return this.fight.use(p, m);
       case 'stop-use': return p.until && this.fight.stop(p);
-      case 'hold': return this.fight.can(p) && this.fight.draw(p, null);
       case 'leave': p.ws?.close(1000, 'bye'); return this.remove(p);
       case 'start': return isHost && this.start();
       case 'skip': return isHost && this.endPhase();

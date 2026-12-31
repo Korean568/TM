@@ -12,6 +12,7 @@ await Promise.all([
   copy('shared', 'shared'),
   ...['three.module.js', 'three.core.js'].map((f) => copy(`node_modules/three/build/${f}`, `vendor/three/${f}`)),
   copy('node_modules/three/LICENSE', 'vendor/three/LICENSE'),
-  ...['400.css', 'files', 'LICENSE'].map((f) => copy(`node_modules/@fontsource/black-han-sans/${f}`, `vendor/title-font/${f}`)),
+  ...['400.css', 'files', 'LICENSE'].flatMap((f) => [copy(`node_modules/@fontsource/limelight/${f}`, `vendor/title-font/${f}`), copy(`node_modules/@fontsource/song-myung/${f}`, `vendor/title-font-ko/${f}`)]),
+  ...['wght.css', 'files', 'LICENSE'].map((f) => copy(`node_modules/@fontsource-variable/oswald/${f}`, `vendor/head-font/${f}`)),
   ...['wght.css', 'files', 'LICENSE'].map((f) => copy(`node_modules/@fontsource-variable/noto-sans-kr/${f}`, `vendor/body-font/${f}`)),
 ]);

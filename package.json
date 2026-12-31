@@ -13,7 +13,9 @@
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-kr": "^6.0.1",
-    "@fontsource/black-han-sans": "^6.0.1",
+    "@fontsource-variable/oswald": "^6.0.2",
+    "@fontsource/limelight": "^6.0.0",
+    "@fontsource/song-myung": "^6.0.1",
     "three": "^0.188.0",
     "ws": "^8.23.4"
   }

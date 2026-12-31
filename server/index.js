@@ -17,7 +17,9 @@ const SPEED = Number(process.env.GAME_SPEED) || 1;
 const MOUNTS = [
   ['/shared/', 'shared'],
   ['/vendor/three/', 'node_modules/three/build'],
-  ['/vendor/title-font/', 'node_modules/@fontsource/black-han-sans'],
+  ['/vendor/title-font/', 'node_modules/@fontsource/limelight'],
+  ['/vendor/title-font-ko/', 'node_modules/@fontsource/song-myung'],
+  ['/vendor/head-font/', 'node_modules/@fontsource-variable/oswald'],
   ['/vendor/body-font/', 'node_modules/@fontsource-variable/noto-sans-kr'],
   ['/', 'public'],
 ];

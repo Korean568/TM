@@ -16,7 +16,7 @@ let base, fast; // fast = 시간이 훨씬 빨리 가는 서버
 function launch(speed, port) {
   const env = { ...process.env, PORT: '0', GAME_SPEED: String(speed) };
   const proc = CLOUD
-    ? spawn(`npx --no-install wrangler dev --port ${port} --inspector-port ${port + 1000} --var GAME_SPEED:${speed}`, { env, shell: true })
+    ? spawn(`npx --no-install wrangler dev --port ${port} --inspector-port ${port + 1000} --persist-to .wrangler/test-${port} --var GAME_SPEED:${speed}`, { env, shell: true })
     : spawn(process.execPath, ['server/index.js'], { env });
   procs.push(proc);
   return new Promise((ok, no) => {
@@ -93,7 +93,7 @@ test('15명이 접속해서 투표하고, 탈락한 사람은 유령이 된다',
   await a.wait((m) => m.t === 'state' && m.phase === 'night');
   const roleOf = (c) => c.log.find((m) => m.t === 'role');
   const maf = all.filter((c) => roleOf(c).role.team === 'Mafia'), civ = all.filter((c) => roleOf(c).role.team === 'Civilian');
-  assert.deepEqual(all.map((c) => roleOf(c).key).sort(), ['citizen', 'citizen', 'citizen', 'citizen', 'citizen', 'killer', 'mafia', 'medic', 'mp', 'police', 'police', 'police', 'sheriff', 'soldier', 'spy'], '15명일 때 역할');
+  assert.deepEqual(all.map((c) => roleOf(c).key).sort(), ['citizen', 'citizen', 'citizen', 'citizen', 'citizen', 'citizen', 'citizen', 'killer', 'mafia', 'medic', 'mp', 'police', 'sheriff', 'soldier', 'spy'], '15명일 때 역할');
   assert.ok(maf.every((c) => roleOf(c).mates.length === 2) && civ.every((c) => !roleOf(c).mates.length), '마피아끼리만 서로 안다');
   assert.ok(all.every((c) => c.log.filter((m) => m.t === 'role').length === 1), '역할은 본인 것만 받는다');
   assert.ok(all.every((c) => c.state.players.every((p) => !p.role)), '남의 역할은 보이지 않는다');

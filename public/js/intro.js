@@ -17,22 +17,24 @@ const SHOWS = {
   citizen: { every: 3.2, do: [[0, 'cola', 'drink'], [1.6, 'energy', 'drink']] },
 };
 
+const SPARK = new THREE.IcosahedronGeometry(0.42, 0); // 튀는 불티
+
 export class Intro {
   constructor() {
     this.on = false;
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
     const s = (this.scene = new THREE.Scene());
-    s.background = new THREE.Color('#05060b');
-    s.fog = new THREE.Fog('#05060b', 24, 52);
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 40), new THREE.MeshLambertMaterial({ color: '#3a3f52' }));
+    s.background = new THREE.Color('#070605');
+    s.fog = new THREE.Fog('#070605', 24, 52);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 40), new THREE.MeshLambertMaterial({ color: '#3b3632' }));
     floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
-    this.disc = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 5.6, 0.3, 40), new THREE.MeshLambertMaterial({ color: '#565d78' }));
+    this.disc = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 5.6, 0.3, 40), new THREE.MeshLambertMaterial({ color: '#5e5349' }));
     this.disc.position.y = 0.15; this.disc.receiveShadow = true;
     this.back = new THREE.SpotLight('#ffffff', 900, 60, 0.6, 0.6, 1.6); // 뒤에서 비추는 조명 (그림자만 보임)
     this.back.position.set(0, 15, -15); this.back.castShadow = true; this.back.shadow.mapSize.setScalar(1024);
     this.front = new THREE.SpotLight('#fff4e0', 0, 70, 0.6, 0.7, 1.4);
     this.front.position.set(5, 13, 18); this.front.target.position.set(0, 3, 0);
-    this.fill = new THREE.HemisphereLight('#aab4ff', '#22263a', 0.12);
+    this.fill = new THREE.HemisphereLight('#c8c0d0', '#2a2420', 0.12);
     this.flash = new THREE.PointLight('#ffd43b', 0, 30, 1.5); this.flash.position.set(-1.5, 4.5, 5);
     this.rays = new THREE.Group(); this.rays.position.set(0, 5, -9);
     this.rayMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, fog: false });
@@ -51,7 +53,7 @@ export class Intro {
     this.stop();
     const evil = role.team === 'Mafia';
     Object.assign(this, { on: true, at: performance.now(), t: 0, stage: 0, role, look, step: 0, cycle: -1, show: SHOWS[role.key] ?? SHOWS.citizen });
-    this.tint = new THREE.Color(evil ? '#e03131' : '#3b8beb');
+    this.tint = new THREE.Color(evil ? '#c22a30' : '#d39a3c');
     this.rayMat.color.copy(this.tint); this.rayMat.opacity = 0;
     this.me = new Character(this.scene, look);
     this.me.place([0, 0, -13, 0]);
@@ -62,7 +64,7 @@ export class Intro {
       return c;
     });
     const box = $('#intro');
-    box.style.setProperty('--role', evil ? '#ff5a5a' : '#6db8ff');
+    box.style.setProperty('--role', evil ? '#e0484c' : '#e2bb62');
     $('#intro-team').textContent = `${role.team} team`;
     $('#intro-name').textContent = role.name;
     $('#intro-desc').textContent = role.desc;
@@ -96,7 +98,7 @@ export class Intro {
   }
 
   burst() {
-    const g = new THREE.BoxGeometry(1, 1, 1);
+    const g = SPARK;
     for (let i = 0; i < 44; i++) {
       const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: i % 3 ? this.tint : '#ffffff', fog: false }));
       const a = Math.random() * 6.283, v = 6 + Math.random() * 13;
@@ -114,7 +116,7 @@ export class Intro {
     if (noise) sound.at(0.8, sound[noise]);
   }
   burstSmall(color = '#dfe5f2', at = null, n = 16, size = 0.5) {
-    const g = new THREE.BoxGeometry(1, 1, 1);
+    const g = SPARK;
     for (let i = 0; i < n; i++) {
       const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color }));
       m.position.set((Math.random() - 0.5) * 3, 1 + Math.random() * 4, (Math.random() - 0.5) * 2); m.scale.setScalar(size * (1 + Math.random() * 1.2));

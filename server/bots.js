@@ -9,7 +9,7 @@ const dist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 const eye = (p) => [p.pos[0], p.pos[1] + 3, p.pos[2]];
 const LINES = ['Someone has a knife!', 'Watch out near the clock tower', 'It is not me', 'I am going to hack', 'Stay together', 'I just heard something'];
 
-const spots = [[0, 14], [14, 0], [-14, 0], [0, -14], [0, 60], [60, 0], [-60, 0], [0, -60], ...terminals.map((t) => [t.x + 4, t.z + 4])];
+const spots = [[0, 14], [14, 0], [-14, 0], [0, -14], [60, 0], [0, -60], ...terminals.map((t) => [t.x + 4, t.z + 4])];
 
 export const newBrain = () => ({ wait: 0.5 + Math.random() * 3, path: null, goal: null, think: 0, talk: 15 + Math.random() * 40, react: 0, tired: 0, brave: Math.random() });
 
@@ -79,7 +79,7 @@ function decide(room, f, p, b, now) {
     if (now > (b.hunt ?? 0) + 12000) b.hunt = now + 6000 + Math.random() * 7000;
     const prey = now < b.hunt ? near(others.filter((q) => !f.mafia(q)), 9) : near(others.filter((q) => !f.mafia(q)), 45);
     if (p.role === 'spy' && !p.mask && prey && Math.random() < 0.1) act('disguise');
-    if (!prey) { if (p.hold && Math.random() < 0.3) f.draw(p, null); return roam(); }
+    if (!prey) return roam();
     const d = dist(p.pos, prey.pos);
     if (d < 6) { b.path = null; if (now > b.react) { b.react = now + 450 + Math.random() * 800; act('knife', prey); } return; }
     if (d < 16 && p.role !== 'spy' && Math.random() < 0.12) { act('dash', prey); return go(p, b, prey.pos[0], prey.pos[2], true); }

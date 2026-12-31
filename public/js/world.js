@@ -1,47 +1,13 @@
-// 마을 그리기: 블록, 하늘, 낮밤 조명
+// 마을 그리기: 건물, 하늘, 낮밤 조명
 import * as THREE from 'three';
 import { boxes, patches, houses, lamps, graves, clocks, colliders, terminals, exit, HALF } from 'shared/map.js';
+import { TILE, textures, litWindows, softDot, cloudPuff } from './textures.js';
 
 const SKY = {
-  day: { top: '#2f8df5', low: '#cdeaff', sun: '#fff2d8', sunI: 2.9, hemi: 1.7, hemiSky: '#e6f3ff', hemiLow: '#8fae7c', near: 90, far: 330, glow: 0.25, stars: 0 },
-  dusk: { top: '#3c3a8c', low: '#ff9f6b', sun: '#ffae6e', sunI: 2.3, hemi: 1.15, hemiSky: '#c9b8ff', hemiLow: '#7d6a63', near: 70, far: 290, glow: 0.9, stars: 0.25 },
-  night: { top: '#050817', low: '#1d2a5c', sun: '#9db4ff', sunI: 0.75, hemi: 0.5, hemiSky: '#6f86d6', hemiLow: '#26304a', near: 35, far: 200, glow: 1, stars: 1 },
+  day: { top: '#6f93ad', low: '#dcd6c8', sun: '#ffe9c4', sunI: 2.7, hemi: 1.45, hemiSky: '#dbe4ea', hemiLow: '#8a7d68', near: 80, far: 330, glow: 0.25, stars: 0 },
+  dusk: { top: '#2f3350', low: '#d98a55', sun: '#ffa564', sunI: 2.2, hemi: 1.1, hemiSky: '#b9aecb', hemiLow: '#6e5a4c', near: 60, far: 300, glow: 0.9, stars: 0.25 },
+  night: { top: '#060810', low: '#1e2636', sun: '#a9bce0', sunI: 0.8, hemi: 0.5, hemiSky: '#7487b0', hemiLow: '#2b2a30', near: 35, far: 210, glow: 1, stars: 1 },
 };
-
-function canvasTexture(size, draw) {
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  draw(c.getContext('2d'), size);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
-
-const textures = {
-  stud: () => canvasTexture(128, (g, s) => {
-    g.fillStyle = '#f4f4f4'; g.fillRect(0, 0, s, s);
-    const r = s * 0.29, c = s / 2;
-    g.fillStyle = '#c4c4c4'; g.beginPath(); g.arc(c + 4, c + 6, r, 0, 7); g.fill();
-    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(c, c, r, 0, 7); g.fill();
-    g.strokeStyle = '#dcdcdc'; g.lineWidth = 3; g.stroke();
-  }),
-  plank: () => canvasTexture(128, (g, s) => {
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, s, s);
-    g.fillStyle = '#cfcfcf'; g.fillRect(0, s - 7, s, 7);
-    g.fillStyle = '#ececec'; g.fillRect(0, s - 18, s, 11);
-  }),
-  brick: () => canvasTexture(128, (g, s) => {
-    g.fillStyle = '#c9c4be'; g.fillRect(0, 0, s, s);
-    const h = s / 4;
-    for (let y = 0; y < 4; y++) for (let x = -1; x < 2; x++) {
-      g.fillStyle = (x + y) % 2 ? '#ffffff' : '#efefef';
-      g.fillRect((x + 1) * s / 2 + (y % 2) * s / 4 + 3, y * h + 3, s / 2 - 6, h - 6);
-    }
-  }),
-};
-const TILE = { stud: 2, plank: 1.6, brick: 4, plain: 1, glow: 1 };
 
 const FACES = [ // 법선, 가로축, 세로축
   [[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
@@ -49,22 +15,62 @@ const FACES = [ // 법선, 가로축, 세로축
   [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]],
 ];
 
+// 상자가 아닌 모양들. 모두 가로세로 1, 높이 0~1 안에 들어가는 크기입니다.
+const lumpy = (detail, amount, flat) => {
+  const g = new THREE.IcosahedronGeometry(0.5, detail), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + amount * (Math.sin(x * 11 + y * 7) + Math.sin(z * 12 - y * 9) + Math.sin(x * 8 - z * 10)) / 3;
+    p.setXYZ(i, x * k, y * k, z * k);
+  }
+  if (flat) g.computeVertexNormals();
+  return g.translate(0, 0.5, 0);
+};
+const gable = (() => { // 용마루가 x축을 따라가는 박공지붕
+  const a = [-0.5, 0, 0.5], b = [0.5, 0, 0.5], c = [0.5, 0, -0.5], d = [-0.5, 0, -0.5], e = [-0.5, 1, 0], f = [0.5, 1, 0];
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([a, b, f, a, f, e, c, d, e, c, e, f, d, a, e, b, c, f, d, c, b, d, b, a].flat(), 3));
+  g.computeVertexNormals();
+  return g;
+})();
+const solidOf = (g) => (g.index ? g.toNonIndexed() : g);
+const pyramid = solidOf(new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0)); pyramid.computeVertexNormals();
+const SHAPES = { cyl: solidOf(new THREE.CylinderGeometry(0.5, 0.5, 1, 14).translate(0, 0.5, 0)), ball: lumpy(2, 0.16), far: lumpy(1, 0.16), rock: lumpy(1, 0.2, true), gable, pyramid };
+
+function addShape(b, tex, pos, nor, uv, col, idx) {
+  const g = SHAPES[b.shape], P = g.attributes.position, N = g.attributes.normal, start = pos.length / 3, turn = b.axis === 'z', T = TILE[tex];
+  const w = turn ? b.d : b.w, d = turn ? b.w : b.d, main = new THREE.Color(b.color), end = new THREE.Color(b.end ?? b.color), n = new THREE.Vector3(), face = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i) * w, y = P.getY(i) * b.h, z = P.getZ(i) * d;
+    n.set(N.getX(i) / w, N.getY(i) / b.h, N.getZ(i) / d).normalize();
+    // 무늬가 늘어나지 않게 삼각형마다 한 방향을 고름
+    if (i % 3 === 0) { face.set(0, 0, 0); for (let k = i; k < i + 3; k++) { face.x += N.getX(k) / w; face.y += N.getY(k) / b.h; face.z += N.getZ(k) / d; } face.normalize(); }
+    const ax = Math.abs(face.x), ay = Math.abs(face.y), az = Math.abs(face.z), c = ax > 0.9 ? end : main;
+    // 지붕은 경사를 따라, 나머지는 보이는 쪽에서 질감을 입힘
+    if (b.shape === 'gable') uv.push(...(ax > 0.9 ? [z / T, y / T] : [x / T, (Math.sign(n.z) * -z + y) * 0.72 / T]));
+    else if (b.shape === 'pyramid') uv.push((ax > az ? z : x) / T, y / T);
+    else uv.push(...(ay > ax && ay > az ? [(b.x + x) / T, (b.z + z) / T] : ax > az ? [(b.z + z) / T, (b.y + y) / T] : [(b.x + x) / T, (b.y + y) / T]));
+    const [px, pz, nx, nz] = turn ? [z, -x, n.z, -n.x] : [x, z, n.x, n.z];
+    pos.push(b.x + px, b.y + y, b.z + pz); nor.push(nx, n.y, nz);
+    const shade = tex === 'leaf' ? 0.62 + 0.5 * P.getY(i) : 1; // 나뭇잎은 아래쪽이 어두움
+    col.push(c.r * shade, c.g * shade, c.b * shade); idx.push(start + i);
+  }
+}
+
 // 같은 재질의 블록을 하나의 메시로 합쳐서 그리기 호출을 줄입니다.
 function mergeBoxes(list, tex) {
   const pos = [], nor = [], uv = [], col = [], idx = [];
   const color = new THREE.Color();
   for (const b of list) {
+    if (b.shape) { addShape(b, tex, pos, nor, uv, col, idx); continue; }
     color.set(b.color);
     const c = [b.x, b.y + b.h / 2, b.z], s = [b.w / 2, b.h / 2, b.d / 2];
     for (const [n, u, v] of FACES) {
       if (n[1] === -1 && b.y <= 0) continue;
       const start = pos.length / 3;
-      const flat = tex === 'stud' && n[1] !== 1; // 돌기는 윗면에만
       for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
         const p = [0, 1, 2].map((i) => c[i] + (n[i] + u[i] * su + v[i] * sv) * s[i]);
         pos.push(...p); nor.push(...n); col.push(color.r, color.g, color.b);
         const dot = (a) => (p[0] * a[0] + p[1] * a[1] + p[2] * a[2]) / TILE[tex];
-        if (flat) uv.push(0.02, 0.02); else uv.push(dot(u), dot(v));
+        uv.push(dot(u), dot(v));
       }
       idx.push(start, start + 1, start + 2, start, start + 2, start + 3);
     }
@@ -98,18 +104,24 @@ export class World {
     const maps = Object.fromEntries(Object.entries(textures).map(([k, f]) => [k, f()]));
     this.glow = new THREE.MeshBasicMaterial({ vertexColors: true });
     const groups = {};
-    for (const b of boxes) (groups[b.tex] ??= []).push(b);
+    for (const b of boxes) if (!b.hide) (groups[b.shape === 'far' ? 'far' : b.tex] ??= []).push(b); // 먼 나무는 그림자가 없어서 따로
     patches.forEach((p, i) => (groups[p.tex] ??= []).push({ ...p, y: 0, h: 0.03 + i * 0.012, flat: true }));
-    for (const [tex, list] of Object.entries(groups)) {
+    for (const [name, list] of Object.entries(groups)) {
+      const far = name === 'far', tex = far ? 'leaf' : name;
       const mat = tex === 'glow' ? this.glow : new THREE.MeshLambertMaterial({ vertexColors: true, map: maps[tex] ?? null });
       const mesh = new THREE.Mesh(mergeBoxes(list, tex), mat);
-      mesh.castShadow = tex !== 'glow';
+      mesh.castShadow = !far && tex !== 'glow' && tex !== 'facade';
       mesh.receiveShadow = true;
       scene.add(mesh);
+      if (tex === 'water') this.water = maps.water;
+      if (tex === 'facade') { // 밤에 켜지는 먼 빌딩의 창문
+        this.cityMat = new THREE.MeshBasicMaterial({ map: litWindows(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+        scene.add(new THREE.Mesh(mesh.geometry, this.cityMat));
+      }
     }
-    const groundMap = maps.stud.clone();
-    groundMap.repeat.set(400, 400);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshLambertMaterial({ color: '#69b64f', map: groundMap }));
+    const groundMap = maps.grass.clone();
+    groundMap.repeat.set(800 / TILE.grass, 800 / TILE.grass);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshLambertMaterial({ color: '#6b7048', map: groundMap }));
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     ground.renderOrder = 1;
@@ -129,11 +141,7 @@ export class World {
     this.fire.position.set(0, 4.5, 0);
     scene.add(this.fire);
     // 가로등: 점광원은 내장 그래픽에서 너무 느려서, 바닥에 빛 무늬를 깔고 전등 둘레에 빛무리를 그립니다.
-    const halo = canvasTexture(128, (g, s) => {
-      const grad = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-      grad.addColorStop(0, 'rgba(255,212,138,1)'); grad.addColorStop(0.35, 'rgba(255,200,120,.45)'); grad.addColorStop(1, 'rgba(255,190,110,0)');
-      g.fillStyle = grad; g.fillRect(0, 0, s, s);
-    });
+    const halo = softDot([[0, 'rgba(255,212,138,1)'], [0.35, 'rgba(255,200,120,.45)'], [1, 'rgba(255,190,110,0)']]);
     const add = { map: halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false };
     this.poolMat = new THREE.MeshBasicMaterial(add);
     this.haloMat = new THREE.SpriteMaterial(add);
@@ -168,33 +176,29 @@ export class World {
     }
     const starG = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
     this.stars = new THREE.Points(starG, new THREE.PointsMaterial({ color: '#ffffff', size: 2.2, sizeAttenuation: false, transparent: true, fog: false, depthWrite: false }));
-    // 해와 달도 블록 모양
-    this.orb = new THREE.Mesh(new THREE.BoxGeometry(34, 34, 34), new THREE.MeshBasicMaterial({ fog: false }));
+    this.orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot([[0, '#ffffff'], [0.3, '#ffffff'], [0.33, 'rgba(255,255,255,.42)'], [0.5, 'rgba(255,255,255,.14)'], [1, 'rgba(255,255,255,0)']], 256), transparent: true, depthWrite: false, fog: false }));
+    this.orb.scale.setScalar(105);
     this.skyGroup = new THREE.Group();
     this.skyGroup.add(this.sky, this.stars, this.orb);
     scene.add(this.skyGroup);
 
-    this.cloudMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.92, fog: false });
+    this.cloudMat = new THREE.SpriteMaterial({ map: cloudPuff(), color: '#ffffff', transparent: true, opacity: 0.8, fog: false, depthWrite: false });
     this.clouds = new THREE.Group();
     const cube = new THREE.BoxGeometry(1, 1, 1);
-    for (let i = 0; i < 16; i++) {
-      const g = new THREE.Group();
-      for (let k = 0; k < 3; k++) {
-        const m = new THREE.Mesh(cube, this.cloudMat);
-        m.scale.set(22 + Math.random() * 24, 5 + Math.random() * 5, 14 + Math.random() * 14);
-        m.position.set((k - 1) * 16, Math.random() * 4, Math.random() * 10 - 5);
-        g.add(m);
-      }
-      g.position.set(Math.random() * 640 - 320, 90 + Math.random() * 40, Math.random() * 640 - 320);
-      this.clouds.add(g);
+    for (let i = 0; i < 20; i++) {
+      const m = new THREE.Sprite(this.cloudMat), w = 130 + Math.random() * 120;
+      m.scale.set(w, w * (0.42 + Math.random() * 0.2), 1);
+      m.position.set(Math.random() * 660 - 330, 95 + Math.random() * 60, Math.random() * 660 - 330);
+      this.clouds.add(m);
     }
     scene.add(this.clouds);
 
     // 불꽃
     this.flames = [];
-    for (let i = 0; i < 11; i++) {
-      const m = new THREE.Mesh(cube, new THREE.MeshBasicMaterial({ color: ['#ffd43b', '#ff922b', '#f03e3e'][i % 3], transparent: true, opacity: 0.92 }));
-      m.userData = { p: i / 11, a: i * 2.4 };
+    const flame = softDot([[0, 'rgba(255,244,200,1)'], [0.3, 'rgba(255,170,60,.85)'], [0.65, 'rgba(230,70,20,.35)'], [1, 'rgba(180,30,10,0)']]);
+    for (let i = 0; i < 14; i++) {
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: flame, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      m.userData = { p: i / 14, a: i * 2.4 };
       scene.add(m);
       this.flames.push(m);
     }
@@ -203,9 +207,9 @@ export class World {
     for (const [x, y, z, ry] of clocks) {
       const f = textPlane(6, 6, 32);
       const { g } = f, c = f.w / 2;
-      g.fillStyle = '#b6785a'; g.fillRect(0, 0, f.w, f.h);
+      g.fillStyle = '#6f3d30'; g.fillRect(0, 0, f.w, f.h);
       g.fillStyle = '#2b2f3a'; g.beginPath(); g.arc(c, c, c - 2, 0, 7); g.fill();
-      g.fillStyle = '#fff8e6'; g.beginPath(); g.arc(c, c, c - 13, 0, 7); g.fill();
+      g.fillStyle = '#ece0c4'; g.beginPath(); g.arc(c, c, c - 13, 0, 7); g.fill();
       g.strokeStyle = '#2b2f3a'; g.lineCap = 'round';
       const hand = (a, l, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(c, c); g.lineTo(c + Math.sin(a) * l, c - Math.cos(a) * l); g.stroke(); };
       for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; g.lineWidth = 5; g.beginPath(); g.moveTo(c + Math.sin(a) * (c - 24), c - Math.cos(a) * (c - 24)); g.lineTo(c + Math.sin(a) * (c - 18), c - Math.cos(a) * (c - 18)); g.stroke(); }
@@ -222,12 +226,13 @@ export class World {
       scene.add(s.mesh);
       return s;
     });
+    const roundTop = new THREE.CylinderGeometry(1.9, 1.9, 1, 28).rotateX(Math.PI / 2);
     this.graves = graves.map(([x, z]) => {
       const root = new THREE.Group();
-      const mat = new THREE.MeshLambertMaterial({ color: '#9aa1ae' });
+      const mat = new THREE.MeshLambertMaterial({ color: '#8f8b84', map: maps.plaster });
       const slab = new THREE.Mesh(cube, mat); slab.scale.set(3.8, 4, 1); slab.position.y = 2;
-      const top = new THREE.Mesh(cube, mat); top.scale.set(2.8, 0.8, 1); top.position.y = 4.4;
-      const foot = new THREE.Mesh(cube, new THREE.MeshLambertMaterial({ color: '#7c5a3c' })); foot.scale.set(3.4, 0.4, 4); foot.position.set(0, 0.2, -2.4);
+      const top = new THREE.Mesh(roundTop, mat); top.position.y = 4;
+      const foot = new THREE.Mesh(cube, new THREE.MeshLambertMaterial({ color: '#5a4630' })); foot.scale.set(3.4, 0.4, 4); foot.position.set(0, 0.2, -2.4);
       const s = textPlane(3.6, 1.8, 56);
       s.mesh.position.set(0, 2.4, -0.52); s.mesh.rotation.y = Math.PI;
       for (const m of [slab, top, foot]) m.castShadow = m.receiveShadow = true;
@@ -238,10 +243,11 @@ export class World {
       return { root, s };
     });
     // 잠긴 집 문
-    const doorMat = new THREE.MeshLambertMaterial({ color: '#6b4226', map: maps.plank }), knobMat = new THREE.MeshLambertMaterial({ color: '#ffd43b' });
+    const doorMat = new THREE.MeshLambertMaterial({ color: '#4a2a1c', map: maps.plank }), knobMat = new THREE.MeshLambertMaterial({ color: '#c9a24b' });
+    const knob = new THREE.SphereGeometry(0.5, 12, 8);
     this.doors = new THREE.Group();
     for (const { x, z, rot } of houses) {
-      const g = new THREE.Group(), d = new THREE.Mesh(cube, doorMat), k = new THREE.Mesh(cube, knobMat);
+      const g = new THREE.Group(), d = new THREE.Mesh(cube, doorMat), k = new THREE.Mesh(knob, knobMat);
       d.scale.set(5, 7, 0.5); d.position.set(0, 3.9, 6.5); k.scale.setScalar(0.45); k.position.set(1.8, 3.6, 6.2);
       g.add(d, k); g.position.set(x, 0, z); g.rotation.y = (rot * Math.PI) / 2;
       this.doors.add(g);
@@ -256,9 +262,12 @@ export class World {
       return s;
     });
     // 탈출구
-    this.gate = new THREE.Mesh(cube, new THREE.MeshBasicMaterial({ color: '#e03131', transparent: true, opacity: 0.85 }));
-    this.gate.scale.set(10, 10, 0.8); this.gate.position.set(exit.x, 5, exit.z);
-    this.beacon = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 120, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#69db7c', transparent: true, opacity: 0.3, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+    this.gate = new THREE.Group(); // 쇠창살 문
+    const iron = new THREE.MeshLambertMaterial({ color: '#2a2226' }), bar = new THREE.CylinderGeometry(0.17, 0.17, 10, 8);
+    for (let k = -4.5; k <= 4.5; k += 0.9) { const m = new THREE.Mesh(bar, iron); m.position.x = k; this.gate.add(m); }
+    for (const y of [-3.6, 0, 3.6]) { const m = new THREE.Mesh(cube, iron); m.scale.set(10, 0.4, 0.5); m.position.y = y; this.gate.add(m); }
+    this.gate.position.set(exit.x, 5, exit.z);
+    this.beacon = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 120, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#9fd39a', transparent: true, opacity: 0.3, depthWrite: false, fog: false, side: THREE.DoubleSide }));
     this.beacon.position.set(exit.x, 60, exit.z);
     this.exitSign = textPlane(9, 1.9, 40);
     this.exitSign.mesh.position.set(exit.x, 11.2, exit.z - 1.55); this.exitSign.mesh.rotation.y = Math.PI;
@@ -275,7 +284,7 @@ export class World {
     g.fillStyle = bg; g.fillRect(0, 0, w, h);
     g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
     let px = h * 0.62;
-    do { g.font = `${px}px "Black Han Sans", sans-serif`; px -= 2; } while (g.measureText(text).width > w * 0.92 && px > 12);
+    do { g.font = `600 ${px}px "Oswald Variable", "Noto Sans KR Variable", sans-serif`; px -= 2; } while (g.measureText(text).width > w * 0.92 && px > 12);
     g.fillText(text, w / 2, h * 0.54);
     s.t.needsUpdate = true;
   }
@@ -287,12 +296,12 @@ export class World {
     this.nameKey = key;
     this.signs.forEach((s, i) => {
       const p = players.find((q) => q.seat === i);
-      this.write(s, p && !p.alive && p.playing ? '#5c6270' : '#f7efdc', '#2b2130', p ? p.name : `House ${i + 1}`);
+      this.write(s, p && !p.alive && p.playing ? '#5a5550' : '#2b211b', '#e6cf9a', p ? p.name : `House ${i + 1}`);
     });
     this.graves.forEach(({ root, s }, i) => {
       const p = players.find((q) => q.seat === i && q.playing && !q.alive);
       root.visible = !!p;
-      if (p) this.write(s, '#9aa1ae', '#2b2f3a', p.name);
+      if (p) this.write(s, '#8f8b84', '#2b2723', p.name);
     });
   }
 
@@ -302,8 +311,8 @@ export class World {
     const key = JSON.stringify([hack.map((h) => Math.floor(h * 100)), open]);
     if (key === this.hackKey) return;
     this.hackKey = key;
-    this.screens.forEach((s, i) => { const h = hack[i] ?? 0; this.write(s, h >= 1 ? '#1c7d3a' : '#101a2c', h >= 1 ? '#ffffff' : '#74e08a', h >= 1 ? 'DONE' : `${Math.floor(h * 100)}%`); });
-    this.write(this.exitSign, open ? '#2fb457' : '#7a1f25', '#ffffff', open ? 'EXIT OPEN' : 'EXIT LOCKED');
+    this.screens.forEach((s, i) => { const h = hack[i] ?? 0; this.write(s, h >= 1 ? '#2f5a3a' : '#17120d', h >= 1 ? '#f4ead2' : '#f0b45a', h >= 1 ? 'DONE' : `${Math.floor(h * 100)}%`); });
+    this.write(this.exitSign, open ? '#2f5a3a' : '#5c161c', '#f0e3c4', open ? 'EXIT OPEN' : 'EXIT LOCKED');
     this.gate.visible = !open; this.beacon.visible = open;
   }
 
@@ -331,6 +340,9 @@ export class World {
     this.stars.material.opacity = c.stars;
     this.stars.visible = c.stars > 0.02;
     this.orb.material.color.copy(c.sun).lerp(new THREE.Color('#ffffff'), 0.5);
+    this.cloudMat.opacity = 0.8 - c.stars * 0.45;
+    this.cityMat.opacity = Math.max(0, c.glow - 0.4) * 0.75;
+    this.water.offset.set(this.time * 0.012, this.time * 0.007);
     this.cloudMat.color.copy(c.low).lerp(new THREE.Color('#ffffff'), 0.75 - c.stars * 0.68);
     this.glow.color.setScalar(0.55 + c.glow * 0.45);
 
@@ -340,7 +352,6 @@ export class World {
     this.sun.position.set(fx + 55, 95, fz + 38);
     this.skyGroup.position.copy(camera.position);
     this.orb.position.set(250, 300, 175);
-    this.orb.rotation.set(0.4, 0.6, 0);
     for (const cl of this.clouds.children) { cl.position.x += dt * 2.2; if (cl.position.x > 330) cl.position.x = -330; }
 
     const flick = 1 + Math.sin(this.time * 13) * 0.08 + Math.sin(this.time * 23.7) * 0.06;
@@ -352,8 +363,9 @@ export class World {
       const p = (m.userData.p + this.time * 0.75) % 1, r = (1 - p) * 0.95;
       const a = m.userData.a + this.time;
       m.position.set(Math.cos(a) * r, 0.8 + p * 3.8, Math.sin(a) * r);
-      m.scale.setScalar(1.25 * (1 - p) + 0.12);
-      m.rotation.set(a, a * 1.3, 0);
+      const w = 2.6 * (1 - p) + 0.4;
+      m.scale.set(w, w * 1.35, 1);
+      m.material.opacity = Math.min(1, p * 6) * (1 - p * 0.6);
     }
   }
 }

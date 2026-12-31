@@ -7,7 +7,7 @@ import { floorAt, sees } from './nav.js';
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 const chest = (p) => [p.pos[0], p.pos[1] + 3, p.pos[2]];
 
-const KNIFE_SHOW = 500; // 칼을 휘두르는 동안만 손에 보임 (ms)
+const SHOW = 500; // 능력을 쓰는 동안만 손에 보임 (ms)
 
 export class Fight {
   constructor(room) { this.room = room; this.clear(); }
@@ -50,7 +50,8 @@ export class Fight {
     if (Number.isFinite(m.ry)) p.pos[3] = m.ry % (Math.PI * 2);
     const q = this.room.players.get(String(m.to));
     if (A.hold) this.draw(p, A.hold);
-    if (a === 'knife' || a === 'dash') { p.swungAt = now; p.until.hide = now + (a === 'dash' ? ACTS.dash.dur * 1000 : 0) + KNIFE_SHOW; }
+    if (A.hold || a === 'dash') p.until.hide = now + (a === 'dash' ? ACTS.dash.dur * 1000 : 0) + SHOW;
+    if (a === 'knife' || a === 'dash') p.swungAt = now;
     if (a !== 'clone' && A.aim) p.until.inv = 0; // 공격하면 모습이 드러남
     this.dirty = true;
 
@@ -275,7 +276,7 @@ export class Fight {
       for (const k in p.until) if (p.until[k] && p.until[k] <= now) {
         p.until[k] = 0; p.meDirty = this.dirty = true;
         if (k === 'inv') p.moved = true;
-        if (k === 'hide' && p.hold === 'knife') p.hold = null; // 휘두르고 나면 칼이 안 보임
+        if (k === 'hide') p.hold = null; // 쓰고 나면 손에 든 것이 안 보임
         if (k === 'mask') { p.mask = null; this.fx('poof', p); }
       }
       if (room.phase === 'night' && this.active(p) && p.hp < p.maxHp) {
