@@ -28,7 +28,7 @@ export function putNum(e, t, num = '') {
 // ── 스킨 고르기 ──────────────────────────────────────
 export function buildSkins(look, onChange) {
   const n = SKINS.length, name = $('#skin-name');
-  const show = () => { name.textContent = SKINS[look.skin].name; };
+  const show = () => { const s = SKINS[look.skin], ko = s.ko && navigator.language.startsWith('ko'); name.translate = !s.ko; name.textContent = ko ? s.ko : s.name; };
   const go = (d) => () => { look.skin = (look.skin + d + n) % n; show(); sound.click(); onChange(); };
   $('#skin-prev').onclick = go(-1); $('#skin-next').onclick = go(1);
   show();

@@ -351,7 +351,7 @@ addEventListener('pointermove', (e) => { if (doll && dragX !== null) { spin += (
 addEventListener('pointerup', () => { dragX = null; });
 
 // ── 매 프레임 ─────────────────────────────────────────
-const HAT_TOP = { none: 0, fedora: 0.7, cap: 0.4, crown: 0.6, beanie: 0.7, chef: 1, straw: 0.5, hood: 0.2 }; // 모자 높이만큼 이름표를 올림
+const HAT_TOP = { none: 0, psycop: 0.2, fedora: 0.7, cap: 0.4, crown: 0.6, beanie: 0.7, chef: 1, straw: 0.5, hood: 0.2 }; // 모자 높이만큼 이름표를 올림
 const v = new THREE.Vector3();
 let last = performance.now(), sentAt = 0, sentKey = '', stepAt = 0, slow = 0, tick = 0;
 

@@ -70,6 +70,22 @@ function mat(color, ghost) {
   return matCache.get(key);
 }
 
+// 체크무늬 바지
+function plaid(color, [dark, light], ghost) {
+  const key = color + dark + light + (ghost ? '~' : '');
+  if (!matCache.has(key)) {
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = c.height = 128;
+    const band = (col, alpha, at, w) => { g.globalAlpha = alpha; g.fillStyle = col; g.fillRect(at, 0, w, 128); g.fillRect(0, at, 128, w); };
+    g.fillStyle = color; g.fillRect(0, 0, 128, 128);
+    for (const x of [0, 64]) { band(dark, 0.55, x + 6, 26); band(light, 0.75, x + 46, 3); band(light, 0.35, x + 18, 2); }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    matCache.set(key, new THREE.MeshLambertMaterial({ map: t, transparent: ghost, opacity: ghost ? 0.38 : 1 }));
+  }
+  return matCache.get(key);
+}
+
 // 가슴 그림. 몸통 앞면(256×256)에 그립니다.
 const artCache = {};
 function artTexture(kind) {
@@ -81,6 +97,11 @@ function artTexture(kind) {
   const poly = (color, ...p) => { g.fillStyle = color; g.beginPath(); g.moveTo(p[0], p[1]); for (let k = 2; k < p.length; k += 2) g.lineTo(p[k], p[k + 1]); g.fill(); };
   const dot = (color, x, y, r) => { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
   if (kind === 'suit') { poly('#f8f9fa', 78, 0, 178, 0, 128, 140); poly('#c4281c', 116, 0, 140, 0, 136, 24, 146, 100, 128, 128, 110, 100, 120, 24); poly('#39415a', 78, 0, 52, 0, 40, 62, 128, 156); poly('#39415a', 178, 0, 204, 0, 216, 62, 128, 156); dot('#0c0d12', 128, 182, 7); dot('#0c0d12', 128, 220, 7); box('#f8f9fa', 182, 92, 34, 9); }
+  if (kind === 'vest') { // 누빔 조끼
+    for (let y = 40; y < 256; y += 44) { box('#0e0f14', 0, y, 256, 5); box('#2f323d', 0, y + 5, 256, 3); }
+    poly('#1f2f63', 92, 0, 164, 0, 128, 44); box('#0b0c10', 122, 40, 12, 216); for (let y = 44; y < 256; y += 12) box('#8d93a3', 125, y, 6, 6);
+    box('#0e0f14', 34, 176, 56, 5); box('#0e0f14', 166, 176, 56, 5);
+  }
   if (kind === 'hoodie') { poly('#5030b0', 60, 150, 196, 150, 222, 232, 34, 232); box('#f1f3f5', 98, 0, 7, 74); box('#f1f3f5', 151, 0, 7, 62); poly('#5030b0', 64, 0, 192, 0, 160, 26, 96, 26); }
   if (kind === 'chef') { poly('#c92a2a', 66, 0, 190, 0, 144, 36, 158, 72, 128, 52, 98, 72, 112, 36); box('#ced4da', 126, 60, 4, 196); for (const y of [98, 146, 194]) { dot('#343a40', 98, y, 9); dot('#343a40', 158, y, 9); } }
   if (kind === 'overalls') { box('#1c5d99', 44, 0, 32, 96); box('#1c5d99', 180, 0, 32, 96); box('#1c5d99', 44, 88, 168, 168); box('#17497a', 88, 124, 80, 62); dot('#ffd43b', 60, 100, 10); dot('#ffd43b', 196, 100, 10); }
@@ -100,6 +121,8 @@ const hatGeo = {
   dome: new THREE.SphereGeometry(1, 20, 10, 0, 7, 0, Math.PI / 2),
   ball: new THREE.SphereGeometry(1, 14, 10),
   spike: new THREE.ConeGeometry(1, 1, 4),
+  mask: new THREE.CylinderGeometry(0.62, 0.8, 1, 4), // 가운데가 각진 복면 앞부분
+  bang: new THREE.ConeGeometry(1, 1, 5).rotateX(Math.PI), // 아래로 뾰족한 앞머리
   hood: new THREE.SphereGeometry(1, 24, 14, Math.PI * 0.8, Math.PI * 1.4), // 얼굴 쪽이 열린 공
 };
 const ring = (n, f) => Array.from({ length: n }, (_, k) => f(Math.cos((k / n) * Math.PI * 2), Math.sin((k / n) * Math.PI * 2), k));
@@ -111,6 +134,12 @@ const HATS = {
   beanie: [['dome', '#c92a2a', 0, 0.24, 0, 0.7, 0.8, 0.7], ['tube', '#f8f9fa', 0, 0.28, 0, 0.72, 0.26, 0.72], ['ball', '#f8f9fa', 0, 1.12, 0, 0.22, 0.22, 0.22]],
   chef: [['tube', '#dee2e6', 0, 0.68, 0, 0.64, 0.5, 0.64], ['ball', '#ffffff', 0, 1.15, 0, 0.86, 0.4, 0.86]],
   straw: [['tube', '#e9c46a', 0, 0.42, 0, 1.2, 0.08, 1.2], ['dome', '#e9c46a', 0, 0.44, 0, 0.68, 0.62, 0.68], ['tube', '#a63d2f', 0, 0.54, 0, 0.7, 0.15, 0.7]],
+  psycop: [ // 검은 머리, 선글라스, 빨간 복면
+    ['dome', '#15151a', 0, 0.2, 0, 0.71, 0.62, 0.71], ['hood', '#15151a', 0, 0.1, -0.04, 0.73, 0.66, 0.73],
+    ...[-0.95, -0.62, -0.3, 0.02, 0.34, 0.66, 0.96].map((a, i) => ['bang', '#15151a', Math.sin(a) * 0.62, 0.17, Math.cos(a) * 0.62, 0.17, [0.34, 0.27, 0.36, 0.28, 0.35, 0.26, 0.34][i], 0.13]),
+    ...[-1, 1].flatMap((s) => [['box', '#0a0a0d', s * 0.27, 0.07, 0.61, 0.44, 0.24, 0.12], ['box', '#5f7391', s * 0.27 - 0.1, 0.13, 0.673, 0.13, 0.05, 0.01], ['box', '#0a0a0d', s * 0.62, 0.13, 0.28, 0.07, 0.07, 0.66]]), ['box', '#0a0a0d', 0, 0.13, 0.63, 0.16, 0.07, 0.1],
+    ['tube', '#c3202b', 0, -0.34, 0, 0.665, 0.58, 0.665], ['mask', '#c3202b', 0, -0.33, 0.5, 0.46, 0.56, 0.32], ['tube', '#9c1822', 0, -0.045, 0, 0.675, 0.035, 0.675], ['tube', '#9c1822', 0, -0.47, 0, 0.675, 0.03, 0.675],
+  ],
   hood: [['hood', '#6741d9', 0, 0.06, -0.06, 0.84, 0.84, 0.84]],
 };
 function hatParts(kind, ghost) {
@@ -123,7 +152,7 @@ function hatParts(kind, ghost) {
   return g;
 }
 const hoods = {};
-const hoodMat = (color, ghost) => (hoods[ghost] ??= Object.assign(mat(color, ghost).clone(), { side: THREE.DoubleSide })); // 안쪽도 보여야 함
+const hoodMat = (color, ghost) => (hoods[color + ghost] ??= Object.assign(mat(color, ghost).clone(), { side: THREE.DoubleSide })); // 안쪽도 보여야 함
 
 const glowTex = () => {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -217,7 +246,7 @@ export class Character {
     this.look = look; this.ghost = ghost;
     this.body.clear();
     this.extra = null;
-    const S = SKINS[look.skin] ?? SKINS[0], skin = mat(S.head, ghost), shirt = mat(S.shirt, ghost), pants = mat(S.pants, ghost), shoes = mat(S.shoes, ghost);
+    const S = SKINS[look.skin] ?? SKINS[0], skin = mat(S.head, ghost), shirt = mat(S.shirt, ghost), pants = S.check ? plaid(S.pants, S.check, ghost) : mat(S.pants, ghost), sleeves = mat(S.sleeve ?? S.shirt, ghost), shoes = mat(S.shoes, ghost);
     // 관절 6개: 허리(waist) · 목(head) · 어깨 2 · 엉덩이 2
     this.waist = new THREE.Group();
     const up = new THREE.Group();
@@ -237,7 +266,7 @@ export class Character {
     this.armL = joint(up, G.limb, skin, 1.5, 3.9, -0.9);
     this.armR = joint(up, G.limb, skin, -1.5, 3.9, -0.9);
     for (const arm of [this.armL, this.armR]) { // 소매
-      const sleeve = new THREE.Mesh(G.cube, shirt);
+      const sleeve = new THREE.Mesh(G.cube, sleeves);
       sleeve.scale.set(1.03, S.long ? 1.6 : 0.95, 1.03); sleeve.position.y = S.long ? -0.68 : -0.36;
       arm.add(sleeve);
     }
