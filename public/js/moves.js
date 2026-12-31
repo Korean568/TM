@@ -53,3 +53,31 @@ function drink(c, t) {
 }
 export const HEAL_STEPS = ['Opening the medkit', 'Putting on a plaster', 'Wrapping the bandage', 'Cutting the bandage'];
 export const healStep = (t) => (t < 1 ? 0 : t < 2 ? 1 : t < 3.2 ? 2 : 3);
+
+// 맞았을 때: 뒤로 확 젖혀졌다가 돌아옴. 하던 동작 위에 겹침. side = 몸이 틀어지는 쪽(1, -1)
+export const FLINCH = 0.5;
+export function flinch(c, t, side) {
+  const k = ease(0, 0.07, t) * (1 - ease(0.16, FLINCH, t));
+  c.waist.rotateX(-0.42 * k); c.waist.rotateY(0.5 * side * k); c.waist.rotateZ(0.16 * side * k);
+  c.head.rotateX(-0.32 * k); c.head.rotateZ(0.2 * side * k);
+  for (const [arm, s] of [[c.armR, -1], [c.armL, 1]]) mix(arm, -0.75, 0, 0.75 * s, k * 0.75);
+  c.body.position.z -= 0.45 * k; c.body.position.y -= 0.06 * k;
+}
+
+// 크게 다쳤을 때 (체력이 절반 이하인 마피아 팀): 왼손으로 배를 감싸고 구부정하게 서고, 오른다리를 절며 걷고, 비틀거리며 뜀
+export function wounded(c, k, t) {
+  const { mv, rn, ph } = c.m, idle = 1 - mv, pant = Math.sin(t * 4.6), step = Math.sin(ph), lurch = Math.max(0, step) * mv;
+  if (!c.air) {
+    c.legR.rotation.x *= 1 - 0.62 * k * mv * (1 - 0.45 * rn); // 다친 다리는 조금만 뻗음
+    c.legR.position.y += (2 - c.legR.position.y) * 0.7 * k * mv; // 끌고 감
+    c.legR.rotation.z -= 0.1 * k * idle; c.legL.rotation.z += 0.05 * k * idle;
+    const reach = (leg) => 2 * Math.cos(leg.rotation.x) + 0.46 * Math.abs(Math.sin(leg.rotation.x)) - (leg.position.y - 2);
+    c.body.position.y += (Math.max(reach(c.legR), reach(c.legL)) - 2 - c.body.position.y) * k; // 디딘 발이 땅에 닿게
+  }
+  const bend = (0.36 + pant * 0.035 * idle + 0.16 * lurch) * k, roll = (0.1 * idle + Math.sin(t * 1.3) * 0.045 * idle + step * lerp(0.13, 0.17, rn) * mv) * k;
+  c.waist.rotateX(bend); c.waist.rotateZ(roll);
+  c.head.rotateX(-bend * 0.45 + 0.1 * k * idle); c.head.rotateZ(-roll * 0.5);
+  mix(c.armL, -0.62 + pant * 0.03 * idle - lurch * 0.08, 0, -0.78, k); // 배를 감싼 손
+  mix(c.armR, 0.1 - bend * 0.8 + step * lerp(0.3, 0.7, rn) * mv, 0, -0.14 - 0.12 * mv, k * 0.8); // 힘없이 늘어진 팔
+}
+const lerp = (a, b, k) => a + (b - a) * k;

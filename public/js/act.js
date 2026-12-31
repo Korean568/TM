@@ -206,6 +206,7 @@ export class Act {
       c.setHold(gone ? null : s.ch === 'heal' ? 'medkit' : s.h ?? null);
       c.setGlow(!!s.glow && !gone && !isMe); // 내 화면은 눈부시지 않게
       c.block = !!s.blk;
+      c.hurt = !!s.hurt && !gone;
       if (c.busy !== (s.ch ?? null)) { c.busy = s.ch ?? null; c.busyT = 0; }
     }
   }
@@ -264,7 +265,7 @@ export class Act {
         if (m.d) { const to = new THREE.Vector3(...m.d); from.addScaledVector(to.clone().sub(from).normalize(), 2.6); this.line(from, to); this.burst(from, '#ffd43b', 5, { y: 0, up: 3, spread: 6, size: 0.35, life: 0.2 }); }
         break;
       }
-      case 'hit': this.burst(pos, '#e03131', 12); say(sound.hit); break;
+      case 'hit': c.flinch(); this.burst(pos, '#e03131', 12); say(sound.hit); break;
       case 'blocked': this.burst(pos, '#ffe066', 14, { spread: 14 }); say(sound.block); break;
       case 'healed': this.burst(pos, '#51cf66', 12, { up: 10, spread: 5 }); say(sound.heal); break;
       case 'dash': c.act('dash'); say(sound.dash); break;
@@ -290,7 +291,7 @@ export class Act {
       case 'poof': this.poof(m.pos ? { x: m.pos[0], y: m.pos[1], z: m.pos[2] } : pos); break;
       case 'clone': { // 분신은 앞으로 달려가고 본체는 투명해짐
         const p = g.state.players.find((q) => q.id === m.id), d = this.makeChar({ ...p, name: c.nameTag.textContent, look: c.look });
-        d.id = null; d.setLook(c.look, false); d.place(m.pos); d.dir = m.pos[3]; d.ttl = m.dur / 1000; d.run = 24;
+        d.id = null; d.setLook(c.look, false); d.place(m.pos); d.dir = m.pos[3]; d.hurt = c.hurt; d.ttl = m.dur / 1000; d.run = 24;
         this.decoys.push(d); this.poof(pos); break;
       }
     }

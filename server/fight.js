@@ -356,6 +356,7 @@ export class Fight {
       if (p.hold) s.h = p.hold;
       if (this.on(p, 'inv')) s.inv = 1;
       if (this.on(p, 'block')) s.blk = 1;
+      if (this.room.phase === 'day' && this.mafia(p) && this.active(p) && p.hp <= p.maxHp / 2) s.hurt = 1; // 다친 모션. 투표 때는 들키지 않게 낮에만
       if (this.on(p, 'glow') && (ghost || !maf)) s.glow = 1;
       if (p.mask) s.mask = p.mask;
       if (p.jailed) s.jail = 1;
