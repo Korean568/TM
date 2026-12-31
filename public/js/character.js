@@ -305,7 +305,7 @@ export class Character {
       const m = new THREE.Mesh(hatGeo.ball, mat(color, ghost)); m.position.set(0, y, -0.5); m.scale.set(w, h, d); this.torso.add(m);
     }
     if (S.sword) for (const [color, y, w, h] of [['#17171b', -0.2, 0.26, 2.3], ['#8a8a90', 1.02, 0.44, 0.1], ['#b9a15a', 1.34, 0.18, 0.56]]) { // 등에 비스듬히 멘 칼집과 손잡이
-      const m = new THREE.Mesh(G.cube, mat(color, ghost)); m.position.set(-Math.sin(0.72) * y, Math.cos(0.72) * y, -0.62); m.rotation.z = 0.72; m.scale.set(w, h, 0.18); this.torso.add(m);
+      const m = new THREE.Mesh(G.cube, mat(color, ghost)); m.position.set(-Math.sin(0.72) * y, Math.cos(0.72) * y, -0.62); m.rotation.z = 0.72; m.scale.set(w, h, 0.18); m.userData.hilt = y > 1; this.torso.add(m); // hilt: 칼을 뽑으면 없어지는 손잡이
     }
     const hat = hatParts(S.hat, ghost);
     hat.position.y = 0.6;

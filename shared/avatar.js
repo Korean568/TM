@@ -13,7 +13,7 @@ export const SKINS = [
   { ...PSYCOP, name: 'Cruel', ko: 'Cruel', price: 1000, rare: true, hand: '#15161a', claws: true, kill: 'claws' },
   { name: 'Kid', ko: 'Kid', rare: true, only: true, head: '#f1b793', shirt: '#8c8c90', pants: '#222226', shoes: '#141417', long: true, hat: 'sidecap', face: 'laugh', art: 'none', fists: true, kill: 'fists' },
   { name: 'Scientist', price: 500, head: '#f1c9a5', shirt: '#f4f6f8', pants: '#3d4450', shoes: '#22262e', long: true, coat: true, hat: 'scientist', face: 'scientist', art: 'labcoat', weapon: 'beaker', kill: 'potion' },
-  { name: 'Ninja', price: 300, head: '#eac4a3', shirt: '#3a3a42', pants: '#222226', shoes: '#141417', long: true, hand: '#26262e', hat: 'ninja', face: 'ninja', art: 'ninja', sword: true },
+  { name: 'Ninja', price: 300, head: '#eac4a3', shirt: '#3a3a42', pants: '#222226', shoes: '#141417', long: true, hand: '#26262e', hat: 'ninja', face: 'ninja', art: 'ninja', sword: true, kill: 'shadow' },
 ];
 
 export function cleanLook(raw) {

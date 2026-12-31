@@ -21,6 +21,7 @@ const glass = new THREE.MeshLambertMaterial({ color: '#dff4ff', transparent: tru
 // 손 기준: +z가 팔이 가리키는 쪽의 앞(팔을 들면 위), -y가 팔이 뻗은 방향
 export const makeProp = {
   knife: () => build([[0, 0, 0, 0.3, 0.3, 1, '#3b2a1d'], [0, 0, 0.6, 0.36, 0.9, 0.16, '#d9b54a'], [0, 0, 2, 0.14, 0.42, 2.7, '#e4e9f2'], [0, 0, 3.45, 0.12, 0.26, 0.3, '#ffffff']]),
+  katana: () => build([[0, 0, 0.1, 0.24, 0.24, 1.3, '#b9a15a'], [0, 0, 0.8, 0.5, 0.5, 0.1, '#8a8a90'], [0, 0, 2.65, 0.1, 0.3, 3.6, '#e4e9f2'], [0, 0.13, 2.65, 0.12, 0.06, 3.6, '#ffffff'], [0, 0.04, 4.55, 0.09, 0.2, 0.24, '#ffffff']]), // Ninja의 등에 멘 칼
   // 비커: 눈금이 있는 유리컵에 초록 약. 유리는 비쳐 보임
   beaker: () => {
     const g = new THREE.Group(), add = (geo, m, z) => { const x = new THREE.Mesh(geo, m); x.rotation.x = Math.PI / 2; x.position.z = z; g.add(x); return x; };

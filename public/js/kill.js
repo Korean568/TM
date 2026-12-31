@@ -101,7 +101,7 @@ function medic(c, t) {
 }
 const WRAP = Array.from({ length: 19 }, (_, i) => { const a = (i / 6) * Math.PI * 2; return [1.95 + i * 0.075, -1.4 - Math.cos(a) * 0.3, 0, 0.42 + Math.sin(a) * 0.24]; }); // 왼팔 둘레로 세 바퀴
 
-export function endPose(c) { if (c.things) { c.things.loose.forEach(drop); c.things = null; } c.body.position.z = 0; c.body.rotation.y = 0; c.mouth = null; if (c.prop) { c.prop.rotation.x = 0; const u = c.prop.userData; if (u.juice) { u.juice.scale.y = 1; u.juice.position.z = 0.54; u.bubbles.forEach((b) => { b.visible = true; }); } } }
+export function endPose(c) { if (c.things) { c.things.loose.forEach(drop); c.things = null; } c.body.position.x = c.body.position.z = 0; c.body.rotation.y = 0; c.body.visible = true; for (const m of c.torso.children) if (m.userData.hilt) m.visible = true; c.mouth = null; if (c.prop) { c.prop.rotation.x = 0; const u = c.prop.userData; if (u.juice) { u.juice.scale.y = 1; u.juice.position.z = 0.54; u.bubbles.forEach((b) => { b.visible = true; }); } } }
 
 // 당하는 사람. n: 목 위치, y: 머리 쪽, z: 얼굴 쪽, limp: 팔다리가 늘어진 정도, flee: 허우적거리는 정도
 const key = (t, n, y, z, limp, flee = 0) => {
@@ -215,7 +215,69 @@ const POTION = {
   ],
   events: [[0.42, 'swing'], [0.58, 'hit'], [0.98, 'slam'], [1.48, 'grab'], ...[3.35, 3.88, 4.4, 4.93].map((t) => [t, 'gulp']), [5.6, 'swing'], ...[5.95, 6.45, 6.95, 7.4].map((t) => [t, 'fizz']), [8.05, 'slam']],
 };
-const KILLS = { claws: CLAWS, fists: BLAST, potion: POTION }; // 스킨의 kill → 전용 킬 모션
+// Ninja 스킨의 킬 모션: 손으로 인을 맺음 → 연막 속으로 사라짐 → 등 뒤에 나타나 등의 칼을 뽑음 → 순식간에 다섯 번 벰 → 등을 돌리고 앉아 칼을 넣는 순간 상대가 쓰러짐
+// WHERE = [시간, 옆, 앞, 높이]. 몸 방향은 turn. HIDE = 안 보이는 시간. SLICES = [시간, 베인 줄의 기울기, 높이]
+const SLICES = [[3.52, 0.5, -0.4], [4.02, -0.7, -1], [4.42, 0.15, -0.2], [4.82, 1.1, -1.3], [5.22, -0.35, -0.8]], CUT = 7.3, PI = Math.PI;
+const RUNS = [[[1.5, 6.8], [1.5, 0.2], PI], [[-3.4, 5], [3.4, 5], PI / 2], [[3.4, 1.8], [-3.4, 1.8], -PI / 2], [[-1.6, 6.6], [-1.6, 0.2], PI], [[-3.4, 1.8], [3.4, 1.8], PI / 2]]; // 한 번 벨 때마다 지나가는 길과 방향
+const span = (s, i) => [i ? s - 0.13 : s - 0.16, s + 0.14];
+const WHERE = [[0, 0, 0, 0], [1.2, 0, 0, 0], [1.21, 0, 7.2, 0], [2.95, 0, 7.2, 0], [3.3, 1.5, 6.8, 0], ...SLICES.flatMap(([s], i) => { const [a, b] = span(s, i), [p, q] = RUNS[i]; return [[a, ...p, 0], [(a + b) / 2, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, i === 2 || i === 4 ? 1.3 : 0], [b, ...q, 0]]; }), [5.45, 0, 0, 0], [KILL_TIME, 0, 0, 0]];
+const HIDE = [[0.98, 2.1], ...SLICES.slice(0, -1).map(([s], i) => [span(s, i)[1] + 0.03, span(SLICES[i + 1][0], i + 1)[0]]), [5.39, 5.6]];
+const swings = SLICES.flatMap(([s], i) => { const [a, b] = span(s, i), f = i % 2 ? -1 : 1; return [[a, -1.9, 0, f * -0.95], [b, -1.15, 0, f * 0.95]]; });
+function shadow(c, t) {
+  const S = (c.things ??= (() => {
+    const g = new THREE.Group(), lines = SLICES.map(([, tilt, y], i) => {
+      const m = new THREE.Mesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true }));
+      m.position.set(0, 3.6 + y, 3.4); m.rotation.set(0, [0, 0.7, -0.3, -0.8, 1.2][i], tilt); g.add(m); return m; // 방향을 섞어서 옆에서도 보임
+    });
+    g.position.copy(c.root.position); g.quaternion.copy(c.root.quaternion); c.scene.add(g);
+    return { loose: [g], lines, w: [] };
+  })());
+  at(WHERE, t, S.w);
+  const ry = c.body.rotation.y, lean = c.body.position.z; // 앞으로 내딛는 만큼은 보는 쪽으로
+  c.body.position.set(S.w[0] + Math.sin(ry) * lean, c.body.position.y + S.w[2], S.w[1] + Math.cos(ry) * lean);
+  c.body.visible = !HIDE.some(([a, b]) => t > a && t < b);
+  const out = t > 2.72 && t < 7.26;
+  c.setHold(out ? 'katana' : null);
+  if (c.prop && out) c.prop.scale.z = 0.12 + 0.88 * ramp(t, 2.72, 2.95) * (1 - ramp(t, 6.75, 7.24)); // 칼집에서 나오고 들어감
+  for (const m of c.torso.children) if (m.userData.hilt) m.visible = !out;
+  S.lines.forEach((m, i) => { // 벤 자리: 하얀 줄이 스치고, 칼을 넣으면 한꺼번에 빨갛게 다시 나타남
+    const s = SLICES[i][0], end = t > CUT - 0.02, k = end ? (t - CUT + 0.02) / 0.4 : (t - s + 0.04) / 0.3;
+    m.visible = k > 0 && k < 1;
+    if (!m.visible) return;
+    m.material.color.set(end ? '#ff2b3d' : '#ffffff'); m.material.opacity = 1 - k * k;
+    m.scale.set((end ? 2.2 : 4.4) * Math.min(1, k * 5), 0.09 * (1 - k * 0.8), end ? 0.75 : 0.09);
+  });
+}
+// 칼에 베이는 사람: 두리번거리다가, 벨 때마다 움찔하고, 굳은 채 서 있다가 쓰러짐
+function startled(d, t) {
+  const pose = (o, x, y, z, k) => o.quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)), k);
+  const look = ramp(t, 1.15, 1.35) * (1 - ramp(t, 2.8, 3)), scared = ramp(t, 3, 3.25) * (1 - ramp(t, 5.4, 5.9)), stiff = ramp(t, 5.4, 5.9) * (1 - ramp(t, CUT, CUT + 0.15)), kneel = ramp(t, CUT + 0.05, 7.6) * (1 - ramp(t, 7.75, 8.05));
+  pose(d.head, 0, Math.sin((t - 1.2) * 4.6) * 0.95, 0, look);
+  pose(d.armR, -0.5, 0, -0.35, look); pose(d.armL, -0.5, 0, 0.35, look);
+  let jolt = 0; for (const [s] of SLICES) if (t > s) jolt = Math.max(jolt, 1 - (t - s) / 0.3);
+  pose(d.armR, -1.7 - jolt * 0.6, 0, -0.2 - jolt * 0.5, scared); pose(d.armL, -1.7 + jolt * 0.5, 0, 0.2 + jolt * 0.6, scared); pose(d.head, -0.35 * jolt, jolt * 0.3, 0, scared);
+  const shiver = Math.sin(t * 45) * 0.03;
+  pose(d.armR, 0.12, 0, -0.3 + shiver, stiff); pose(d.armL, 0.12, 0, 0.3 + shiver, stiff); pose(d.head, shiver, 0, 0, stiff);
+  pose(d.legR, 1.3, 0, -0.1, kneel); pose(d.legL, 1.22, 0, 0.12, kneel);
+}
+const SEAL_R = [-1.5, 0, 0.62], SEAL_L = [-1.5, 0, -0.62], OVER = [-3.3, 0, 0.3]; // 인 맺기, 어깨 너머로 손잡이를 잡음
+const STAND = [[0, 4, 3.4], [0, 1, 0]];
+const SHADOW = {
+  time: KILL_TIME, bare: true, things: shadow, victim: startled,
+  tilt: [[2.72, -0.85], [2.92, -0.6], [3.12, 1], [6.1, 1], [6.65, -0.85]],
+  turn: { until: 0, rows: [[0, 0], [1.2, 0], [1.21, PI], [3.56, PI], ...SLICES.flatMap(([s], i) => { const [a, b] = span(s, i); return i ? [[a - 0.01, RUNS[i][2]], [b, RUNS[i][2]]] : [[b, PI]]; }), [5.5, PI], [7.75, PI], [8.4, PI * 2]] },
+  armR: [[0, 0, 0, -0.12], [0.35, ...SEAL_R], [0.95, ...SEAL_R], [1.3, 0, 0, -0.15], [2.3, 0, 0, -0.15], [2.65, ...OVER], [2.8, ...OVER], [3.12, -1.5, 0, -0.9], ...swings, [5.6, -0.35, 0, -1.25], [6.1, -0.35, 0, -1.25], [6.65, ...OVER], [7.3, -3.05, 0, 0.3], [7.7, -2.6, 0, 0], [8.1, 0, 0, -0.15], [8.5, ...SEAL_R], [9.05, ...SEAL_R], [KILL_TIME, 0, 0, -0.12]],
+  armL: [[0, 0, 0, 0.12], [0.35, ...SEAL_L], [0.95, ...SEAL_L], [1.3, 0, 0, 0.15], [2.6, 0, 0, 0.2], [3.12, 0.5, 0, 0.5], [5.3, 0.6, 0, 0.6], [5.6, -0.5, 0, 0.1], [7.3, -0.5, 0, 0.1], [8.1, 0, 0, 0.15], [8.5, ...SEAL_L], [9.05, ...SEAL_L], [KILL_TIME, 0, 0, 0.12]],
+  body: [[0, 0, 0, 0, 0, 0.05], [0.35, 0.05, 0, 0.25, 0, 0.12], [0.95, 0.08, 0, 0.3, 0, 0.12], [1.3, 0, 0, 0.1, 0, 0.08], [2.65, 0.1, -0.15, 0.1, 0, 0.16], [3.12, 0.3, -0.4, 0, 0.4, 0.24], [3.36, 0.45, -0.4, -0.2, 0.6, 0.28], [5.36, 0.45, 0.3, -0.2, 0.6, 0.28], [5.6, 0.22, 0, 0.2, 0, 0.14, 0, 1], [7.4, 0.12, 0, 0.3, 0, 0.14, 0, 1], [7.8, 0, 0, 0.1, 0, 0.08, 0, 0], [8.5, 0.05, 0, 0.25, 0, 0.1, 0, 0], [9.05, 0.05, 0, 0.25, 0, 0.1, 0, 0], [KILL_TIME, 0, 0, 0, 0, 0.05, 0, 0]],
+  path: [
+    key(0.25, ...STAND, [0, 0, -1], 0), key(2.85, ...STAND, [0, 0, -1], 0), key(3, ...STAND, [1, 0, 0], 0), key(3.15, ...STAND, [0, 0, 1], 0),
+    ...SLICES.flatMap(([s, tilt]) => [key(s, ...STAND, [0, 0, 1], 0.05), key(s + 0.08, [Math.sign(tilt) * 0.18, 4, 3.3], [Math.sign(tilt) * 0.12, 1, -0.08], [0, 0, 1], 0.2), key(s + 0.3, ...STAND, [0, 0, 1], 0.05)]),
+    key(5.9, ...STAND, [0, 0, 1], 0), key(CUT, ...STAND, [0, 0, 1], 0), key(7.42, [0, 3.9, 3.3], [0.05, 1, -0.15], [0, 0, 1], 0.3), key(7.7, [-0.3, 3, 3.1], [-0.25, 1, 0], [0, 0, 1], 0.3),
+    key(8.05, [-1.5, 0.55, 2.8], [-1, 0, 0], ...FLAT, 0), key(8.16, [-1.5, 0.85, 2.8], [-1, 0.08, 0], ...FLAT, 0), key(8.3, [-1.5, 0.55, 2.8], [-1, 0, 0], ...FLAT, 0),
+  ],
+  events: [[0.94, 'smoke'], [2.12, 'smoke'], [2.72, 'draw'], ...SLICES.map(([s]) => [s, 'slice']), [5.38, 'smoke'], [5.62, 'smoke'], [7.26, 'beep'], [CUT, 'slice'], [CUT + 0.02, 'hit'], [8.05, 'slam']],
+};
+const KILLS = { claws: CLAWS, fists: BLAST, potion: POTION, shadow: SHADOW }; // 스킨의 kill → 전용 킬 모션
 export const killFilm = (look) => KILLS[SKINS[look.skin]?.kill] ?? KILL;
 
 // 마피아 역할 모션 (사용자가 영상으로 보여 준 동작): 붙잡은 사람을 찌름 → 머리 위로 들어 왼쪽으로 던짐 → 걸어 나옴 → 옆으로 돌아서며 칼을 화면에 겨눔

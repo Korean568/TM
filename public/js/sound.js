@@ -50,6 +50,8 @@ export const sound = {
   poof: () => noise(0.3, 0.4, 600),
   gulp: () => { tone(210, 90, 0.13, { type: 'sine', vol: 0.5 }); noise(0.06, 0.5, 420, 0.05); }, // 꿀꺽
   fizz: () => { noise(0.3, 0.45, 3200); tone(260, 520, 0.12, { type: 'sine', vol: 0.15 }); },
+  draw: () => { noise(0.32, 0.5, 5200); tone(1700, 3100, 0.3, { type: 'sine', vol: 0.09 }); }, // 칼을 뽑음
+  slice: () => { noise(0.13, 0.9, 4200); tone(2600, 900, 0.12, { type: 'triangle', vol: 0.12 }); },
   boom: () => { noise(1.1, 2.2, 140); noise(0.35, 1.4, 900); tone(130, 26, 0.9, { type: 'triangle', vol: 0.5 }); },
   crack: () => [0, 0.05, 0.12].forEach((at) => noise(0.03, 0.9, 2400, at)), // 마디 꺾는 소리
   heal: () => [523, 784].forEach((f, i) => tone(f, f, 0.2, { type: 'sine', vol: 0.18, at: i * 0.1 })),
