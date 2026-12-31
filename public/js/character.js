@@ -53,11 +53,6 @@ function faceTexture(i) {
   }
   if (i === 'flat') { eye(90); eye(166); line(10, 98, 174, 158, 174); }
   if (i === 'suspect') { eye(90, 104, 13, 16); eye(166, 104, 13, 16); line(11, 66, 70, 112, 84); line(11, 144, 74, 188, 60); line(10, 104, 180, 134, 172, 160, 176); }
-  if (i === 'shades') {
-    g.beginPath(); g.roundRect(46, 70, 74, 48, 12); g.roundRect(136, 70, 74, 48, 12); g.fill(); line(12, 40, 78, 216, 78);
-    g.strokeStyle = '#6f86a8'; line(7, 62, 100, 82, 82); line(7, 152, 100, 172, 82);
-    g.strokeStyle = '#17181d'; smile(140, 40, 9);
-  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return (faceCache[i] = t);
@@ -67,22 +62,6 @@ const matCache = new Map();
 function mat(color, ghost) {
   const key = color + (ghost ? '~' : '');
   if (!matCache.has(key)) matCache.set(key, new THREE.MeshLambertMaterial({ color, transparent: ghost, opacity: ghost ? 0.38 : 1 }));
-  return matCache.get(key);
-}
-
-// 체크무늬 바지
-function plaid(color, [dark, light], ghost) {
-  const key = color + dark + light + (ghost ? '~' : '');
-  if (!matCache.has(key)) {
-    const c = document.createElement('canvas'), g = c.getContext('2d');
-    c.width = c.height = 128;
-    const band = (col, alpha, at, w) => { g.globalAlpha = alpha; g.fillStyle = col; g.fillRect(at, 0, w, 128); g.fillRect(0, at, 128, w); };
-    g.fillStyle = color; g.fillRect(0, 0, 128, 128);
-    for (const x of [0, 64]) { band(dark, 0.55, x + 6, 26); band(light, 0.75, x + 46, 3); band(light, 0.35, x + 18, 2); }
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    matCache.set(key, new THREE.MeshLambertMaterial({ map: t, transparent: ghost, opacity: ghost ? 0.38 : 1 }));
-  }
   return matCache.get(key);
 }
 
@@ -96,17 +75,14 @@ function artTexture(kind) {
   const box = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
   const poly = (color, ...p) => { g.fillStyle = color; g.beginPath(); g.moveTo(p[0], p[1]); for (let k = 2; k < p.length; k += 2) g.lineTo(p[k], p[k + 1]); g.fill(); };
   const dot = (color, x, y, r) => { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
-  if (kind === 'suit') { poly('#f8f9fa', 78, 0, 178, 0, 128, 140); poly('#c4281c', 116, 0, 140, 0, 136, 24, 146, 100, 128, 128, 110, 100, 120, 24); poly('#39415a', 78, 0, 52, 0, 40, 62, 128, 156); poly('#39415a', 178, 0, 204, 0, 216, 62, 128, 156); dot('#0c0d12', 128, 182, 7); dot('#0c0d12', 128, 220, 7); box('#f8f9fa', 182, 92, 34, 9); }
-  if (kind === 'vest') { // 누빔 조끼
-    for (let y = 40; y < 256; y += 44) { box('#0e0f14', 0, y, 256, 5); box('#2f323d', 0, y + 5, 256, 3); }
-    poly('#1f2f63', 92, 0, 164, 0, 128, 44); box('#0b0c10', 122, 40, 12, 216); for (let y = 44; y < 256; y += 12) box('#8d93a3', 125, y, 6, 6);
-    box('#0e0f14', 34, 176, 56, 5); box('#0e0f14', 166, 176, 56, 5);
+  if (kind === 'suit') { poly('#f8f9fa', 78, 0, 178, 0, 128, 140); poly('#22357a', 116, 0, 140, 0, 136, 24, 146, 100, 128, 128, 110, 100, 120, 24); poly('#39415a', 78, 0, 52, 0, 40, 62, 128, 156); poly('#39415a', 178, 0, 204, 0, 216, 62, 128, 156); dot('#0c0d12', 128, 182, 7); dot('#0c0d12', 128, 220, 7); box('#f8f9fa', 182, 92, 34, 9); }
+  if (kind === 'jacket') { // 앞이 열린 갈색 자켓, 속에는 검은 옷
+    poly('#15161a', 84, 0, 172, 0, 162, 256, 94, 256); poly('#54331d', 84, 0, 52, 0, 40, 74, 92, 128); poly('#54331d', 172, 0, 204, 0, 216, 74, 164, 128);
+    box('#c9a24b', 91, 128, 4, 128); box('#c9a24b', 161, 128, 4, 128); box('#54331d', 22, 168, 50, 6); box('#54331d', 184, 168, 50, 6); box('#54331d', 0, 238, 94, 18); box('#54331d', 162, 238, 94, 18);
   }
   if (kind === 'hoodie') { poly('#5030b0', 60, 150, 196, 150, 222, 232, 34, 232); box('#f1f3f5', 98, 0, 7, 74); box('#f1f3f5', 151, 0, 7, 62); poly('#5030b0', 64, 0, 192, 0, 160, 26, 96, 26); }
-  if (kind === 'chef') { poly('#c92a2a', 66, 0, 190, 0, 144, 36, 158, 72, 128, 52, 98, 72, 112, 36); box('#ced4da', 126, 60, 4, 196); for (const y of [98, 146, 194]) { dot('#343a40', 98, y, 9); dot('#343a40', 158, y, 9); } }
+  if (kind === 'chef') { poly('#c92a2a', 66, 0, 190, 0, 144, 36, 158, 72, 128, 52, 98, 72, 112, 36); box('#ced4da', 126, 60, 4, 196); box('#8a6414', 170, 88, 62, 30); box('#f0c040', 172, 90, 58, 26); box('#8a6414', 180, 98, 42, 4); box('#8a6414', 186, 106, 30, 4); for (const y of [98, 146, 194]) { dot('#343a40', 98, y, 9); dot('#343a40', 158, y, 9); } }
   if (kind === 'overalls') { box('#1c5d99', 44, 0, 32, 96); box('#1c5d99', 180, 0, 32, 96); box('#1c5d99', 44, 88, 168, 168); box('#17497a', 88, 124, 80, 62); dot('#ffd43b', 60, 100, 10); dot('#ffd43b', 196, 100, 10); }
-  if (kind === 'star') { const p = []; for (let k = 0; k < 10; k++) { const r = k % 2 ? 34 : 80, a = -Math.PI / 2 + (k * Math.PI) / 5; p.push(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } poly('#20242e', ...p); }
-  if (kind === 'royal') { box('#fcc419', 116, 0, 24, 256); poly('#1c7ed6', 0, 10, 0, 62, 220, 256, 256, 256, 256, 236); for (const y of [50, 110, 170, 230]) dot('#fff3bf', 128, y, 8); dot('#fcc419', 70, 92, 20); }
   if (kind === 'sweater') { for (const [y, col] of [[56, '#f1f3f5'], [150, '#f1f3f5']]) { g.strokeStyle = col; g.lineWidth = 16; g.beginPath(); for (let k = 0; k <= 8; k++) g[k ? 'lineTo' : 'moveTo'](k * 32, y + (k % 2 ? 34 : 0)); g.stroke(); } box('#c92a2a', 0, 112, 256, 14); box('#c92a2a', 0, 206, 256, 14); }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -120,27 +96,27 @@ const hatGeo = {
   taper: new THREE.CylinderGeometry(0.85, 1, 1, 20),
   dome: new THREE.SphereGeometry(1, 20, 10, 0, 7, 0, Math.PI / 2),
   ball: new THREE.SphereGeometry(1, 14, 10),
-  spike: new THREE.ConeGeometry(1, 1, 4),
   mask: new THREE.CylinderGeometry(0.62, 0.8, 1, 4), // 가운데가 각진 복면 앞부분
   bang: new THREE.ConeGeometry(1, 1, 5).rotateX(Math.PI), // 아래로 뾰족한 앞머리
   hood: new THREE.SphereGeometry(1, 24, 14, Math.PI * 0.8, Math.PI * 1.4), // 얼굴 쪽이 열린 공
 };
-const ring = (n, f) => Array.from({ length: n }, (_, k) => f(Math.cos((k / n) * Math.PI * 2), Math.sin((k / n) * Math.PI * 2), k));
+const FRINGE = [0.34, 0.27, 0.36, 0.28, 0.35, 0.26, 0.34];
+const hair = (color, len = 1) => [
+  ['dome', color, 0, 0.2, 0, 0.71, 0.62, 0.71], ['hood', color, 0, 0.1, -0.04, 0.73, 0.66, 0.73],
+  ...[-0.95, -0.62, -0.3, 0.02, 0.34, 0.66, 0.96].map((a, i) => ['bang', color, Math.sin(a) * 0.62, 0.17 + 0.17 * (1 - len), Math.cos(a) * 0.62, 0.17, FRINGE[i] * len, 0.13]),
+];
 const HATS = {
+  brown: hair('#4a2f1d', 0.8),
   none: [],
   fedora: [['tube', '#22252f', 0, 0.42, 0, 1.08, 0.1, 1.08], ['taper', '#22252f', 0, 0.82, 0, 0.68, 0.72, 0.68], ['tube', '#c4281c', 0, 0.56, 0, 0.7, 0.18, 0.7]],
-  cap: [['dome', '#e03131', 0, 0.28, 0, 0.69, 0.69, 0.69], ['box', '#c92a2a', 0, 0.32, 0.86, 0.96, 0.1, 0.72], ['tube', '#ffffff', 0, 0.98, 0, 0.1, 0.08, 0.1]],
-  crown: [['tube', '#fcc419', 0, 0.66, 0, 0.65, 0.34, 0.65], ...ring(6, (x, z) => ['spike', '#fcc419', x * 0.54, 1, z * 0.54, 0.17, 0.44, 0.17]), ...ring(6, (x, z, k) => ['box', k % 2 ? '#e03131' : '#1c7ed6', x * 0.62, 0.66, z * 0.62, 0.14, 0.14, 0.14])],
   beanie: [['dome', '#c92a2a', 0, 0.24, 0, 0.7, 0.8, 0.7], ['tube', '#f8f9fa', 0, 0.28, 0, 0.72, 0.26, 0.72], ['ball', '#f8f9fa', 0, 1.12, 0, 0.22, 0.22, 0.22]],
   chef: [['tube', '#dee2e6', 0, 0.68, 0, 0.64, 0.5, 0.64], ['ball', '#ffffff', 0, 1.15, 0, 0.86, 0.4, 0.86]],
   straw: [['tube', '#e9c46a', 0, 0.42, 0, 1.2, 0.08, 1.2], ['dome', '#e9c46a', 0, 0.44, 0, 0.68, 0.62, 0.68], ['tube', '#a63d2f', 0, 0.54, 0, 0.7, 0.15, 0.7]],
   psycop: [ // 검은 머리, 선글라스, 빨간 복면
-    ['dome', '#15151a', 0, 0.2, 0, 0.71, 0.62, 0.71], ['hood', '#15151a', 0, 0.1, -0.04, 0.73, 0.66, 0.73],
-    ...[-0.95, -0.62, -0.3, 0.02, 0.34, 0.66, 0.96].map((a, i) => ['bang', '#15151a', Math.sin(a) * 0.62, 0.17, Math.cos(a) * 0.62, 0.17, [0.34, 0.27, 0.36, 0.28, 0.35, 0.26, 0.34][i], 0.13]),
+    ...hair('#15151a'),
     ...[-1, 1].flatMap((s) => [['box', '#0a0a0d', s * 0.27, 0.07, 0.61, 0.44, 0.24, 0.12], ['box', '#5f7391', s * 0.27 - 0.1, 0.13, 0.673, 0.13, 0.05, 0.01], ['box', '#0a0a0d', s * 0.62, 0.13, 0.28, 0.07, 0.07, 0.66]]), ['box', '#0a0a0d', 0, 0.13, 0.63, 0.16, 0.07, 0.1],
     ['tube', '#c3202b', 0, -0.34, 0, 0.665, 0.58, 0.665], ['mask', '#c3202b', 0, -0.33, 0.5, 0.46, 0.56, 0.32], ['tube', '#9c1822', 0, -0.045, 0, 0.675, 0.035, 0.675], ['tube', '#9c1822', 0, -0.47, 0, 0.675, 0.03, 0.675],
   ],
-  hood: [['hood', '#6741d9', 0, 0.06, -0.06, 0.84, 0.84, 0.84]],
 };
 function hatParts(kind, ghost) {
   const g = new THREE.Group();
@@ -181,6 +157,8 @@ function picture(key, map, ghost) {
 
 // 화면에서 빼고 그래픽 메모리도 비움 (같이 쓰는 모양은 다음에 쓸 때 다시 올라감)
 export function drop(o) { o.removeFromParent(); o.traverse((m) => m.geometry?.dispose()); }
+
+const CLAWS = [[-0.36, 0.2, 0.85], [-0.12, 0.26, 1.05], [0.12, 0.26, 1], [0.36, 0.2, 0.8], [0.3, -0.28, 0.55]]; // [옆, 앞, 길이]
 
 export class Character {
   constructor(scene, look) { // look = { skin: 번호 }
@@ -246,7 +224,7 @@ export class Character {
     this.look = look; this.ghost = ghost;
     this.body.clear();
     this.extra = null;
-    const S = SKINS[look.skin] ?? SKINS[0], skin = mat(S.head, ghost), shirt = mat(S.shirt, ghost), pants = S.check ? plaid(S.pants, S.check, ghost) : mat(S.pants, ghost), sleeves = mat(S.sleeve ?? S.shirt, ghost), shoes = mat(S.shoes, ghost);
+    const S = SKINS[look.skin] ?? SKINS[0], skin = mat(S.head, ghost), shirt = mat(S.shirt, ghost), pants = mat(S.pants, ghost), sleeves = mat(S.sleeve ?? S.shirt, ghost), shoes = mat(S.shoes, ghost);
     // 관절 6개: 허리(waist) · 목(head) · 어깨 2 · 엉덩이 2
     this.waist = new THREE.Group();
     const up = new THREE.Group();
@@ -269,6 +247,11 @@ export class Character {
       const sleeve = new THREE.Mesh(G.cube, sleeves);
       sleeve.scale.set(1.03, S.long ? 1.6 : 0.95, 1.03); sleeve.position.y = S.long ? -0.68 : -0.36;
       arm.add(sleeve);
+      if (S.cuff) { const cuff = new THREE.Mesh(G.cube, mat(S.cuff, ghost)); cuff.scale.set(1.01, 0.16, 1.01); cuff.position.y = -1.54; arm.add(cuff); }
+      if (S.claws) for (const [x, z, len] of CLAWS) { // 가시 손가락. 엄지는 몸 쪽
+        const m = new THREE.Mesh(hatGeo.bang, mat('#aeb4c2', ghost));
+        m.scale.set(0.13, len, 0.13); m.position.set(arm === this.armR ? x : -x, -1.86 - len / 2, z); arm.add(m);
+      }
     }
     this.legL = joint(this.body, G.limb, pants, 0.5, 2, -1);
     this.legR = joint(this.body, G.limb, pants, -0.5, 2, -1);
@@ -284,6 +267,9 @@ export class Character {
       const art = new THREE.Mesh(G.art, picture(`a${S.art}`, artTexture(S.art), ghost));
       art.position.z = 0.512; art.userData.flat = true;
       this.torso.add(art);
+    }
+    if (S.hood) for (const [color, y, w, h, d] of [[S.hood, 0.98, 0.74, 0.3, 0.42], ['#43289c', 1.1, 0.5, 0.22, 0.28]]) { // 벗어서 목 뒤로 넘긴 후드
+      const m = new THREE.Mesh(hatGeo.ball, mat(color, ghost)); m.position.set(0, y, -0.5); m.scale.set(w, h, d); this.torso.add(m);
     }
     const hat = hatParts(S.hat, ghost);
     hat.position.y = 0.6;

@@ -23,7 +23,7 @@ export const shop = {
   get money() { return mine()?.money ?? null; },
   set money(n) { if (mine()) save({ ...w, money: n }); },
   get ticket() { return mine()?.ticket; },
-  owns(i) { return !shop.on || !SKINS[i].price || !!mine()?.skins.includes(SKINS[i].name); },
+  owns(i) { return (!shop.on && !SKINS[i].rare) || !SKINS[i].price || !!mine()?.skins.includes(SKINS[i].name); },
   // 로그인한 사람의 지갑을 받아 옴
   async refresh() {
     const user = account.user;

@@ -2,6 +2,8 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Room } from '../server/room.js';
+import { Bank, Purse } from '../server/wallet.js';
+import { SKINS, onSale, randomLook } from '../shared/avatar.js';
 import { HACK, HACK_CUT, ROLES, STUN, onPhaseEnd } from '../server/rules.js';
 import { KILL_TIME } from '../shared/acts.js';
 import { ACTS } from '../shared/acts.js';
@@ -296,4 +298,31 @@ test('역할마다 능력이 있고, 봇은 모든 집에서 기계와 탈출구
   }
   for (let i = 0; i < 9; i++) { const [x, y, z] = jailSpot(i); assert.ok(!colliders.some((c) => x + 0.85 > c.x0 && x - 0.85 < c.x1 && z + 0.85 > c.z0 && z - 0.85 < c.z1 && y + 5.2 > c.y0 && y + 0.01 < c.y1)); }
   houses.forEach((h, i) => { const [x, z] = clampHome(i, 0, 0); assert.ok(Math.abs(x - h.x) < 7 && Math.abs(z - h.z) < 7); });
+});
+
+test('지갑: Cruel은 운영자만 무료, 겨울 스킨은 겨울에만 팔고, 없앤 스킨 값은 돌려준다', async () => {
+  const stores = new Map(), purse = (id) => { if (!stores.has(id)) stores.set(id, new Map()); const m = stores.get(id); return new Purse({ get: (k) => structuredClone(m.get(k)), put: (k, v) => { m.set(k, structuredClone(v)); } }); };
+  const bank = new Bank(purse, '', 'Boss, other');
+  for (const [id, money, skins] of [['boss', 0, []], ['kid', 1500, ['Royal', 'Chef', 'Skater']], ['poor', 999, []]]) stores.set(id, new Map([['w', { money, skins, pass: 'x' }]]));
+  assert.deepEqual((await bank.check('boss.x')).skins, ['Cruel']);
+  assert.equal(await bank.check('boss.y'), null);
+  assert.deepEqual(stores.get('boss').get('w').skins, [], '운영자에서 빠지면 다시 잠긴다');
+  assert.deepEqual(await bank.buy('boss.x', 'Cruel'), { money: 0, skins: ['Cruel'], ok: true });
+  const kid = await bank.check('kid.x');
+  assert.deepEqual([kid.money, kid.skins], [2200, ['Chef']], 'Royal 500 + Skater 200');
+  assert.deepEqual(await bank.buy('kid.x', 'Cruel'), { money: 1200, skins: ['Chef', 'Cruel'], ok: true });
+  assert.equal((await bank.check('kid.x')).money, 1200, '두 번 돌려주지 않는다');
+  assert.equal((await bank.buy('poor.x', 'Cruel')).ok, false);
+  assert.equal(await bank.buy('kid.z', 'Hoodie'), null);
+  const winter = SKINS.find((s) => s.name === 'Winter');
+  assert.deepEqual(['2026-12-01', '2027-02-28', '2027-03-01T12:00', '2027-07-01'].map((d) => onSale(winter, Date.parse(d))), [true, true, false, false]);
+  assert.equal(onSale(SKINS[1], Date.parse('2027-07-01')), true);
+  for (let i = 0; i < 200; i++) assert.ok(!SKINS[randomLook().skin].rare, '봇은 Cruel을 입지 않는다');
+});
+
+test('안 산 Cruel은 지갑이 없는 서버에서도 입을 수 없다', () => {
+  const { r } = setup(['mafia', 'citizen']);
+  r.setPhase('lobby');
+  assert.equal(r.add({ name: 'x', look: { skin: SKINS.findIndex((s) => s.rare) }, ws: { readyState: 1, send() {}, close() {} } }).look.skin, 0);
+  assert.equal(r.add({ name: 'y', look: { skin: 2 }, ws: { readyState: 1, send() {}, close() {} } }).look.skin, 2);
 });

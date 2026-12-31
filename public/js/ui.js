@@ -1,5 +1,5 @@
 // 화면 위의 2D UI. 게임 상태를 받아서 그리기만 하고, 누른 것은 콜백으로 알립니다.
-import { SKINS } from 'shared/avatar.js';
+import { SKINS, onSale } from 'shared/avatar.js';
 import { portrait } from './portrait.js';
 import { sound } from './sound.js';
 import { MONEY } from 'shared/money.js';
@@ -36,8 +36,8 @@ export function buildSkins(look, onChange) {
     $('#money').hidden = money === null; $('#money').textContent = `${money} ${MONEY.name}`;
     $('#skin-name').classList.toggle('locked', !has);
     buy.hidden = has;
-    buy.disabled = money === null || money < s.price;
-    put($('#buy-text'), money === null ? 'Log in to buy' : money < s.price ? 'Price' : 'Buy');
+    buy.disabled = money === null || money < s.price || !onSale(s);
+    put($('#buy-text'), !onSale(s) ? 'Only sold in winter' : money === null ? 'Log in to buy' : money < s.price ? 'Price' : 'Buy');
     $('#buy-price').textContent = `${s.price} ${MONEY.name}`;
   };
   const go = (d) => () => { look.skin = (look.skin + d + n) % n; show(); sound.click(); onChange(); };

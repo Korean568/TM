@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ACTS, HACK_RANGE, KILL_TIME, USE_RANGE } from 'shared/acts.js';
 import { terminals, exit, jail, clampHome } from 'shared/map.js';
 import { Character, drop } from './character.js';
-import { Kill, LYING } from './kill.js';
+import { Kill, LYING, killFilm, layTorn } from './kill.js';
 import { sweep } from './world.js';
 import { makeProp } from './props.js';
 import { HEAL_STEPS, healStep } from './moves.js';
@@ -34,7 +34,7 @@ export class Act {
   reset() {
     this.role = null; this.acts = []; this.keys = {}; this.mates = new Map(); this.me = { ...HP_NONE }; this.meAt = 0;
     this.w = { bodies: [], guns: [], kits: [], hack: terminals.map(() => 0), open: false };
-    this.stat = new Map(); this.deadInfo = null;
+    this.stat = new Map(); this.deadInfo = null; this.torn = new Set(); // torn: Cruel의 킬 모션에 당한 사람
     $('#acts').replaceChildren();
     this.syncWorld();
     for (const d of this.decoys) this.removeChar(d); this.decoys = [];
@@ -203,7 +203,7 @@ export class Act {
       c.tag.classList.toggle('gh', gone);
       if (s.hp) c.nameTag.textContent += ` ${s.hp}%`; // 의무병에게만 옴
       c.hidden = (gone && !this.out) || !!s.gone || (!!s.inv && !see) || this.kills.some((k) => k.victimId === p.id);
-      c.setHold(gone ? null : s.ch === 'heal' ? 'medkit' : s.h ?? null);
+      c.setHold(gone || this.kills.some((k) => k.killer === c && k.film.bare) ? null : s.ch === 'heal' ? 'medkit' : s.h ?? null);
       c.setGlow(!!s.glow && !gone && !isMe); // 내 화면은 눈부시지 않게
       c.block = !!s.blk;
       c.hurt = !!s.hurt && !gone;
@@ -220,6 +220,7 @@ export class Act {
     sync(this.bodies, this.w.bodies, (o) => { // 쓰러진 사람
       const p = this.state?.players.find((q) => q.id === o.pid), c = new Character(this.scene, p?.look ?? { skin: 0 });
       c.animate(0.016);
+      if (this.torn.has(o.pid) || this.kills.some((k) => k.victimId === o.pid && k.torn)) { this.torn.add(o.pid); layTorn(c); }
       for (const k in LYING) c[k].rotation.set(...LYING[k]);
       c.root.rotation.set(0, o.pos[3], 0); c.body.rotation.x = -Math.PI / 2; c.body.position.set(0, 0.55, 2.5);
       c.root.position.set(o.pos[0], o.pos[1], o.pos[2]);
@@ -279,16 +280,17 @@ export class Act {
         const v = g.chars.get(m.to), mine = m.to === g.me;
         if (me) { this.controls.pos.set(m.pos[0], m.pos[1], m.pos[2]); this.controls.ry = m.pos[3]; this.controls.vy = this.controls.speed = this.controls.dash = this.controls.emote = 0; } else c.place(m.pos);
         c.root.position.set(m.pos[0], m.pos[1], m.pos[2]); c.root.rotation.y = m.pos[3];
-        c.setHold('knife'); c.action = null;
+        const film = killFilm(c.look);
+        c.setHold(film.bare ? null : 'knife'); c.action = null;
         const p = mine ? this.controls.pos : v?.root.position, from = p && [p.x, p.y, p.z, v?.root.rotation.y ?? 0];
         this.kills.push(new Kill(this.scene, c, m.to, v?.look ?? { skin: 0 }, from, m.dur, (what, at) => {
           const d = Math.max(0, 1 - near2(this.controls.pos, at) / 75), say = (f) => { if (d > 0.03) sound.at(d, f); };
-          if (what === 'hit') { this.burst({ x: at.x, y: at.y - 1.5, z: at.z }, '#e03131', 14, { y: 0 }); say(sound.hit); } else if (what === 'slam') { this.burst({ x: at.x, y: 0.2, z: at.z }, '#c9ced9', 12, { y: 0, up: 5, spread: 12, life: 0.45 }); say(sound.punch); } else say(sound.swing);
-        }));
+          if (what === 'hit' || what === 'rip') { this.burst({ x: at.x, y: at.y - (what === 'rip' ? 0 : 1.5), z: at.z }, '#e03131', what === 'rip' ? 26 : 14, { y: 0 }); say(sound.hit); if (what === 'rip') say(sound.crack); } else if (what === 'slam') { this.burst({ x: at.x, y: 0.2, z: at.z }, '#c9ced9', 12, { y: 0, up: 5, spread: 12, life: 0.45 }); say(sound.punch); } else say(sound.swing);
+        }, film));
         if (v) v.hidden = true;
         break;
       }
-      case 'killend': this.kills = this.kills.filter((k) => { if (k.killer !== c) return true; k.end(); return false; }); this.dress(); break;
+      case 'killend': this.kills = this.kills.filter((k) => { if (k.killer !== c) return true; if (k.torn) this.torn.add(k.victimId); k.end(); return false; }); this.dress(); break;
       case 'poof': this.poof(m.pos ? { x: m.pos[0], y: m.pos[1], z: m.pos[2] } : pos); break;
       case 'clone': { // 분신은 앞으로 달려가고 본체는 투명해짐
         const p = g.state.players.find((q) => q.id === m.id), d = this.makeChar({ ...p, name: c.nameTag.textContent, look: c.look });
@@ -318,7 +320,7 @@ export class Act {
     // 킬 모션. 서버가 시체를 보내 주면 그 자리의 모형을 치움
     for (const k of this.kills) k.update();
     const over = this.kills.filter((k) => k.over && (k.t > KILL_TIME + 0.8 || this.w.bodies.some((b) => b.pid === k.victimId)));
-    if (over.length) { this.kills = this.kills.filter((k) => !over.includes(k)); over.forEach((k) => k.end()); this.dress(); }
+    if (over.length) { this.kills = this.kills.filter((k) => !over.includes(k)); over.forEach((k) => { if (k.torn) this.torn.add(k.victimId); k.end(); }); this.dress(); }
     c.frozen = this.kills.some((k) => !k.over && (k.killer.id === mine.id || k.victimId === mine.id)) || this.left(me.stun) > 0;
     if (this.left(me.stun)) c.dash = c.emote = 0;
     if (this.kills.some((k) => k.victimId === mine.id)) this.getGame().chars.get(mine.id).root.visible = false;

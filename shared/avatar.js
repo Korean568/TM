@@ -1,15 +1,16 @@
 // 캐릭터 스킨. 스킨을 더 만들려면 이 목록에 한 줄 추가하면 됩니다. 0번이 처음 들어온 사람이 입는 기본 스킨입니다.
 // head: 피부, shirt: 상의, pants: 하의, shoes: 신발, long: 긴소매, hat / face / art: 모자, 표정, 가슴 그림 (public/js/character.js에서 그림)
-// sleeve: 소매 색이 상의와 다를 때, check: 체크무늬 바지의 줄 색 둘, ko: 한국어 이름, price: 코인 가격 (없으면 무료). 산 스킨은 name으로 기억하니 name은 바꾸지 말 것
+// sleeve: 소매 색이 상의와 다를 때, ko: 한국어 이름, price: 코인 가격 (없으면 무료). 산 스킨은 name으로 기억하니 name은 바꾸지 말 것
+// cuff: 소매 끝 색, months: 살 수 있는 달 (산 사람은 언제나 입음), rare: 운영자만 무료이고 봇은 입지 않음, hood: 목 뒤로 넘긴 후드 색, claws: 가시 손가락, kill: 전용 킬 모션 (kill.js의 KILLS)
+const PSYCOP = { name: 'Psycop', ko: '사이콥', head: '#ecbf7d', shirt: '#70462a', sleeve: '#70462a', cuff: '#15161a', pants: '#1d1e24', shoes: '#0c0d10', long: true, hat: 'psycop', face: 'none', art: 'jacket' };
 export const SKINS = [
-  { name: 'Psycop', ko: '사이콥', head: '#f0c8a4', shirt: '#1b1d24', sleeve: '#1f2f63', pants: '#173f37', check: ['#0d2030', '#3f8a78'], shoes: '#111216', long: true, hat: 'psycop', face: 'none', art: 'vest' },
+  PSYCOP,
   { name: 'Gentleman', price: 300, head: '#ffd9b8', shirt: '#252a38', pants: '#1b1f2b', shoes: '#0c0d12', long: true, hat: 'fedora', face: 'suspect', art: 'suit' },
-  { name: 'Hoodie', price: 100, head: '#e0a878', shirt: '#6741d9', pants: '#343a46', shoes: '#f1f3f5', long: true, hat: 'hood', face: 'flat', art: 'hoodie' },
+  { name: 'Hoodie', price: 100, head: '#e0a878', shirt: '#6741d9', pants: '#343a46', shoes: '#f1f3f5', long: true, hat: 'brown', hood: '#5a38c4', face: 'flat', art: 'hoodie' },
   { name: 'Chef', price: 100, head: '#ffd9b8', shirt: '#f1f3f5', pants: '#495057', shoes: '#212529', long: true, hat: 'chef', face: 'grin', art: 'chef' },
   { name: 'Farmer', price: 100, head: '#a5694a', shirt: '#c92a2a', pants: '#1c5d99', shoes: '#5c4033', long: true, hat: 'straw', face: 'smile', art: 'overalls' },
-  { name: 'Skater', price: 200, head: '#6b4330', shirt: '#f59f00', pants: '#20242e', shoes: '#e03131', long: false, hat: 'cap', face: 'shades', art: 'star' },
-  { name: 'Royal', price: 500, head: '#ffd9b8', shirt: '#a61e4d', pants: '#f1f3f5', shoes: '#4a2c17', long: true, hat: 'crown', face: 'grin', art: 'royal' },
-  { name: 'Winter', price: 200, head: '#e0a878', shirt: '#1098ad', pants: '#5c4033', shoes: '#3b2a1d', long: true, hat: 'beanie', face: 'smile', art: 'sweater' },
+  { name: 'Winter', price: 200, months: [12, 1, 2], head: '#e0a878', shirt: '#1098ad', pants: '#5c4033', shoes: '#3b2a1d', long: true, hat: 'beanie', face: 'smile', art: 'sweater' },
+  { ...PSYCOP, name: 'Cruel', ko: 'Cruel', price: 1000, rare: true, claws: true, kill: 'claws' },
 ];
 
 export function cleanLook(raw) {
@@ -17,4 +18,7 @@ export function cleanLook(raw) {
   return { skin: Number.isInteger(i) && i >= 0 && i < SKINS.length ? i : 0 };
 }
 
-export const randomLook = () => ({ skin: Math.floor(Math.random() * SKINS.length) });
+const common = SKINS.flatMap((s, i) => (s.rare ? [] : [i]));
+export const randomLook = () => ({ skin: common[Math.floor(Math.random() * common.length)] });
+// 지금 살 수 있는지 (한국 시간 기준)
+export const onSale = (s, now = Date.now()) => !s.months || s.months.includes(new Date(now + 9 * 3600e3).getUTCMonth() + 1);

@@ -148,7 +148,7 @@ export class Room {
     const lobby = this.phase === 'lobby';
     const p = {
       id: `p${this.nextId++}`, token: bot ? null : crypto.randomUUID(),
-      ws, bot, seat, uid: null, look: this.bank && !bot && SKINS[cleanLook(look).skin].price ? { skin: 0 } : cleanLook(look), name: this.uniqueName(clean(name, 16) || 'Player'),
+      ws, bot, seat, uid: null, look: !bot && SKINS[cleanLook(look).skin][this.bank ? 'price' : 'rare'] ? { skin: 0 } : cleanLook(look), name: this.uniqueName(clean(name, 16) || 'Player'),
       playing: lobby, alive: lobby, role: null, offlineAt: null,
       pos: [...plazaSpot(seat, rules.MAX_PLAYERS, 16), 0, 0, 0], // x, y, z, 방향, 속도, 상태(1 공중, 4 올라가는 중), 감정 표현
       moved: true, needAll: true, // 이번에 위치를 보낼지, 모두의 위치를 받아야 하는지

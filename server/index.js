@@ -13,7 +13,7 @@ import { ROOM, bare, isPub } from '../shared/net.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = process.env.PORT === undefined ? 3000 : Number(process.env.PORT);
 const SPEED = Number(process.env.GAME_SPEED) || 1;
-const bank = process.env.BANK ? memoryBank(process.env.KS_API) : null; // 코인은 인터넷 서버에만 저장됨. 시험할 때만 BANK=1로 켬
+const bank = process.env.BANK ? memoryBank(process.env.KS_API, process.env.ADMINS) : null; // 코인은 인터넷 서버에만 저장됨. 시험할 때만 BANK=1로 켬
 
 // 주소 앞부분 → 폴더. 여기에 없는 폴더(server 등)는 밖에서 볼 수 없습니다.
 const MOUNTS = [

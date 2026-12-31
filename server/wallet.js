@@ -1,8 +1,11 @@
 // 지갑: 로그인한 사람의 코인과 산 스킨. 인터넷 서버(worker.js)에서는 한 사람마다 저장소 하나를 씁니다.
 // KS STUDIO 로그인 열쇠는 본인인지 확인할 때 한 번만 쓰고 저장하지 않습니다. 그 뒤로는 여기서 만든 표(ticket = 아이디.비밀값)를 씁니다.
-import { SKINS } from '../shared/avatar.js';
+import { SKINS, onSale } from '../shared/avatar.js';
 
 const KS = 'https://ksstudio-server.onrender.com';
+
+const GONE = { Skater: 200, Royal: 500 }; // 없앤 스킨. 산 사람에게는 값을 돌려줌
+const RARE = SKINS.filter((s) => s.rare).map((s) => s.name); // 운영자는 무료
 
 async function whoIs(token, api) {
   if (typeof token !== 'string' || !/^[\x21-\x7e]{4,1000}$/.test(token)) return null;
@@ -16,7 +19,12 @@ async function whoIs(token, api) {
 // 한 사람의 지갑. store = { get(key), put(key, value) }
 export class Purse {
   constructor(store) { this.store = store; }
-  async load() { return (await this.store.get('w')) ?? { money: 0, skins: [], pass: null }; }
+  async load() {
+    const w = (await this.store.get('w')) ?? { money: 0, skins: [], pass: null };
+    for (const n of w.skins) w.money += GONE[n] ?? 0;
+    w.skins = w.skins.filter((n) => !GONE[n]);
+    return w;
+  }
   save(w) { return this.store.put('w', w); }
 
   async open() {
@@ -32,7 +40,7 @@ export class Purse {
     const w = await this.load(), s = SKINS.find((x) => x.name === name);
     if (!w.pass || w.pass !== pass) return null;
     if (!s?.price || w.skins.includes(name)) return { money: w.money, skins: w.skins, ok: !!s };
-    if (w.money < s.price) return { money: w.money, skins: w.skins, ok: false };
+    if (w.money < s.price || !onSale(s)) return { money: w.money, skins: w.skins, ok: false };
     w.money -= s.price; w.skins = [...w.skins, name];
     await this.save(w);
     return { money: w.money, skins: w.skins, ok: true };
@@ -48,19 +56,26 @@ export class Purse {
 const split = (ticket) => { const s = String(ticket ?? ''), i = s.lastIndexOf('.'); return i > 0 && i <= 40 ? [s.slice(0, i), s.slice(i + 1)] : null; };
 
 export class Bank {
-  constructor(purse, api = KS) { this.purse = purse; this.api = api; } // purse(아이디) = 그 사람의 지갑
+  // purse(아이디) = 그 사람의 지갑, admins = 운영자 아이디 (쉼표로 구분). 저장소가 공개라서 코드에 적지 않고 서버 설정(ADMINS)에 둠
+  constructor(purse, api = KS, admins = '') { this.purse = purse; this.api = api; this.admins = admins.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean); }
+  skins(id, list) { return this.admins.includes(id.toLowerCase()) ? [...new Set([...list, ...RARE])] : list; }
 
   async login(token) {
     const id = await whoIs(token, this.api);
     if (!id) return null;
     const { pass, money, skins } = await this.purse(id).open();
-    return { ticket: `${id}.${pass}`, money, skins };
+    return { ticket: `${id}.${pass}`, money, skins: this.skins(id, skins) };
   }
   async check(ticket) {
     const t = split(ticket), w = t && await this.purse(t[0]).check(t[1]);
-    return w ? { id: t[0], money: w.money, skins: w.skins } : null;
+    return w ? { id: t[0], money: w.money, skins: this.skins(t[0], w.skins) } : null;
   }
-  async buy(ticket, skin) { const t = split(ticket); return t && this.purse(t[0]).buy(t[1], String(skin)); }
+  async buy(ticket, skin) {
+    const have = await this.check(ticket);
+    if (!have || have.skins.includes(skin)) return have && { money: have.money, skins: have.skins, ok: true };
+    const t = split(ticket), w = await this.purse(t[0]).buy(t[1], String(skin));
+    return w && { ...w, skins: this.skins(t[0], w.skins) };
+  }
   pay(id, n) { return this.purse(id).pay(n); }
 
   // 첫 화면에서 오는 요청. 보낸 것: { token } 로그인 · { ticket } 확인 · { ticket, buy } 스킨 사기 → [상태, 답]
@@ -76,10 +91,10 @@ export class Bank {
 }
 
 // 이 컴퓨터 서버에서 시험할 때 쓰는 지갑. 서버를 끄면 사라짐
-export function memoryBank(api) {
+export function memoryBank(api, admins) {
   const all = new Map();
   return new Bank((id) => {
     if (!all.has(id)) { const m = new Map(); all.set(id, new Purse({ get: (k) => structuredClone(m.get(k)), put: (k, v) => { m.set(k, structuredClone(v)); } })); }
     return all.get(id);
-  }, api);
+  }, api, admins);
 }

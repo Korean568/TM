@@ -3,6 +3,7 @@
 // 시간은 초. 킬 모션 전체 길이는 shared/acts.js의 KILL_TIME. 위치는 죽이는 사람 기준: +x 왼쪽, +y 위, +z 앞
 import * as THREE from 'three';
 import { KILL_TIME } from 'shared/acts.js';
+import { SKINS } from 'shared/avatar.js';
 import { Character, drop } from './character.js';
 import { makeProp } from './props.js';
 
@@ -40,7 +41,7 @@ export function killerPose(c, t, film) {
   if (body[6]) { c.body.position.y -= 0.8 * body[6]; c.legR.rotation.x -= 1.18 * body[6]; c.legL.rotation.x += 1.18 * body[6]; } // 한쪽 무릎 꿇기
   if (body[8]) { c.legL.rotation.x -= body[8]; c.legL.rotation.z += body[8] * 0.25; } // 왼발을 들어 밟기
   if (film.things) film.things(c, t);
-  if (film.spin) spin(c, film.spin, t, film.pivot); else if (c.prop) c.prop.rotation.x = (Math.PI / 2) * at(film.tilt, t, one)[0]; // 찌를 때는 칼끝이 앞으로
+  if (film.spin) spin(c, film.spin, t, film.pivot); else if (c.prop && film.tilt) c.prop.rotation.x = (Math.PI / 2) * at(film.tilt, t, one)[0]; // 찌를 때는 칼끝이 앞으로
 }
 // 총이나 톤파를 손에서 돌림. 방향은 화면 기준으로 적혀 있어서, 팔이 어디를 보든 그 방향이 되게 맞춤
 const HAND = new THREE.Vector3(0, -1.85, 0), FINGER = new THREE.Vector3(0, -0.3, 0.2), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
@@ -122,6 +123,29 @@ const lying = Object.fromEntries(Object.entries(LYING).map(([k, v]) => [k, new T
 
 const EVENTS = [[0.56, 'hit'], [1.05, 'slam'], [2.42, 'grab'], ...STABS.map((s) => [s, 'hit']), [7.95, 'slam']];
 
+// Cruel 스킨의 킬 모션: 가시 손가락으로 다리를 걸어 넘어뜨림 → 멱살을 잡아 들어 올림 → 머리를 뜯어 던짐 → 몸을 뜯음. 길이는 기본 킬 모션과 같음
+// grip: 멱살을 잡은 왼손을 따라가는 정도, tear: 머리를 뜯는 시간, 던지는 시간, 몸을 뜯는 시간
+const CLAWS = {
+  time: KILL_TIME, bare: true, grip: [[2.6, 0], [2.95, 1], [8.3, 1]], tear: { head: 6.2, toss: 7.05, body: 8.12 },
+  armR: [[0, -0.3, 0, -0.2], [0.42, 0.9, 0, -0.75], [0.52, 0.9, 0, -0.75], [0.72, -0.8, 0, 0.9], [0.95, -0.6, 0, 0.9], [1.3, 0, 0, -0.35], [2.9, 0.3, 0, -0.5], [4.1, 0.15, 0, -0.45], [4.6, -2.75, 0, -0.75], [5, -2.85, 0, -0.75], [5.25, -2.4, 0, 0.7], [5.5, -2.35, 0, 0.7], [5.65, -2.48, 0, 0.65], [5.8, -2.33, 0, 0.7], [5.95, -2.48, 0, 0.65], [6.08, -2.33, 0, 0.7], [6.25, -3, 0, -0.35], [6.85, -2.95, 0, -0.4], [7.02, -2.2, 0, -0.9], [7.15, -0.9, 0, -1.25], [7.4, 0.35, 0, -0.55], [7.55, 0.35, 0, -0.55], [7.68, -1.75, 0, 0.6], [8.05, -1.7, 0, 0.6], [8.22, -1.25, 0, -1.35], [8.65, -1.1, 0, -1.2], [9.05, -0.1, 0, -0.25], [KILL_TIME, 0, 0, -0.12]],
+  armL: [[0, -0.2, 0, 0.2], [0.5, -0.4, 0, 0.6], [0.8, 0.3, 0, 0.6], [1.3, 0, 0, 0.2], [2, 0, 0, 0.15], [2.55, -1.5, 0, 0], [2.95, -1.5, 0, 0], [3.55, -2.3, 0, -0.45], [6.05, -2.3, 0, -0.45], [6.22, -2.12, 0, -0.4], [7.5, -2.2, 0, -0.4], [8.05, -2.12, 0, -0.4], [8.22, -1.35, 0, 1.3], [8.65, -1.15, 0, 1.15], [9.05, -0.1, 0, 0.3], [KILL_TIME, 0, 0, 0.1]],
+  body: [[0, 0, 0, 0, 0, 0.05], [0.46, 0.5, -0.75, 0, 0.3, 0.24], [0.72, 0.85, 0.7, -0.4, 0.7, 0.26], [0.95, 0.75, 0.6, -0.3, 0.7, 0.24], [1.35, 0.05, 0, 0.15, 0.4, 0.12], [2, 0.05, 0, 0.15, 0.6, 0.12], [2.55, 0.95, -0.25, -0.45, 2.1, 0.22], [2.95, 0.95, -0.25, -0.45, 2, 0.22], [3.55, -0.05, -0.1, 0.05, 0.5, 0.2], [4.2, -0.05, -0.1, 0.05, 0.4, 0.2], [4.6, -0.12, -0.45, 0, 0.4, 0.2], [5, -0.14, -0.5, 0, 0.4, 0.2], [5.25, 0.12, 0.45, 0, 0.4, 0.22], [6.08, 0.1, 0.45, 0, 0.4, 0.22], [6.25, -0.16, -0.25, -0.25, 0.3, 0.2], [6.85, -0.14, -0.2, -0.3, 0.3, 0.2], [7.15, 0.12, -0.5, 0, 0.3, 0.2],
+    [7.55, -0.05, -0.45, 0, 0.3, 0.2], [7.68, 0.15, 0.5, 0, 0.4, 0.22], [8.05, 0.12, 0.45, 0, 0.4, 0.22], [8.22, -0.2, 0, -0.3, 0.2, 0.24], [8.65, -0.16, 0, -0.3, 0.2, 0.2], [9.05, 0, 0, 0.15, 0, 0.08], [KILL_TIME, 0, 0, 0, 0, 0.05]],
+  path: [
+    key(0.25, [0.2, 4, 3.3], [0, 1, 0], [0, 0, -1], 0.2), key(0.68, [0.2, 4, 3.3], [0, 1, 0], [0, 0, -1], 0.2), key(0.9, [0.3, 2.9, 5.1], [0, 0.35, 0.95], [0, 0.95, -0.35], 0.6), key(1.12, [0.3, 0.55, 6.1], [0, 0, 1], [0, 1, 0], 0), key(1.24, [0.3, 0.95, 6.15], [0, 0.1, 1], [0, 1, -0.1], 0.1), key(1.38, [0.3, 0.55, 6.2], [0, 0, 1], [0, 1, 0], 0),
+    key(1.8, [0.5, 1.5, 6.2], [0, 0.28, 0.96], [0, 0.96, -0.28], 0, 1), key(2.55, [0.9, 1.6, 5.9], [0, 0.32, 0.95], [0, 0.95, -0.32], 0, 1), key(2.95, [1.2, 2, 5.4], [0, 0.55, 0.85], [0, 0.85, -0.55], 0.3, 0.8),
+    key(3.55, [1, 4.6, 2.4], [0, 1, 0.05], [0, 0, -1], 0.5, 0.8), key(5.2, [1, 4.6, 2.4], [0, 1, 0.05], [0, 0, -1], 0.5, 0.7), key(5.5, [1, 4.6, 2.4], [0.1, 1, 0], [0, 0, -1], 0.6, 0.9), key(5.8, [1, 4.6, 2.4], [-0.08, 1, 0], [0, 0, -1], 0.6, 0.9), key(6.08, [1, 4.6, 2.4], [0.1, 1, 0], [0, 0, -1], 0.7, 0.8),
+    key(6.3, [1, 4.4, 2.4], [0.05, 1, 0.2], [0, 0, -1], 1), key(7.6, [1, 4.4, 2.4], [0, 1, 0.05], [0, 0, -1], 1), key(7.72, [1, 4.4, 2.4], [0, 1, -0.25], [0, 0, -1], 1), key(8.1, [1, 4.4, 2.4], [0, 1, 0], [0, 0, -1], 1),
+  ],
+  events: [[0.6, 'swing'], [0.72, 'hit'], [1.12, 'slam'], [2.75, 'grab'], [4.55, 'swing'], [5.25, 'hit'], [6.2, 'rip'], [7.05, 'swing'], [7.7, 'hit'], [8.14, 'rip'], [8.62, 'slam']],
+};
+// 뜯긴 조각이 바닥에 놓이는 자리. 시체 기준 [x, y, z, 숙임, 방향, 기울기]
+const TORN = { torso: [0.2, 0.55, 0.1, -Math.PI / 2, 0.35, 0], head: [-1.2, 0.62, -3, 0.2, 2.4, 1.45], armR: [-2.6, 0.5, 1.4, Math.PI / 2, 0.8, 0], armL: [2.5, 0.5, -1.2, Math.PI / 2, 2.4, 0], legR: [-1.2, 0.5, 2.4, Math.PI / 2, -2.2, 0], legL: [2, 0.5, 1.7, Math.PI / 2, 2.9, 0] };
+const PARTS = Object.keys(TORN), spot = ([x, y, z, rx, ry, rz]) => ({ p: new THREE.Vector3(x, y, z), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')) });
+export function layTorn(c) { for (const k of PARTS) { const { p, q } = spot(TORN[k]); c.root.add(c[k]); c[k].position.copy(p); c[k].quaternion.copy(q); } }
+
+const KILLS = { claws: CLAWS }; // 스킨의 kill → 전용 킬 모션
+export const killFilm = (look) => KILLS[SKINS[look.skin]?.kill] ?? KILL;
 const KILL = { time: KILL_TIME, armR: ARM_R, armL: ARM_L, body: BODY, path: PATH, events: EVENTS, tilt: [[4.3, 0], [4.5, 1], [7.1, 1], [7.3, 0]] };
 
 // 마피아 역할 모션 (사용자가 영상으로 보여 준 동작): 붙잡은 사람을 찌름 → 머리 위로 들어 왼쪽으로 던짐 → 걸어 나옴 → 옆으로 돌아서며 칼을 화면에 겨눔
@@ -332,12 +356,48 @@ export class Kill {
     const a = PATH[i], b = PATH[i + 1] ?? a, m = a === b || t < a.t ? 0 : smooth(Math.min(1, (t - a.t) / (b.t - a.t)));
     const n = a.n.clone().lerp(b.n, m), q = a.q.clone().slerp(b.q, m), limp = a.limp + (b.limp - a.limp) * m, flee = a.flee + (b.flee - a.flee) * m;
     n.applyQuaternion(k.quaternion).add(k.position); q.premultiply(k.quaternion);
+    if (film.grip) { this.killer.root.updateMatrixWorld(true); n.lerp(this.killer.armL.localToWorld(new THREE.Vector3(0, -2, 0)).add(new THREE.Vector3(0, 0.1, 0.55).applyQuaternion(k.quaternion)), at(film.grip, t, one)[0]); }
     if (this.from && t < PATH[0].t) { const s = smooth(t / PATH[0].t); n.lerpVectors(this.from.n, n, s); q.slerpQuaternions(this.from.q, q, s); }
     d.root.quaternion.copy(q);
     d.root.position.copy(n).addScaledVector(new THREE.Vector3(0, 4, 0).applyQuaternion(q), -1);
     this.limbs(d, q, limp, flee, t);
+    if (film.tear) this.tear(t);
     events(n);
   }
+
+  // 머리와 몸이 조각으로 떨어짐. 조각은 시체가 놓일 자리로 날아가 튕김
+  tear(t) {
+    const { head, toss, body } = this.film.tear, d = this.doll, k = this.base;
+    this.bits ??= {};
+    const take = (names) => {
+      d.root.updateMatrixWorld(true);
+      for (const n of names) {
+        const m = d[n].clone();
+        d[n].matrixWorld.decompose(m.position, m.quaternion, m.scale);
+        this.killer.scene.add(m); d[n].visible = false;
+        this.bits[n] = { m, p: m.position.clone(), q: m.quaternion.clone() };
+      }
+    };
+    if (t >= head && !this.bits.head) take(['head']);
+    if (t >= body && !this.bits.torso) take(PARTS.filter((n) => n !== 'head'));
+    for (const [n, b] of Object.entries(this.bits)) {
+      const start = n === 'head' ? toss : body;
+      if (t < start) { // 손에 들린 머리
+        this.killer.root.updateMatrixWorld(true);
+        const s = smooth(Math.min(1, (t - head) / 0.12)), hand = this.killer.armR.localToWorld(new THREE.Vector3(0.1, -2.75, 0.1));
+        hand.y -= 0.5;
+        b.p.copy(b.m.position.lerp(hand, s)); b.q.copy(b.m.quaternion);
+        continue;
+      }
+      const s = Math.min(1, (t - start) / 0.62), hop = Math.min(1, Math.max(0, (t - start - 0.62) / 0.25)), to = spot(TORN[n]), turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+      to.p.applyQuaternion(turn).add(new THREE.Vector3(0, 0, 2.8)).applyQuaternion(k.quaternion).add(k.position); to.q.premultiply(turn).premultiply(k.quaternion);
+      b.m.position.lerpVectors(b.p, to.p, s);
+      b.m.position.y = b.p.y + (to.p.y - b.p.y) * s * s + Math.sin(s * Math.PI) * 0.9 + Math.sin(hop * Math.PI) * 0.35;
+      b.m.quaternion.slerpQuaternions(b.q, to.q, s);
+      if (s < 1) b.m.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), s * Math.PI * 2));
+    }
+  }
+  get torn() { return !!this.bits?.head; }
 
   // 늘어진 팔다리는 땅 쪽으로 처지고, 도망칠 때는 허우적거림
   limbs(d, q, limp, flee, t) {
@@ -352,5 +412,5 @@ export class Kill {
     d.head.rotation.set(0.45 * limp, 0, 0.12 * limp);
   }
 
-  end() { this.killer.finish = null; endPose(this.killer); this.doll?.dispose(); }
+  end() { this.killer.finish = null; endPose(this.killer); this.doll?.dispose(); for (const n in this.bits) drop(this.bits[n].m); }
 }
