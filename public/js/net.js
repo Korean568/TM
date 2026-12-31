@@ -9,7 +9,7 @@ export const API = window.MAFIA_ROOM ?? (location.hostname.endsWith('.github.io'
 const TAG = window.MAFIA_NET ?? ''; // 시험용 방 앞말 (t-xxxx-)
 const BAD = "Can't reach the server. Check your internet connection.";
 const WHY = {
-  full: 'This room is full.', none: 'No room has that code. Check it and try again.', taken: 'That room code is already in use.',
+  full: 'This room is full.', none: 'No game has that code. Check it and try again.', taken: 'That game code is already in use.',
   busy: 'A game is already running there.', ver: 'There is a new version. Please refresh the page.',
 };
 const rand = (a, b) => a + Math.random() * (b - a);

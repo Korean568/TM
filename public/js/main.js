@@ -166,7 +166,7 @@ $('#create').onclick = () => enter((p) => net.host(p));
 $('#join').onsubmit = (e) => {
   e.preventDefault();
   const code = $('#code').value.trim();
-  if (!/^\d{6}$/.test(code)) { $('#error').textContent = 'Enter the 6-digit room code.'; $('#code').focus(); return; }
+  if (!/^\d{6}$/.test(code)) { $('#error').textContent = 'Enter the 6-digit game code.'; $('#code').focus(); return; }
   enter((p) => net.join(code, p));
 };
 $('#code').oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, ''); };
@@ -365,7 +365,7 @@ addEventListener('pointermove', (e) => { if (doll && dragX !== null) { spin += (
 addEventListener('pointerup', () => { dragX = null; });
 
 // ── 매 프레임 ─────────────────────────────────────────
-const HAT_TOP = { none: 0, psycop: 0.2, fedora: 0.7, beanie: 0.7, chef: 1, straw: 0.5, brown: 0.2, sidecap: 0.4 }; // 모자 높이만큼 이름표를 올림
+const HAT_TOP = { none: 0, psycop: 0.2, fedora: 0.7, beanie: 0.7, chef: 1, straw: 0.5, brown: 0.2, sidecap: 0.4, scientist: 0.2, ninja: 0.3 }; // 모자 높이만큼 이름표를 올림
 const v = new THREE.Vector3();
 let last = performance.now(), sentAt = 0, sentKey = '', stepAt = 0, slow = 0, tick = 0;
 

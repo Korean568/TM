@@ -9,11 +9,11 @@
 - **Log in / Sign up**: KS STUDIO 게임 광장과 같은 계정을 씁니다. (운영자 허락을 받음) 비밀번호는 KS STUDIO 서버로만 보냅니다. 이 게임의 서버는 로그인 열쇠를 받아 본인인지 확인만 하고 저장하지 않습니다.
 - **코인**: 한 판이 끝나면 승리 50 · 패배 20 · 참가 10 · 처치나 체포 15 · 낮에 버틴 30초마다 3 (최대 60)을 받아 스킨을 삽니다. 로그인한 사람만 모을 수 있고, 인터넷 서버에만 저장됩니다.
 - **Play as guest**: 로그인 없이 닉네임만 적고 합니다. KS STUDIO 서버가 쉬고 있으면 첫 로그인이 1분쯤 걸릴 수 있습니다.
-- 게임 글자는 영어입니다. 브라우저가 다른 언어면 구글 번역으로 볼지 물어봅니다. 번역하면 화면의 글자와 채팅이 구글로 전송됩니다.
+- 게임 글자는 영어입니다. 브라우저가 다른 언어면 구글 번역으로 볼지 물어봅니다. 첫 화면의 Translate 버튼에서 언어를 직접 고를 수도 있습니다. 번역하면 화면의 글자와 채팅이 구글로 전송됩니다.
 
 ## 멀티플레이
 
-- **Play**를 누르면 빈자리가 있는 공개 서버에 자동으로 들어갑니다. 와이파이가 달라도 만날 수 있습니다.
+- **Start game**을 누르면 빈자리가 있는 공개 서버에 자동으로 들어갑니다. 와이파이가 달라도 만날 수 있습니다.
 - 친구끼리만 하려면 한 명이 **Create**를 누르고, 친구들은 방 번호 6자리를 입력해 **Join**을 누릅니다.
 - 15명이 모이면 방장이 시작합니다. 모자라면 **Bots +** 로 채울 수 있습니다.
 - 끊기면 자동으로 같은 자리에 다시 붙습니다.
@@ -74,7 +74,7 @@
 - `public/js/act.js` 능력 버튼과 효과, `public/js/moves.js` 공격·치료 모션, `public/js/kill.js` 칼 킬 모션과 마피아 역할 모션, `public/js/props.js` 무기 모양
 - `shared/map.js` 마을 지도
 - `shared/avatar.js` 캐릭터 스킨 (맨 위가 기본 스킨), `public/js/character.js` 모자와 옷 그림
-- Cruel 스킨은 전용 킬 모션이 있고 (`public/js/kill.js`의 `CLAWS`), 운영자만 무료입니다. 운영자 아이디는 서버 설정 `ADMINS`에 있습니다 (`npx wrangler secret put ADMINS`). Kid 스킨은 팔지 않습니다. 운영자와, 서버 설정 `GIFTS`에 `아이디:Kid`로 적은 사람만 입습니다. 칼 대신 주먹을 쓰지만 세기와 거리는 같습니다. Winter는 12~2월에만 팝니다.
+- Cruel 스킨은 전용 킬 모션이 있고 (`public/js/kill.js`의 `CLAWS`), 운영자만 무료입니다. 운영자 아이디는 서버 설정 `ADMINS`에 있습니다 (`npx wrangler secret put ADMINS`). Kid 스킨은 팔지 않습니다. 운영자와, 서버 설정 `GIFTS`에 `아이디:Kid`로 적은 사람만 입습니다. 칼 대신 주먹을 쓰지만 세기와 거리는 같습니다. Winter는 12~2월에만 팝니다. Scientist는 칼 대신 비커를 듭니다 (`weapon`). 세기와 거리는 같습니다.
 - `shared/money.js` 코인 이름, `server/rules.js`의 `PAY` 코인 양, `shared/avatar.js`의 `price` 스킨 가격, `server/wallet.js` 지갑, `public/js/shop.js` 상점
 - `public/js/account.js` 로그인, `public/js/translate.js` 구글 번역, `public/js/intro.js` 시작할 때 역할 공개 장면 (`public/sound`의 녹음 두 개가 동시에 나오고, 끝나면 역할이 공개됨)
 - `public/js/motion.js` 걷기·뛰기 모션 (피싱 시뮬레이터와 같은 값)

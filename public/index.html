@@ -33,15 +33,15 @@
     <label class="field" id="name-row"><span>Nickname</span><input id="name" maxlength="16" placeholder="Enter a name"></label>
     <div class="field"><span>Skin</span><div class="cycle"><button type="button" id="skin-prev" aria-label="Previous skin">‹</button><b id="skin-name"></b><button type="button" id="skin-next" aria-label="Next skin">›</button></div></div>
     <button type="button" id="buy" class="btn blue" hidden><span id="buy-text"></span> <span id="buy-price" translate="no"></span></button>
-    <button type="button" id="play" class="btn green">Play</button>
+    <button type="button" id="play" class="btn green">Start game</button>
     <div class="code-row">
-      <input id="code" inputmode="numeric" maxlength="6" placeholder="Room code" aria-label="6-digit room code">
+      <input id="code" inputmode="numeric" maxlength="6" placeholder="Game code" aria-label="6-digit game code">
       <button type="submit" class="btn blue">Join</button>
       <button type="button" id="create" class="btn blue">Create</button>
     </div>
     <p id="error" role="alert"></p>
   </form>
-  <button type="button" id="lang" translate="no" hidden>🌐 Translate</button>
+  <button type="button" id="lang" translate="no">🌐 Translate</button>
 </main>
 
 <div id="hud">
@@ -128,7 +128,8 @@
 
 <div id="offline">Connection lost. Reconnecting…</div>
 <div id="translate" class="panel" role="dialog" aria-labelledby="tr-title" translate="no" hidden>
-  <b id="tr-title"></b><p id="tr-note"></p>
+  <b id="tr-title"></b>
+  <select id="tr-lang" aria-label="Language"></select><p id="tr-note"></p>
   <div><button id="tr-yes" type="button" class="btn green"></button><button id="tr-no" type="button" class="btn blue"></button></div>
 </div>
 <script type="module" src="js/fresh.js"></script>

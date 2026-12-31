@@ -75,6 +75,8 @@ button:disabled { cursor: default; }
 /* 번역할지 묻는 창 */
 #translate { position: fixed; z-index: 50; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, calc(100vw - 32px)); background: var(--ink); box-shadow: 0 0 0 100vmax rgba(10, 7, 5, .72); padding: 22px; display: grid; gap: 12px; text-align: center; }
 #translate b { font-size: 20px; }
+#tr-lang { width: 100%; font: inherit; font-weight: 700; color: var(--paper); background: #2a221b; border: 1px solid rgba(211, 170, 82, .45); border-radius: 2px; padding: 10px 12px; }
+#translate .btn:disabled { opacity: .5; }
 #translate p { color: var(--dim); font-size: 14px; }
 #translate div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 #translate .btn { font-size: 15px; padding-inline: 8px; }

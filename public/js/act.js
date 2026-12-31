@@ -247,6 +247,7 @@ export class Act {
       this.bits.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * spread, up * (0.3 + Math.random()), (Math.random() - 0.5) * spread), t: 0, life: life * (0.7 + Math.random() * 0.6), g: 20 });
     }
   }
+  splash(p, ry) { this.burst({ x: p.x + Math.sin(ry) * 3.2, y: p.y, z: p.z + Math.cos(ry) * 3.2 }, '#4be37a', 12, { y: 3.4, up: 5, spread: 7, size: 0.32, life: 0.5 }); } // 비커의 약이 튐
   poof(pos) { this.burst(pos, '#dfe5f2', 16, { up: 4, spread: 12, size: 1.1, life: 0.55 }); sound.poof(); }
   line(a, b) {
     const m = new THREE.Mesh(cube, new THREE.MeshBasicMaterial({ color: '#fff3b0', transparent: true }));
@@ -260,7 +261,7 @@ export class Act {
     const me = m.id === g.me, pos = me ? this.controls.pos : c.root.position, far = near2(this.controls.pos, pos), vol = Math.max(0, 1 - far / 75);
     const say = (f) => { if (vol > 0.03) sound.at(vol, f); };
     switch (m.k) {
-      case 'swing': c.act(m.a); say(m.a === 'punch' || (m.a === 'knife' && c.fists) ? sound.punch : sound.swing); break;
+      case 'swing': c.act(m.a); if (m.a === 'knife' && c.hold === 'beaker') setTimeout(() => this.splash(pos, c.root.rotation.y), 170); say(m.a === 'punch' || (m.a === 'knife' && c.fists) ? sound.punch : sound.swing); break;
       case 'shot': {
         c.setHold('gun'); c.act('gun'); say(sound.shot);
         const from = new THREE.Vector3(pos.x, pos.y + 4.1, pos.z);
@@ -285,7 +286,7 @@ export class Act {
         const p = mine ? this.controls.pos : v?.root.position, from = p && [p.x, p.y, p.z, v?.root.rotation.y ?? 0];
         this.kills.push(new Kill(this.scene, c, m.to, v?.look ?? { skin: 0 }, from, m.dur, (what, at) => {
           const d = Math.max(0, 1 - near2(this.controls.pos, at) / 75), say = (f) => { if (d > 0.03) sound.at(d, f); };
-          if (what === 'hit' || what === 'rip') { this.burst({ x: at.x, y: at.y - (what === 'rip' ? 0 : 1.5), z: at.z }, '#e03131', what === 'rip' ? 26 : 14, { y: 0 }); say(sound.hit); if (what === 'rip') say(sound.crack); } else if (what === 'boom') {
+          if (what === 'hit' || what === 'rip') { this.burst({ x: at.x, y: at.y - (what === 'rip' ? 0 : 1.5), z: at.z }, '#e03131', what === 'rip' ? 26 : 14, { y: 0 }); if (c.hold === 'beaker') this.burst({ x: at.x, y: at.y - 0.6, z: at.z }, '#4be37a', 14, { y: 0, size: 0.36 }); say(sound.hit); if (what === 'rip') say(sound.crack); } else if (what === 'boom') {
             for (const color of ['#ff2b2b', '#ff8a5c', '#1a0a0c']) this.burst({ x: at.x, y: 1, z: at.z }, color, 16, { y: 0, up: 16, spread: 26, size: 0.6, life: 0.9 });
             say(sound.boom); $('#blast').animate([{ opacity: 0.5 * d }, { opacity: 0 }], 800);
           } else if (what === 'beep') say(sound.click); else if (what === 'slam') { this.burst({ x: at.x, y: 0.2, z: at.z }, '#c9ced9', 12, { y: 0, up: 5, spread: 12, life: 0.45 }); say(sound.punch); } else say(sound.swing);

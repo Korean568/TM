@@ -56,6 +56,16 @@ function faceTexture(i) {
     g.fillStyle = '#7a1d1d'; g.beginPath(); g.arc(128, 142, 56, 0, Math.PI); g.closePath(); g.fill();
     g.fillStyle = '#ffffff'; g.fillRect(82, 142, 92, 15);
   }
+  if (i === 'scientist') { // 흰 눈썹, 둥근 안경 (블로그 오프닝의 과학자 얼굴)
+    g.fillStyle = '#e9eef2'; g.fillRect(56, 56, 52, 14); g.fillRect(148, 56, 52, 14);
+    g.fillStyle = '#17181d'; g.fillRect(80, 104, 16, 22); g.fillRect(160, 104, 16, 22);
+    g.lineWidth = 11; for (const x of [88, 168]) { g.beginPath(); g.arc(x, 114, 33, 0, 7); g.stroke(); } line(10, 121, 110, 135, 110); line(10, 55, 110, 20, 100); line(10, 201, 110, 236, 100);
+    smile(166, 30, 10);
+  }
+  if (i === 'ninja') { // 두건 사이로 화난 눈만 보임
+    g.beginPath(); g.moveTo(46, 74); g.lineTo(116, 108); g.lineTo(116, 90); g.lineTo(46, 58); g.fill(); g.beginPath(); g.moveTo(210, 74); g.lineTo(140, 108); g.lineTo(140, 90); g.lineTo(210, 58); g.fill();
+    g.fillRect(80, 104, 24, 20); g.fillRect(152, 104, 24, 20);
+  }
   if (i === 'flat') { eye(90); eye(166); line(10, 98, 174, 158, 174); }
   if (i === 'suspect') { eye(90, 104, 13, 16); eye(166, 104, 13, 16); line(11, 66, 70, 112, 84); line(11, 144, 74, 188, 60); line(10, 104, 180, 134, 172, 160, 176); }
   const t = new THREE.CanvasTexture(c);
@@ -87,6 +97,11 @@ function artTexture(kind) {
   }
   if (kind === 'hoodie') { poly('#5030b0', 60, 150, 196, 150, 222, 232, 34, 232); box('#f1f3f5', 98, 0, 7, 74); box('#f1f3f5', 151, 0, 7, 62); poly('#5030b0', 64, 0, 192, 0, 160, 26, 96, 26); }
   if (kind === 'chef') { poly('#c92a2a', 66, 0, 190, 0, 144, 36, 158, 72, 128, 52, 98, 72, 112, 36); box('#ced4da', 126, 60, 4, 196); box('#8a6414', 170, 88, 62, 30); box('#f0c040', 172, 90, 58, 26); box('#8a6414', 180, 98, 42, 4); box('#8a6414', 186, 106, 30, 4); for (const y of [98, 146, 194]) { dot('#343a40', 98, y, 9); dot('#343a40', 158, y, 9); } }
+  if (kind === 'labcoat') { // 가운 깃, 속의 파란 셔츠, 주머니와 펜
+    poly('#5aa0d8', 92, 0, 164, 0, 128, 88); g.strokeStyle = '#b9c2cd'; g.lineWidth = 7; g.beginPath(); g.moveTo(128, 88); g.lineTo(128, 256); g.moveTo(92, 0); g.lineTo(76, 104); g.lineTo(128, 88); g.moveTo(164, 0); g.lineTo(180, 104); g.lineTo(128, 88); g.stroke();
+    box('#c3cad3', 172, 134, 48, 50); box('#e05050', 182, 114, 8, 30); box('#3a7bd5', 198, 114, 8, 30); dot('#8d97a5', 142, 150, 6); dot('#8d97a5', 142, 204, 6);
+  }
+  if (kind === 'ninja') { for (let y = 14; y < 256; y += 44) box('#2c2c33', 0, y, 256, 16); poly('#17171b', 40, 0, 62, 0, 226, 208, 204, 208); box('#17171b', 0, 208, 256, 26); }
   if (kind === 'overalls') { box('#1c5d99', 44, 0, 32, 96); box('#1c5d99', 180, 0, 32, 96); box('#1c5d99', 44, 88, 168, 168); box('#17497a', 88, 124, 80, 62); dot('#ffd43b', 60, 100, 10); dot('#ffd43b', 196, 100, 10); }
   if (kind === 'sweater') { for (const [y, col] of [[56, '#f1f3f5'], [150, '#f1f3f5']]) { g.strokeStyle = col; g.lineWidth = 16; g.beginPath(); for (let k = 0; k <= 8; k++) g[k ? 'lineTo' : 'moveTo'](k * 32, y + (k % 2 ? 34 : 0)); g.stroke(); } box('#c92a2a', 0, 112, 256, 14); box('#c92a2a', 0, 206, 256, 14); }
   const t = new THREE.CanvasTexture(c);
@@ -115,6 +130,14 @@ const HATS = {
   none: [],
   fedora: [['tube', '#22252f', 0, 0.42, 0, 1.08, 0.1, 1.08], ['taper', '#22252f', 0, 0.82, 0, 0.68, 0.72, 0.68], ['tube', '#c4281c', 0, 0.56, 0, 0.7, 0.18, 0.7]],
   sidecap: [['tube', '#b3202a', 0, 0.42, 0, 0.68, 0.2, 0.68], ['dome', '#b3202a', 0, 0.5, 0, 0.68, 0.42, 0.68], ['ball', '#9a1a23', 0, 0.92, 0, 0.09, 0.05, 0.09], ['box', '#9a1a23', 0.8, 0.36, 0.08, 0.74, 0.08, 0.86]], // 챙이 옆으로 간 빨간 모자
+  scientist: [ // 옆으로 뻗친 흰 머리
+    ['dome', '#e9eef2', 0, 0.3, -0.03, 0.73, 0.56, 0.73], ['hood', '#e9eef2', 0, 0.12, -0.05, 0.72, 0.62, 0.72],
+    ...[-1, 1].flatMap((s) => [['ball', '#e9eef2', s * 0.76, 0.2, -0.08, 0.34, 0.3, 0.42], ['ball', '#f8fafc', s * 0.92, 0.42, -0.12, 0.24, 0.22, 0.28], ['ball', '#dfe5eb', s * 0.84, -0.06, -0.14, 0.24, 0.22, 0.32]]),
+  ],
+  ninja: [ // 보라 두건과 검은 복면. 눈만 보임
+    ['tube', '#5b3a86', 0, 0.44, 0, 0.67, 0.4, 0.67], ['dome', '#5b3a86', 0, 0.6, 0, 0.67, 0.2, 0.67], ['hood', '#5b3a86', 0, 0, -0.03, 0.72, 0.9, 0.7], ['tube', '#26262e', 0, -0.36, 0, 0.67, 0.54, 0.67], ['tube', '#26262e', 0, 0.3, 0, 0.7, 0.14, 0.7],
+    ['box', '#26262e', 0.16, 0.12, -0.82, 0.14, 0.5, 0.08], ['box', '#26262e', -0.12, 0.06, -0.82, 0.14, 0.62, 0.08],
+  ],
   beanie: [['dome', '#c92a2a', 0, 0.24, 0, 0.7, 0.8, 0.7], ['tube', '#f8f9fa', 0, 0.28, 0, 0.72, 0.26, 0.72], ['ball', '#f8f9fa', 0, 1.12, 0, 0.22, 0.22, 0.22]],
   chef: [['tube', '#dee2e6', 0, 0.68, 0, 0.64, 0.5, 0.64], ['ball', '#ffffff', 0, 1.15, 0, 0.86, 0.4, 0.86]],
   straw: [['tube', '#e9c46a', 0, 0.42, 0, 1.2, 0.08, 1.2], ['dome', '#e9c46a', 0, 0.44, 0, 0.68, 0.62, 0.68], ['tube', '#a63d2f', 0, 0.54, 0, 0.7, 0.15, 0.7]],
@@ -186,7 +209,7 @@ export class Character {
 
   // 손에 든 물건
   setHold(kind) {
-    if (kind === 'knife' && this.fists) kind = 'fists';
+    if (kind === 'knife') kind = this.fists ? 'fists' : SKINS[this.look.skin]?.weapon ?? kind;
     if (kind === this.hold && (!this.prop || this.prop.parent === this.armR)) return;
     this.hold = kind;
     if (this.prop) drop(this.prop);
@@ -268,6 +291,7 @@ export class Character {
       const shoe = new THREE.Mesh(G.cube, shoes);
       shoe.scale.set(1.02, 0.4, 1.08); shoe.position.set(0, -1.8, 0.03);
       leg.add(shoe);
+      if (S.coat) { const tail = new THREE.Mesh(G.cube, shirt); tail.scale.set(1.06, 0.95, 1.1); tail.position.y = -0.42; leg.add(tail); } // 자락은 다리를 따라 움직임
     }
     this.head = joint(up, G.head, skin, 0, 4, 0.6);
     const face = new THREE.Mesh(G.face, picture(`f${S.face}`, faceTexture(S.face), ghost));
@@ -279,6 +303,9 @@ export class Character {
     }
     if (S.hood) for (const [color, y, w, h, d] of [[S.hood, 0.98, 0.74, 0.3, 0.42], ['#43289c', 1.1, 0.5, 0.22, 0.28]]) { // 벗어서 목 뒤로 넘긴 후드
       const m = new THREE.Mesh(hatGeo.ball, mat(color, ghost)); m.position.set(0, y, -0.5); m.scale.set(w, h, d); this.torso.add(m);
+    }
+    if (S.sword) for (const [color, y, w, h] of [['#17171b', -0.2, 0.26, 2.3], ['#8a8a90', 1.02, 0.44, 0.1], ['#b9a15a', 1.34, 0.18, 0.56]]) { // 등에 비스듬히 멘 칼집과 손잡이
+      const m = new THREE.Mesh(G.cube, mat(color, ghost)); m.position.set(-Math.sin(0.72) * y, Math.cos(0.72) * y, -0.62); m.rotation.z = 0.72; m.scale.set(w, h, 0.18); this.torso.add(m);
     }
     const hat = hatParts(S.hat, ghost);
     hat.position.y = 0.6;
