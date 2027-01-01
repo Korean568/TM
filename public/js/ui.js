@@ -32,8 +32,8 @@ export function putNum(e, t, num = '') {
 export function buildSkins(look, onChange) {
   const n = SKINS.length, name = $('#skin-name');
   const show = () => {
-    const s = SKINS[look.skin], ko = lang() === 'ko', label = el('span', '', ko ? s.ko : s.name); // 칸을 새로 만들어야 구글이 다시 번역함
-    label.translate = !ko && s.name !== 'Psycop'; // 한국어 이름은 정해 둔 것을 쓰고, Psycop은 지어낸 말이라 번역하지 않음
+    const s = SKINS[look.skin], ko = lang() === 'ko', label = el('span', '', ko ? s.ko : s.title ?? s.name); // 칸을 새로 만들어야 구글이 다시 번역함
+    label.translate = !ko && !s.title; // 한국어 이름은 정해 둔 것을 쓰고, 사람 이름은 번역하지 않음
     name.replaceChildren(label);
     const has = shop.owns(look.skin), money = shop.money, buy = $('#buy');
     $('#money').hidden = money === null; $('#money').textContent = `${money} ${MONEY.name}`;
