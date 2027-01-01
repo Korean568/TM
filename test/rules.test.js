@@ -300,16 +300,17 @@ test('역할마다 능력이 있고, 봇은 모든 집에서 기계와 탈출구
   houses.forEach((h, i) => { const [x, z] = clampHome(i, 0, 0); assert.ok(Math.abs(x - h.x) < 7 && Math.abs(z - h.z) < 7); });
 });
 
+const RARE = ['Cruel', 'Kid', 'Scientist', 'Ninja', 'Tall', 'Skeleton']; // 운영자가 무료로 입는 스킨
 test('지갑: Cruel은 운영자만 무료, 겨울 스킨은 겨울에만 팔고, 없앤 스킨 값은 돌려준다', async () => {
   const stores = new Map(), purse = (id) => { if (!stores.has(id)) stores.set(id, new Map()); const m = stores.get(id); return new Purse({ get: (k) => structuredClone(m.get(k)), put: (k, v) => { m.set(k, structuredClone(v)); } }); };
   const bank = new Bank(purse, '', 'Boss, other');
-  for (const [id, money, skins] of [['boss', 0, []], ['kid', 1200, ['Royal', 'Chef', 'Skater', 'Ninja']], ['poor', 999, []]]) stores.set(id, new Map([['w', { money, skins, pass: 'x' }]]));
-  assert.deepEqual((await bank.check('boss.x')).skins, ['Cruel', 'Kid', 'Ninja']);
+  for (const [id, money, skins] of [['boss', 0, []], ['kid', 700, ['Royal', 'Chef', 'Skater', 'Ninja', 'Scientist']], ['poor', 999, []]]) stores.set(id, new Map([['w', { money, skins, pass: 'x' }]]));
+  assert.deepEqual((await bank.check('boss.x')).skins, RARE);
   assert.equal(await bank.check('boss.y'), null);
   assert.deepEqual(stores.get('boss').get('w').skins, [], '운영자에서 빠지면 다시 잠긴다');
-  assert.deepEqual(await bank.buy('boss.x', 'Cruel'), { money: 0, skins: ['Cruel', 'Kid', 'Ninja'], ok: true });
+  assert.deepEqual(await bank.buy('boss.x', 'Cruel'), { money: 0, skins: RARE, ok: true });
   const kid = await bank.check('kid.x');
-  assert.deepEqual([kid.money, kid.skins], [2200, ['Chef']], 'Royal 500 + Skater 200 + Ninja 300');
+  assert.deepEqual([kid.money, kid.skins], [2200, ['Chef']], 'Royal 500 + Skater 200 + Ninja 300 + Scientist 500');
   assert.deepEqual(await bank.buy('kid.x', 'Cruel'), { money: 1200, skins: ['Chef', 'Cruel'], ok: true });
   assert.equal((await bank.check('kid.x')).money, 1200, '두 번 돌려주지 않는다');
   assert.equal((await bank.buy('poor.x', 'Cruel')).ok, false);
@@ -323,10 +324,10 @@ test('지갑: Cruel은 운영자만 무료, 겨울 스킨은 겨울에만 팔고
 test('지갑: Kid는 팔지 않고, 운영자와 받은 사람만 입는다', async () => {
   const stores = new Map(['boss', 'scp신1', '친구', 'rich'].map((id) => [id, new Map([['w', { money: 9999, skins: [], pass: 'x' }]])]));
   const bank = new Bank((id) => { const m = stores.get(id); return new Purse({ get: (k) => structuredClone(m.get(k)), put: (k, v) => { m.set(k, structuredClone(v)); } }); }, '', 'boss', 'SCP신1:Kid,친구:Ninja');
-  assert.deepEqual((await bank.check('boss.x')).skins, ['Cruel', 'Kid', 'Ninja']);
+  assert.deepEqual((await bank.check('boss.x')).skins, RARE);
   assert.deepEqual((await bank.check('scp신1.x')).skins, ['Kid'], 'Cruel은 받지 않는다');
   assert.deepEqual((await bank.check('친구.x')).skins, ['Ninja']);
-  assert.equal((await bank.buy('rich.x', 'Ninja')).ok, false);
+  for (const n of ['Ninja', 'Scientist', 'Tall', 'Skeleton']) assert.deepEqual(await bank.buy('rich.x', n), { money: 9999, skins: [], ok: false });
   assert.deepEqual((await bank.check('rich.x')).skins, []);
   assert.deepEqual(await bank.buy('rich.x', 'Kid'), { money: 9999, skins: [], ok: false });
   const kid = SKINS.findIndex((s) => s.name === 'Kid'), ws = { readyState: 1, send() {}, close() {} };

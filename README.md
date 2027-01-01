@@ -74,7 +74,7 @@
 - `public/js/act.js` 능력 버튼과 효과, `public/js/moves.js` 공격·치료 모션, `public/js/kill.js` 칼 킬 모션과 마피아 역할 모션, `public/js/films.js` 나머지 스킨별 킬 모션 (도구는 `film.js`), `public/js/props.js` 무기 모양
 - `shared/map.js` 마을 지도
 - `shared/avatar.js` 캐릭터 스킨 (맨 위가 기본 스킨), `public/js/character.js` 모자와 옷 그림
-- Cruel 스킨은 전용 킬 모션이 있고 (`public/js/kill.js`의 `CLAWS`), 운영자만 무료입니다. 운영자 아이디는 서버 설정 `ADMINS`에 있습니다 (`npx wrangler secret put ADMINS`). Kid 스킨은 팔지 않습니다. 운영자와, 서버 설정 `GIFTS`에 `아이디:Kid`로 적은 사람만 입습니다. 칼 대신 주먹을 쓰지만 세기와 거리는 같습니다. Ninja도 팔지 않고 운영자와 `GIFTS`에 적은 사람만 입습니다. Winter는 12~2월에만 팝니다. Scientist는 비커, Skeleton은 뼈를 칼 대신 듭니다. Tall은 주먹을 쓰고, 키가 커 보여도 맞는 범위는 같습니다 (`weapon`). 세기와 거리는 같습니다.
+- Cruel 스킨은 전용 킬 모션이 있고 (`public/js/kill.js`의 `CLAWS`), 운영자만 무료입니다. 운영자 아이디는 서버 설정 `ADMINS`에 있습니다 (`npx wrangler secret put ADMINS`). Kid 스킨은 팔지 않습니다. 운영자와, 서버 설정 `GIFTS`에 `아이디:Kid`로 적은 사람만 입습니다. 칼 대신 주먹을 쓰지만 세기와 거리는 같습니다. Ninja, Scientist, Tall, Skeleton도 팔지 않고 운영자와 `GIFTS`에 적은 사람만 입습니다. Winter는 12~2월에만 팝니다. Scientist는 비커, Skeleton은 뼈를 칼 대신 듭니다. Tall은 주먹을 쓰고, 키가 커 보여도 맞는 범위는 같습니다 (`weapon`). 세기와 거리는 같습니다.
 - `shared/money.js` 코인 이름, `server/rules.js`의 `PAY` 코인 양, `shared/avatar.js`의 `price` 스킨 가격, `server/wallet.js` 지갑, `public/js/shop.js` 상점
 - `public/js/account.js` 로그인, `public/js/translate.js` 구글 번역, `public/js/intro.js` 시작할 때 역할 공개 장면 (`public/sound`의 녹음 두 개가 동시에 나오고, 끝나면 역할이 공개됨)
 - `public/js/motion.js` 걷기·뛰기 모션 (피싱 시뮬레이터와 같은 값)
