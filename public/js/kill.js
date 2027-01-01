@@ -109,7 +109,7 @@ const lying = Object.fromEntries(Object.entries(LYING).map(([k, v]) => [k, new T
 
 const EVENTS = [[0.56, 'hit'], [1.05, 'slam'], [2.42, 'grab'], ...STABS.map((s) => [s, 'hit']), [7.95, 'slam']];
 
-// Cruel 스킨의 킬 모션: 가시 손가락으로 다리를 걸어 넘어뜨림 → 멱살을 잡아 들어 올림 → 머리를 뜯어 던짐 → 몸을 뜯음. 길이는 기본 킬 모션과 같음
+// Cruel 캐릭터의 킬 모션: 가시 손가락으로 다리를 걸어 넘어뜨림 → 멱살을 잡아 들어 올림 → 머리를 뜯어 던짐 → 몸을 뜯음. 길이는 기본 킬 모션과 같음
 // grip: 멱살을 잡은 왼손을 따라가는 정도, tear: 머리를 뜯는 시간, 던지는 시간, 몸을 뜯는 시간
 const CLAWS = {
   time: KILL_TIME, bare: true, grip: [[2.6, 0], [2.95, 1], [8.3, 1]], tear: { head: 6.2, toss: 7.05, body: 8.12 },
@@ -132,7 +132,7 @@ export function layTorn(c) { for (const k of PARTS) { const { p, q } = spot(TORN
 
 const KILL = { time: KILL_TIME, armR: ARM_R, armL: ARM_L, body: BODY, path: PATH, events: EVENTS, tilt: [[4.3, 0], [4.5, 1], [7.1, 1], [7.3, 0]] };
 
-// Kid 스킨의 킬 모션 (사용자가 영상으로 보여 준 동작): 배를 주먹으로 침 → 한 손으로 목을 잡아 들어 올림 → 돌아서서 등 뒤로 내던짐 → 앞에 뜬 빨간 판을 주먹으로 침 → 뒤에서 일어나려던 사람이 터짐 → 돌아봄
+// Kid 캐릭터의 킬 모션 (사용자가 영상으로 보여 준 동작): 배를 주먹으로 침 → 한 손으로 목을 잡아 들어 올림 → 돌아서서 등 뒤로 내던짐 → 앞에 뜬 빨간 판을 주먹으로 침 → 뒤에서 일어나려던 사람이 터짐 → 돌아봄
 // turn: 몸을 돌린 각도. until까지는 당하는 사람도 같이 돌고, 그 뒤로는 처음 방향 기준
 const CHOKED = [[1, 5.5, 2.4], [0, 1, 0.1], [0, 0, -1]], FACEDOWN = [[0.8, 0.55, 4.5], [0.4, 0, 0.9], [0, -1, 0]];
 const BLAST = {
@@ -149,7 +149,7 @@ const BLAST = {
   ],
   events: [[0.42, 'swing'], [0.6, 'hit'], [1.5, 'grab'], [4.42, 'swing'], [4.84, 'slam'], [POP, 'beep'], [6.26, 'swing'], [BOOM, 'boom']],
 };
-// Scientist 스킨의 킬 모션 (사용자 설명: 비커에 있는 물약을 먹임): 배를 쳐서 무릎 꿇림 → 턱을 잡음 → 비커를 흔들어 보임 → 입에 부음 → 초록색이 되어 목을 잡고 비틀거림 → 쓰러짐
+// Scientist 캐릭터의 킬 모션 (사용자 설명: 비커에 있는 물약을 먹임): 배를 쳐서 무릎 꿇림 → 턱을 잡음 → 비커를 흔들어 보임 → 입에 부음 → 초록색이 되어 목을 잡고 비틀거림 → 쓰러짐
 const POUR = [3.15, 5.25], KNEEL = [[0, 3.05, 3.7], [0, 1, 0.02], [0, 0, -1]];
 const SICK = new THREE.Color('#58c24a');
 function potion(c, t) {
@@ -192,7 +192,7 @@ const POTION = {
   ],
   events: [[0.42, 'swing'], [0.58, 'hit'], [0.98, 'slam'], [1.48, 'grab'], ...[3.35, 3.88, 4.4, 4.93].map((t) => [t, 'gulp']), [5.6, 'swing'], ...[5.95, 6.45, 6.95, 7.4].map((t) => [t, 'fizz']), [8.05, 'slam']],
 };
-const KILLS = { claws: CLAWS, fists: BLAST, potion: POTION, ...FILMS }; // 스킨의 kill → 전용 킬 모션
+const KILLS = { claws: CLAWS, fists: BLAST, potion: POTION, ...FILMS }; // 캐릭터의 kill → 전용 킬 모션
 export const killFilm = (look) => KILLS[SKINS[look.skin]?.kill] ?? KILL;
 
 // 마피아 역할 모션 (사용자가 영상으로 보여 준 동작): 붙잡은 사람을 찌름 → 머리 위로 들어 왼쪽으로 던짐 → 걸어 나옴 → 옆으로 돌아서며 칼을 화면에 겨눔
@@ -380,7 +380,7 @@ ROLE_FILMS.killer = {
 export function filmRoot(film, t) { const [z, ry] = at(film.root, t, one); return { z, ry }; }
 
 export class Kill {
-  // killer: 죽이는 캐릭터, look·from: 당하는 사람의 스킨과 원래 위치, onEvent(이름, 위치)
+  // killer: 죽이는 캐릭터, look·from: 당하는 사람의 캐릭터와 원래 위치, onEvent(이름, 위치)
   // base: 위치의 기준이 되는 물체 (없으면 죽이는 캐릭터)
   constructor(scene, killer, victimId, look, from, dur, onEvent, film = KILL, base = killer.root) {
     Object.assign(this, { killer, victimId, onEvent, film, base, t: 0, step: 0, begin: performance.now(), dur });

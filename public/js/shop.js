@@ -1,4 +1,4 @@
-// 코인과 산 스킨. 서버(server/wallet.js)가 정하고, 여기는 보여 주기만 합니다.
+// 코인과 산 캐릭터. 서버(server/wallet.js)가 정하고, 여기는 보여 주기만 합니다.
 import { SKINS } from 'shared/avatar.js';
 import { API } from './net.js';
 import { account } from './account.js';
@@ -11,7 +11,7 @@ const mine = () => (w && w.id === account.user?.id ? w : null);
 
 async function ask(body) {
   const r = await fetch(URL, { ...(body && { method: 'POST', body: JSON.stringify(body) }), signal: AbortSignal.timeout(85000) });
-  if (r.status === 404) { shop.on = false; return null; } // 지갑이 없는 서버(와이파이 서버)에서는 모든 스킨이 무료
+  if (r.status === 404) { shop.on = false; return null; } // 지갑이 없는 서버(와이파이 서버)에서는 모든 캐릭터가 무료
   shop.on = true;
   if (r.status === 401) return null;
   if (!r.ok) throw new Error('wallet');

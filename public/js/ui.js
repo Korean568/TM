@@ -27,7 +27,7 @@ export function putNum(e, t, num = '') {
   put(a, t); put(n, String(num));
 }
 
-// ── 스킨 고르기 ──────────────────────────────────────
+// ── 캐릭터 고르기 ──────────────────────────────────────
 export function buildSkins(look, onChange) {
   const n = SKINS.length, name = $('#skin-name');
   const show = () => {

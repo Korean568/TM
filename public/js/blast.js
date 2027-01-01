@@ -1,4 +1,4 @@
-// Kid 스킨 킬 모션의 빨간 화면판과 폭발 (사용자가 영상으로 보여 준 장면). 위치는 죽이는 사람 기준이고, kill.js의 things로 불립니다.
+// Kid 캐릭터 킬 모션의 빨간 화면판과 폭발 (사용자가 영상으로 보여 준 장면). 위치는 죽이는 사람 기준이고, kill.js의 things로 불립니다.
 import * as THREE from 'three';
 
 export const POP = 5.2, BOOM = 6.4; // 판이 뜨는 때, 터지는 때 (초)

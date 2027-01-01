@@ -1,6 +1,6 @@
-// 캐릭터 스킨. 스킨을 더 만들려면 이 목록에 한 줄 추가하면 됩니다. 0번이 처음 들어온 사람이 입는 기본 스킨입니다.
+// 캐릭터 목록 (게임 화면에서는 Character. 코드의 SKINS와 look.skin은 이 목록과 번호를 뜻하고, 이미 저장된 값이 있어서 이름을 그대로 둠). 캐릭터를 더 만들려면 이 목록에 한 줄 추가하면 됩니다. 0번이 처음 들어온 사람이 입는 기본 캐릭터입니다.
 // head: 피부, shirt: 상의, pants: 하의, shoes: 신발, long: 긴소매, hat / face / art: 모자, 표정, 가슴 그림 (public/js/character.js에서 그림)
-// sleeve: 소매 색이 상의와 다를 때, ko: 한국어 이름, price: 코인 가격 (없으면 무료). 산 스킨은 name으로 기억하니 name은 바꾸지 말 것
+// sleeve: 소매 색이 상의와 다를 때, ko: 한국어 이름, price: 코인 가격 (없으면 무료). 산 캐릭터는 name으로 기억하니 name은 바꾸지 말 것
 // cuff: 소매 끝 색, months: 살 수 있는 달 (산 사람은 언제나 입음), rare: 운영자만 무료이고 봇은 입지 않음, only: 팔지 않고 정해진 계정만 입음, hood: 목 뒤로 넘긴 후드 색, hand: 손 색이 피부와 다를 때, claws: 가시 손가락, fists: 칼 대신 주먹을 씀 (세기와 거리는 칼과 같음), weapon: 칼 대신 드는 물건 (props.js, 세기와 거리는 칼과 같음), coat: 긴 가운 자락, sword: 등에 멘 칼집, tall: 늘어난 다리 길이 (보이는 것만 크고 맞는 범위는 같음), bones: 뼈만 있는 몸, kill: 전용 킬 모션 (kill.js의 KILLS)
 const PSYCOP = { name: 'Psycop', ko: '사이콥', head: '#ecbf7d', shirt: '#70462a', sleeve: '#70462a', cuff: '#15161a', pants: '#1d1e24', shoes: '#0c0d10', long: true, hat: 'psycop', face: 'none', art: 'jacket' };
 export const SKINS = [

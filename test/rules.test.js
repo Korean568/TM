@@ -300,8 +300,8 @@ test('역할마다 능력이 있고, 봇은 모든 집에서 기계와 탈출구
   houses.forEach((h, i) => { const [x, z] = clampHome(i, 0, 0); assert.ok(Math.abs(x - h.x) < 7 && Math.abs(z - h.z) < 7); });
 });
 
-const RARE = ['Cruel', 'Kid', 'Scientist', 'Ninja', 'Tall', 'Skeleton']; // 운영자가 무료로 입는 스킨
-test('지갑: Cruel은 운영자만 무료, 겨울 스킨은 겨울에만 팔고, 없앤 스킨 값은 돌려준다', async () => {
+const RARE = ['Cruel', 'Kid', 'Scientist', 'Ninja', 'Tall', 'Skeleton']; // 운영자가 무료로 입는 캐릭터
+test('지갑: Cruel은 운영자만 무료, 겨울 캐릭터는 겨울에만 팔고, 없앤 캐릭터 값은 돌려준다', async () => {
   const stores = new Map(), purse = (id) => { if (!stores.has(id)) stores.set(id, new Map()); const m = stores.get(id); return new Purse({ get: (k) => structuredClone(m.get(k)), put: (k, v) => { m.set(k, structuredClone(v)); } }); };
   const bank = new Bank(purse, '', 'Boss, other');
   for (const [id, money, skins] of [['boss', 0, []], ['kid', 700, ['Royal', 'Chef', 'Skater', 'Ninja', 'Scientist']], ['poor', 999, []]]) stores.set(id, new Map([['w', { money, skins, pass: 'x' }]]));

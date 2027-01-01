@@ -1,10 +1,10 @@
-// 지갑: 로그인한 사람의 코인과 산 스킨. 인터넷 서버(worker.js)에서는 한 사람마다 저장소 하나를 씁니다.
+// 지갑: 로그인한 사람의 코인과 산 캐릭터. 인터넷 서버(worker.js)에서는 한 사람마다 저장소 하나를 씁니다.
 // KS STUDIO 로그인 열쇠는 본인인지 확인할 때 한 번만 쓰고 저장하지 않습니다. 그 뒤로는 여기서 만든 표(ticket = 아이디.비밀값)를 씁니다.
 import { SKINS, onSale } from '../shared/avatar.js';
 
 const KS = 'https://ksstudio-server.onrender.com';
 
-const GONE = { Skater: 200, Royal: 500, Ninja: 300, Scientist: 500, Tall: 300, Skeleton: 500 }; // 없앤 스킨과 이제 팔지 않는 스킨. 산 사람에게는 값을 돌려줌 (GIFTS로 받은 사람은 그대로 입음)
+const GONE = { Skater: 200, Royal: 500, Ninja: 300, Scientist: 500, Tall: 300, Skeleton: 500 }; // 없앤 캐릭터와 이제 팔지 않는 캐릭터. 산 사람에게는 값을 돌려줌 (GIFTS로 받은 사람은 그대로 입음)
 const RARE = SKINS.filter((s) => s.rare).map((s) => s.name); // 운영자는 무료
 
 async function whoIs(token, api) {
@@ -57,7 +57,7 @@ export class Purse {
 const split = (ticket) => { const s = String(ticket ?? ''), i = s.lastIndexOf('.'); return i > 0 && i <= 40 ? [s.slice(0, i), s.slice(i + 1)] : null; };
 
 export class Bank {
-  // gifts = 한 사람에게만 준 스킨 (아이디:스킨, 쉼표로 구분). 이것도 서버 설정(GIFTS)에 둠
+  // gifts = 한 사람에게만 준 캐릭터 (아이디:캐릭터, 쉼표로 구분). 이것도 서버 설정(GIFTS)에 둠
   // purse(아이디) = 그 사람의 지갑, admins = 운영자 아이디 (쉼표로 구분). 저장소가 공개라서 코드에 적지 않고 서버 설정(ADMINS)에 둠
   constructor(purse, api = KS, admins = '', gifts = '') { this.purse = purse; this.api = api; this.admins = admins.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean); this.gifts = gifts.split(',').map((s) => s.trim().split(':')).filter((g) => g.length === 2); }
   skins(id, list) {
@@ -83,7 +83,7 @@ export class Bank {
   }
   pay(id, n) { return this.purse(id).pay(n); }
 
-  // 첫 화면에서 오는 요청. 보낸 것: { token } 로그인 · { ticket } 확인 · { ticket, buy } 스킨 사기 → [상태, 답]
+  // 첫 화면에서 오는 요청. 보낸 것: { token } 로그인 · { ticket } 확인 · { ticket, buy } 캐릭터 사기 → [상태, 답]
   async answer(text) {
     let m;
     try { m = JSON.parse(text); } catch { return [400, { error: 'bad' }]; }

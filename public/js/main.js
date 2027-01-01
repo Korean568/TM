@@ -49,7 +49,7 @@ let look;
 try { look = JSON.parse(localStorage.getItem('the-mafia-skin')); } catch { look = null; }
 look = cleanLook(look);
 $('#name').value = localStorage.getItem('the-mafia-name') ?? '';
-let saved = { ...look }; // 마지막으로 고른, 내가 가진 스킨. look은 미리 보는 것이라 아직 안 산 것일 수 있음
+let saved = { ...look }; // 마지막으로 고른, 내가 가진 캐릭터. look은 미리 보는 것이라 아직 안 산 것일 수 있음
 const wear = () => (shop.owns(saved.skin) ? saved : { skin: 0 });
 
 let game = null; // { me, state, at, chars: Map }
@@ -121,7 +121,7 @@ function drawAuth() {
   $('#auth-go').textContent = up ? 'Create account' : 'Log in';
   drawSkins();
 }
-// 코인과 산 스킨을 받아 옴. 그사이 게임에 들어갔으면 서버에도 알려 줌
+// 코인과 산 캐릭터를 받아 옴. 그사이 게임에 들어갔으면 서버에도 알려 줌
 async function openWallet() {
   await shop.refresh();
   drawSkins();

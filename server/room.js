@@ -16,11 +16,11 @@ const BOT_NAMES = ['Vinnie', 'Rocco', 'Sal', 'Tony', 'Frankie', 'Lucky', 'Gino',
 const clean = (s, max) => mask(String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, '')).trim().slice(0, max);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
-const locked = (s, bank) => s.rare || (bank && s.price); // 지갑에서 산 것을 확인해야 입을 수 있는 스킨
+const locked = (s, bank) => s.rare || (bank && s.price); // 지갑에서 산 것을 확인해야 입을 수 있는 캐릭터
 
 export class Room {
   constructor(code, { pub = false, speed = 1, bank = null, onClose = () => {} } = {}) {
-    this.bank = bank; // 코인과 산 스킨 (wallet.js). 없으면 모든 스킨이 무료
+    this.bank = bank; // 코인과 산 캐릭터 (wallet.js). 없으면 모든 캐릭터가 무료
     this.code = code;
     this.pub = pub; // 공개 서버인지
     this.conns = new Set();
@@ -110,7 +110,7 @@ export class Room {
     return p ?? no('full');
   }
 
-  // 누구의 지갑인지 확인하고, 산 스킨이면 입혀 줌
+  // 누구의 지갑인지 확인하고, 산 캐릭터면 입혀 줌
   async openWallet(p, ticket, want) {
     const w = await this.bank.check(ticket).catch(() => null);
     if (!w || !this.players.has(p.id)) return;

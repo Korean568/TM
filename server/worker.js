@@ -1,6 +1,6 @@
 // 인터넷 서버 (Cloudflare Workers + Durable Objects) — 낚시 게임의 server/room/worker.js와 같은 방식.
 // 방 하나 = MafiaRoom 하나. 모두 이 서버로 접속(WebSocket)하므로 와이파이가 달라도 만나고, 참가자끼리 IP 주소가 전달되지 않습니다.
-// 마피아 게임은 역할이 비밀이어야 해서, 진행·투표·역할은 참가자 화면이 아니라 이 서버가 맡습니다. 저장하는 것은 로그인한 사람의 코인과 산 스킨뿐입니다 (wallet.js).
+// 마피아 게임은 역할이 비밀이어야 해서, 진행·투표·역할은 참가자 화면이 아니라 이 서버가 맡습니다. 저장하는 것은 로그인한 사람의 코인과 산 캐릭터뿐입니다 (wallet.js).
 // 게임 화면 파일은 dist 폴더(npm run build)를 그대로 내보냅니다.
 import { DurableObject } from 'cloudflare:workers';
 import { Room } from './room.js';

@@ -1,4 +1,4 @@
-// 스킨별 킬 모션: Gentleman(지팡이), Hoodie(스프레이와 야구 방망이), Chef(프라이팬), Farmer(쇠스랑), Winter(눈과 얼음), Ninja(목 조르기), Tall(심장과 춤), Skeleton(해골)
+// 캐릭터별 킬 모션: Gentleman(지팡이), Hoodie(스프레이와 야구 방망이), Chef(프라이팬), Farmer(쇠스랑), Winter(눈과 얼음), Ninja(목 조르기), Tall(심장과 춤), Skeleton(해골)
 // 모두 KILL_TIME 길이이고 fallen 자리에서 끝남. 보는 법은 film.js와 kill.js에 적혀 있음
 import * as THREE from 'three';
 import { KILL_TIME as END } from 'shared/acts.js';

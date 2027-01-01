@@ -175,7 +175,7 @@ test('봇과 함께 한 판이 끝까지 가고 대기실로 돌아온다', asyn
   c.ws.close();
 });
 
-test('로그인한 사람은 한 판이 끝나면 코인을 받고, 그 코인으로 산 스킨만 입는다', async () => {
+test('로그인한 사람은 한 판이 끝나면 코인을 받고, 그 코인으로 산 캐릭터만 입는다', async () => {
   const wallet = async (body) => { const r = await fetch(`http://${fast}/wallet`, { method: 'POST', body: JSON.stringify(body) }); return [r.status, await r.json()]; };
   const uid = `u${Math.random().toString(36).slice(2, 10)}`, hoodie = SKINS.findIndex((s) => s.name === 'Hoodie'), price = SKINS[hoodie].price;
   assert.equal((await wallet({ token: 'fake' }))[0], 401, '가짜 열쇠');
@@ -188,7 +188,7 @@ test('로그인한 사람은 한 판이 끝나면 코인을 받고, 그 코인�
   const c = await new Client().open(String(Math.floor(100000 + Math.random() * 900000)), { make: 1, name: '부자', look: { skin: hoodie }, ticket: me.ticket }, fast);
   const g = await new Client().open(c.room, { make: 2, name: '손님', look: { skin: hoodie } }, fast);
   if (!g.state) await g.wait((m) => m.t === 'state');
-  assert.ok(g.state.players.every((p) => p.look.skin === 0), '안 산 스킨은 입을 수 없다');
+  assert.ok(g.state.players.every((p) => p.look.skin === 0), '안 산 캐릭터는 입을 수 없다');
   assert.ok(!JSON.stringify([...c.log, ...g.log]).includes(uid), '아이디는 다른 사람에게 가지 않는다');
   for (let i = 0; i < 13; i++) c.send({ t: 'bot', add: true });
   await c.wait((m) => m.t === 'state' && m.players.length === 15);

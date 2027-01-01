@@ -1,4 +1,4 @@
-// 블록 캐릭터: 머리, 몸통, 팔다리 6조각 + 스킨(얼굴, 옷 그림, 모자)
+// 블록 캐릭터: 머리, 몸통, 팔다리 6조각 + 겉모습(얼굴, 옷 그림, 모자)
 import * as THREE from 'three';
 import { SKINS } from 'shared/avatar.js';
 import { animChar, newMotion } from './motion.js';
@@ -277,7 +277,7 @@ export class Character {
     const up = new THREE.Group();
     this.waist.position.y = 2; up.position.y = -2;
     this.waist.add(up);
-    this.frame = new THREE.Group(); // 몸 전체. 키가 큰 스킨은 이것을 올림
+    this.frame = new THREE.Group(); // 몸 전체. 키가 큰 캐릭터는 이것을 올림
     this.body.add(this.frame); this.frame.add(this.waist);
     const arm = (this.reach = S.tall ? 1.25 : 1), leg = 1 + (S.tall ?? 0) / 2, thin = S.bones ? 0.36 : 1;
     const stretch = (j, k) => { for (const m of j.children) { m.position.y *= k; m.scale.y *= k; } };

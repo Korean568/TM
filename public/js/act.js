@@ -14,7 +14,7 @@ const HP_NONE = { hp: 0, max: 100, cd: {}, charge: {}, fast: 0, slow: 0, cola: 0
 const cube = new THREE.BoxGeometry(1, 1, 1), shard = new THREE.IcosahedronGeometry(0.62, 1);
 const near2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-// 스킨별 킬 모션의 효과: 이름 → [색, 조각 수, 퍼지는 모양, 소리]
+// 캐릭터별 킬 모션의 효과: 이름 → [색, 조각 수, 퍼지는 모양, 소리]
 const KILL_FX = {
   bonk: ['#ffd43b', 8, { y: 1, up: 6, spread: 12, size: 0.3, life: 0.4 }, 'bonk'], thud: ['#e03131', 10, { y: -1 }, 'punch'],
   spray: ['#c04dff', 5, { y: 0.6, up: 3, spread: 6, size: 0.3, life: 0.4 }, 'spray'], splat: ['#ffffff', 7, { y: 0.6, up: 4, spread: 7, size: 0.28, life: 0.4 }, 'gulp'],
