@@ -52,6 +52,13 @@ export const sound = {
   fizz: () => { noise(0.3, 0.45, 3200); tone(260, 520, 0.12, { type: 'sine', vol: 0.15 }); },
   draw: () => { noise(0.32, 0.5, 5200); tone(1700, 3100, 0.3, { type: 'sine', vol: 0.09 }); }, // 칼을 뽑음
   slice: () => { noise(0.13, 0.9, 4200); tone(2600, 900, 0.12, { type: 'triangle', vol: 0.12 }); },
+  bonk: () => { tone(540, 500, 0.5, { type: 'triangle', vol: 0.4 }); tone(1370, 1330, 0.35, { type: 'sine', vol: 0.2 }); noise(0.07, 1, 1500); }, // 프라이팬
+  spray: () => noise(0.4, 0.55, 5600),
+  salt: () => [0, 0.06, 0.12].forEach((at) => noise(0.04, 0.35, 6500, at)),
+  snow: () => { noise(0.16, 0.8, 1300); tone(160, 70, 0.1, { type: 'triangle', vol: 0.2 }); },
+  ice: () => { [1900, 2500, 3100].forEach((f, i) => tone(f, f * 1.05, 0.1, { type: 'sine', vol: 0.09, at: i * 0.05 })); noise(0.25, 0.3, 4800); },
+  knock: () => { tone(900, 700, 0.07, { type: 'triangle', vol: 0.35 }); noise(0.03, 0.5, 2000); },
+  shatter: () => { noise(0.5, 1.3, 4200); [2900, 2300, 3500, 1800].forEach((f, i) => tone(f, f * 0.8, 0.16, { type: 'sine', vol: 0.12, at: i * 0.045 })); },
   boom: () => { noise(1.1, 2.2, 140); noise(0.35, 1.4, 900); tone(130, 26, 0.9, { type: 'triangle', vol: 0.5 }); },
   crack: () => [0, 0.05, 0.12].forEach((at) => noise(0.03, 0.9, 2400, at)), // 마디 꺾는 소리
   heal: () => [523, 784].forEach((f, i) => tone(f, f, 0.2, { type: 'sine', vol: 0.18, at: i * 0.1 })),

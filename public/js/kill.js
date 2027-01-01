@@ -7,19 +7,8 @@ import { SKINS } from 'shared/avatar.js';
 import { Character, drop } from './character.js';
 import { makeProp } from './props.js';
 import { BOOM, POP, blast } from './blast.js';
-
-const smooth = (t) => t * t * (3 - 2 * t);
-const V = (a) => new THREE.Vector3(...a);
-
-// 시간표에서 지금 값을 찾음. 한 줄 = [시간, ...값]. 앞줄에서 이 줄까지 부드럽게 이어짐
-function at(rows, t, out) {
-  let i = 0;
-  while (i < rows.length - 1 && rows[i + 1][0] <= t) i++;
-  const a = rows[i], b = rows[i + 1] ?? a, k = b === a ? 0 : smooth(Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0]))));
-  out.length = a.length - 1;
-  for (let n = 1; n < a.length; n++) out[n - 1] = a[n] + (b[n] - a[n]) * k;
-  return out;
-}
+import { FLAT, V, at, key, pose, ramp, smooth, tint } from './film.js';
+import { FILMS } from './films.js';
 
 const UP = [-2.75, 0, -0.5], IN = [-1.45, 0, 1]; // 칼을 치켜듦, 앞의 사람을 찌름
 const STABS = [4.75, 5.7, 6.7];
@@ -103,12 +92,7 @@ const WRAP = Array.from({ length: 19 }, (_, i) => { const a = (i / 6) * Math.PI 
 
 export function endPose(c) { if (c.things) { c.things.loose.forEach(drop); c.things = null; } c.body.position.x = c.body.position.z = 0; c.body.rotation.y = 0; c.body.visible = true; for (const m of c.torso.children) if (m.userData.hilt) m.visible = true; c.mouth = null; if (c.prop) { c.prop.rotation.x = 0; const u = c.prop.userData; if (u.juice) { u.juice.scale.y = 1; u.juice.position.z = 0.54; u.bubbles.forEach((b) => { b.visible = true; }); } } }
 
-// 당하는 사람. n: 목 위치, y: 머리 쪽, z: 얼굴 쪽, limp: 팔다리가 늘어진 정도, flee: 허우적거리는 정도
-const key = (t, n, y, z, limp, flee = 0) => {
-  const Y = V(y).normalize(), Z = V(z); Z.addScaledVector(Y, -Z.dot(Y)).normalize();
-  return { t, n: V(n), q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(Y.clone().cross(Z), Y, Z)), limp, flee };
-};
-const HELD = [[2.1, 4.3, 2], [-0.1, 1, 0.08], [0, 0, 1]], FLAT = [[0, 1, 0]];
+const HELD = [[2.1, 4.3, 2], [-0.1, 1, 0.08], [0, 0, 1]];
 const PATH = [
   key(0.25, [0.5, 4, 2.9], [0, 1, 0], [0, 0, 1], 0.3), key(0.6, [0.5, 4, 2.9], [0, 1, 0], [0, 0, 1], 0.3),
   key(0.8, [0.7, 4.6, 4.2], [0.35, 0.8, 0.6], [0, -0.6, 0.8], 0.7), key(1.05, [0.9, 0.6, 6], [0, 0, 1], [0, -1, 0], 0.1), key(1.15, [0.9, 0.95, 6.1], [0, 0.1, 1], [0, -1, 0.1], 0.1), key(1.28, [0.9, 0.6, 6.1], [0, 0, 1], [0, -1, 0], 0),
@@ -167,13 +151,7 @@ const BLAST = {
 };
 // Scientist 스킨의 킬 모션 (사용자 설명: 비커에 있는 물약을 먹임): 배를 쳐서 무릎 꿇림 → 턱을 잡음 → 비커를 흔들어 보임 → 입에 부음 → 초록색이 되어 목을 잡고 비틀거림 → 쓰러짐
 const POUR = [3.15, 5.25], KNEEL = [[0, 3.05, 3.7], [0, 1, 0.02], [0, 0, -1]];
-const ramp = (t, a, b) => smooth(Math.min(1, Math.max(0, (t - a) / (b - a))));
 const SICK = new THREE.Color('#58c24a');
-// 피부(머리와 손)를 초록색으로 물들임. k: 0~1
-export function poison(d, k) {
-  d.sick ??= [d.head.children[0], d.armL.children[0], d.armR.children[0]].map((m) => { m.material = m.material.clone(); return { m, was: m.material.color.clone() }; });
-  for (const { m, was } of d.sick) m.material.color.lerpColors(was, SICK, k * 0.85);
-}
 function potion(c, t) {
   if (c.prop?.userData.juice) { // 부은 만큼 줄어듦
     const { juice, bubbles } = c.prop.userData, left = 1 - 0.94 * Math.min(1, Math.max(0, (t - POUR[0]) / (POUR[1] - POUR[0])));
@@ -189,7 +167,6 @@ function potion(c, t) {
 }
 // 물약을 먹는 사람의 자세
 function drinker(d, t, c) {
-  const pose = (o, x, y, z, k) => o.quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)), k);
   const kneel = ramp(t, 0.62, 1) * (1 - ramp(t, 5.55, 6)), drink = ramp(t, 2.75, 3.1) * (1 - ramp(t, 5.3, 5.5)), choke = ramp(t, 5.5, 5.85) * (1 - ramp(t, 7.75, 7.95)), shake = Math.sin(t * 38) * 0.07 * choke;
   pose(d.legR, 1.3, 0, -0.1, kneel); pose(d.legL, 1.22, 0, 0.12, kneel);
   const stand = choke * (1 - kneel); pose(d.legR, 0.1 + shake * 2, 0, -0.16, stand); pose(d.legL, -0.12 - shake * 2, 0, 0.16, stand);
@@ -198,12 +175,12 @@ function drinker(d, t, c) {
   pose(d.armR, -2.35, 0, 0.82, choke); pose(d.armL, -2.35, 0, -0.82, choke); // 두 손으로 목을 잡음
   const gulp = Math.max(0, Math.sin((t - POUR[0]) * Math.PI * 2 * 1.9)) * 0.1;
   pose(d.head, -0.62 + gulp, 0, 0, drink); pose(d.head, 0.25 + shake * 2, shake * 3, shake * 2, choke);
-  poison(d, ramp(t, 4, 6.6));
+  tint(d, ramp(t, 4, 6.6), SICK);
   d.root.updateMatrixWorld(true);
   c.mouth = d.head.localToWorld(new THREE.Vector3(0, 0.42, 0.6));
 }
 const POTION = {
-  time: KILL_TIME, things: potion, victim: drinker, sick: true, tilt: [[0, 0], [2.7, 0], [3.1, 1.2], [4.4, 1.45], [5.2, 1.6], [5.55, 0]],
+  time: KILL_TIME, things: potion, victim: drinker, mark: (d) => tint(d, 1, SICK), pool: '#3c9a45', tilt: [[0, 0], [2.7, 0], [3.1, 1.2], [4.4, 1.45], [5.2, 1.6], [5.55, 0]],
   armR: [[0, -1.05, 0, -0.05], [0.6, -1.05, 0, -0.2], [1.7, -1.05, 0, -0.1], [2.05, -1.75, 0, 0.1], [2.2, -1.75, 0, 0.3], [2.35, -1.75, 0, 0], [2.5, -1.75, 0, 0.3], [2.65, -1.75, 0, 0.1], [3.1, -1.95, 0, 0.5], [5.2, -2, 0, 0.5], [5.55, -1.3, 0, 0], [7.9, -1.1, 0, -0.1], [8.3, -1.75, 0, 0.25], [8.9, -1.75, 0, 0.25], [KILL_TIME, -1.05, 0, -0.05]],
   armL: [[0, -0.1, 0, 0.12], [0.35, 0.9, 0, 0.4], [0.44, 0.9, 0, 0.4], [0.58, -1.2, 0, -0.35], [0.85, -1.1, 0, -0.3], [1.2, -0.7, 0, 0], [1.5, -1.35, 0, -0.45], [5.25, -1.35, 0, -0.45], [5.42, -1.05, 0, -0.3], [5.6, -1.6, 0, -0.2], [5.85, -1.4, 0, 0], [6.3, 0, 0, 0.15], [KILL_TIME, 0, 0, 0.12]],
   body: [[0, 0, 0, 0, 0, 0.05], [0.4, -0.05, 0.5, 0, 0.2, 0.14], [0.58, 0.25, -0.55, 0, 0.8, 0.2], [0.85, 0.2, -0.45, 0.05, 0.8, 0.2], [1.5, 0.22, -0.1, 0.1, 0.9, 0.18], [2.05, 0.08, 0.1, 0, 0.9, 0.16], [2.65, 0.08, 0.1, 0, 0.9, 0.16], [3.1, 0.18, 0, 0.12, 0.9, 0.18], [5.2, 0.24, 0, 0.12, 0.9, 0.18], [5.42, 0, 0.1, 0.1, 0.8, 0.16], [5.6, 0.2, -0.15, 0, 0.9, 0.18], [6.1, 0, 0, 0, 0.2, 0.08], [7.9, 0.02, 0, 0.1, 0, 0.05], [8.3, 0, 0, 0.12, 0, 0.05], [8.9, 0, 0, 0.12, 0, 0.05], [KILL_TIME, 0, 0, 0, 0, 0.05]],
@@ -250,7 +227,6 @@ function shadow(c, t) {
 }
 // 칼에 베이는 사람: 두리번거리다가, 벨 때마다 움찔하고, 굳은 채 서 있다가 쓰러짐
 function startled(d, t) {
-  const pose = (o, x, y, z, k) => o.quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)), k);
   const look = ramp(t, 1.15, 1.35) * (1 - ramp(t, 2.8, 3)), scared = ramp(t, 3, 3.25) * (1 - ramp(t, 5.4, 5.9)), stiff = ramp(t, 5.4, 5.9) * (1 - ramp(t, CUT, CUT + 0.15)), kneel = ramp(t, CUT + 0.05, 7.6) * (1 - ramp(t, 7.75, 8.05));
   pose(d.head, 0, Math.sin((t - 1.2) * 4.6) * 0.95, 0, look);
   pose(d.armR, -0.5, 0, -0.35, look); pose(d.armL, -0.5, 0, 0.35, look);
@@ -277,7 +253,7 @@ const SHADOW = {
   ],
   events: [[0.94, 'smoke'], [2.12, 'smoke'], [2.72, 'draw'], ...SLICES.map(([s]) => [s, 'slice']), [5.38, 'smoke'], [5.62, 'smoke'], [7.26, 'beep'], [CUT, 'slice'], [CUT + 0.02, 'hit'], [8.05, 'slam']],
 };
-const KILLS = { claws: CLAWS, fists: BLAST, potion: POTION, shadow: SHADOW }; // 스킨의 kill → 전용 킬 모션
+const KILLS = { claws: CLAWS, fists: BLAST, potion: POTION, shadow: SHADOW, ...FILMS }; // 스킨의 kill → 전용 킬 모션
 export const killFilm = (look) => KILLS[SKINS[look.skin]?.kill] ?? KILL;
 
 // 마피아 역할 모션 (사용자가 영상으로 보여 준 동작): 붙잡은 사람을 찌름 → 머리 위로 들어 왼쪽으로 던짐 → 걸어 나옴 → 옆으로 돌아서며 칼을 화면에 겨눔

@@ -5,11 +5,11 @@
 const PSYCOP = { name: 'Psycop', ko: '사이콥', head: '#ecbf7d', shirt: '#70462a', sleeve: '#70462a', cuff: '#15161a', pants: '#1d1e24', shoes: '#0c0d10', long: true, hat: 'psycop', face: 'none', art: 'jacket' };
 export const SKINS = [
   PSYCOP,
-  { name: 'Gentleman', price: 300, head: '#ffd9b8', shirt: '#252a38', pants: '#1b1f2b', shoes: '#0c0d12', long: true, hat: 'fedora', face: 'suspect', art: 'suit' },
-  { name: 'Hoodie', price: 100, head: '#e0a878', shirt: '#6741d9', pants: '#343a46', shoes: '#f1f3f5', long: true, hat: 'brown', hood: '#5a38c4', face: 'flat', art: 'hoodie' },
-  { name: 'Chef', price: 100, head: '#ffd9b8', shirt: '#f1f3f5', pants: '#495057', shoes: '#212529', long: true, hat: 'chef', face: 'grin', art: 'chef' },
-  { name: 'Farmer', price: 100, head: '#a5694a', shirt: '#c92a2a', pants: '#1c5d99', shoes: '#5c4033', long: true, hat: 'straw', face: 'smile', art: 'overalls' },
-  { name: 'Winter', price: 200, months: [12, 1, 2], head: '#e0a878', shirt: '#1098ad', pants: '#5c4033', shoes: '#3b2a1d', long: true, hat: 'beanie', face: 'smile', art: 'sweater' },
+  { name: 'Gentleman', price: 300, head: '#ffd9b8', shirt: '#252a38', pants: '#1b1f2b', shoes: '#0c0d12', long: true, hat: 'fedora', face: 'suspect', art: 'suit', kill: 'cane' },
+  { name: 'Hoodie', price: 100, head: '#e0a878', shirt: '#6741d9', pants: '#343a46', shoes: '#f1f3f5', long: true, hat: 'brown', hood: '#5a38c4', face: 'flat', art: 'hoodie', kill: 'bat' },
+  { name: 'Chef', price: 100, head: '#ffd9b8', shirt: '#f1f3f5', pants: '#495057', shoes: '#212529', long: true, hat: 'chef', face: 'grin', art: 'chef', kill: 'pan' },
+  { name: 'Farmer', price: 100, head: '#a5694a', shirt: '#c92a2a', pants: '#1c5d99', shoes: '#5c4033', long: true, hat: 'straw', face: 'smile', art: 'overalls', kill: 'fork' },
+  { name: 'Winter', price: 200, months: [12, 1, 2], head: '#e0a878', shirt: '#1098ad', pants: '#5c4033', shoes: '#3b2a1d', long: true, hat: 'beanie', face: 'smile', art: 'sweater', kill: 'ice' },
   { ...PSYCOP, name: 'Cruel', ko: 'Cruel', price: 1000, rare: true, hand: '#15161a', claws: true, kill: 'claws' },
   { name: 'Kid', ko: 'Kid', rare: true, only: true, head: '#f1b793', shirt: '#8c8c90', pants: '#222226', shoes: '#141417', long: true, hat: 'sidecap', face: 'laugh', art: 'none', fists: true, kill: 'fists' },
   { name: 'Scientist', price: 500, head: '#f1c9a5', shirt: '#f4f6f8', pants: '#3d4450', shoes: '#22262e', long: true, coat: true, hat: 'scientist', face: 'scientist', art: 'labcoat', weapon: 'beaker', kill: 'potion' },

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ACTS, HACK_RANGE, KILL_TIME, USE_RANGE } from 'shared/acts.js';
 import { terminals, exit, jail, clampHome } from 'shared/map.js';
 import { Character, drop } from './character.js';
-import { Kill, LYING, killFilm, layTorn, poison } from './kill.js';
+import { Kill, LYING, killFilm, layTorn } from './kill.js';
 import { sweep } from './world.js';
 import { makeProp } from './props.js';
 import { HEAL_STEPS, healStep } from './moves.js';
@@ -13,6 +13,15 @@ import { $, el, put, putNum } from './ui.js';
 const HP_NONE = { hp: 0, max: 100, cd: {}, charge: {}, fast: 0, slow: 0, cola: 0, inv: 0, mask: 0, block: 0, stun: 0, chan: null };
 const cube = new THREE.BoxGeometry(1, 1, 1), shard = new THREE.IcosahedronGeometry(0.62, 1);
 const near2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+// 스킨별 킬 모션의 효과: 이름 → [색, 조각 수, 퍼지는 모양, 소리]
+const KILL_FX = {
+  bonk: ['#ffd43b', 8, { y: 1, up: 6, spread: 12, size: 0.3, life: 0.4 }, 'bonk'], thud: ['#e03131', 10, { y: -1 }, 'punch'],
+  spray: ['#c04dff', 5, { y: 0.6, up: 3, spread: 6, size: 0.3, life: 0.4 }, 'spray'], splat: ['#ffffff', 7, { y: 0.6, up: 4, spread: 7, size: 0.28, life: 0.4 }, 'gulp'],
+  salt: ['#ffffff', 12, { y: 1.8, up: 0.5, spread: 4, size: 0.14, life: 0.5 }, 'salt'], hay: ['#e8c34a', 22, { y: 2, up: 5, spread: 9, size: 0.4, life: 0.8 }, 'swing'],
+  snow: ['#ffffff', 16, { y: 0.6, up: 5, spread: 10, size: 0.34, life: 0.5 }, 'snow'], ice: ['#c9efff', 7, { y: -2, up: 7, spread: 9, size: 0.26, life: 0.6 }, 'ice'],
+  knock: [null, 0, null, 'knock'], crackle: ['#e6f8ff', 12, { y: -0.6, up: 5, spread: 12, size: 0.3, life: 0.5 }, 'crack'], shatter: ['#c9efff', 40, { y: -1, up: 10, spread: 20, size: 0.7, life: 0.9 }, 'shatter'],
+};
 
 export class Act {
   constructor({ scene, camera, controls, net, world, getGame, makeChar, removeChar }) {
@@ -34,7 +43,7 @@ export class Act {
   reset() {
     this.role = null; this.acts = []; this.keys = {}; this.mates = new Map(); this.me = { ...HP_NONE }; this.meAt = 0;
     this.w = { bodies: [], guns: [], kits: [], hack: terminals.map(() => 0), open: false };
-    this.stat = new Map(); this.deadInfo = null; this.torn = new Set(); this.sick = new Set(); // 조각난 사람, 물약을 먹고 초록색이 된 사람
+    this.stat = new Map(); this.deadInfo = null; this.torn = new Set(); this.marked = new Map(); // 조각난 사람, 모션의 흔적이 남은 사람(색이 변함 등) → 그 모션
     $('#acts').replaceChildren();
     this.syncWorld();
     for (const d of this.decoys) this.removeChar(d); this.decoys = [];
@@ -221,12 +230,12 @@ export class Act {
       const p = this.state?.players.find((q) => q.id === o.pid), c = new Character(this.scene, p?.look ?? { skin: 0 });
       c.animate(0.016);
       this.kills.forEach((k) => { if (k.victimId === o.pid) this.leave(k); });
-      const sick = this.sick.has(o.pid);
-      if (this.torn.has(o.pid)) layTorn(c); if (sick) poison(c, 1);
+      const marked = this.marked.get(o.pid);
+      if (this.torn.has(o.pid)) layTorn(c); marked?.mark(c);
       for (const k in LYING) c[k].rotation.set(...LYING[k]);
       c.root.rotation.set(0, o.pos[3], 0); c.body.rotation.x = -Math.PI / 2; c.body.position.set(0, 0.55, 2.5);
       c.root.position.set(o.pos[0], o.pos[1], o.pos[2]);
-      const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 20), new THREE.MeshLambertMaterial({ color: sick ? '#3c9a45' : '#7a0f17', transparent: true, opacity: 0.85 }));
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 20), new THREE.MeshLambertMaterial({ color: marked?.pool ?? '#7a0f17', transparent: true, opacity: 0.85 }));
       pool.rotation.x = -Math.PI / 2; pool.position.y = 0.12; pool.scale.setScalar(0.01); c.root.add(pool); c.pool = pool;
       return c;
     });
@@ -249,7 +258,7 @@ export class Act {
       this.bits.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * spread, up * (0.3 + Math.random()), (Math.random() - 0.5) * spread), t: 0, life: life * (0.7 + Math.random() * 0.6), g: 20 });
     }
   }
-  leave(k) { if (k.torn) this.torn.add(k.victimId); if (k.film.sick) this.sick.add(k.victimId); } // 시체에 남는 흔적
+  leave(k) { if (k.torn) this.torn.add(k.victimId); if (k.film.mark) this.marked.set(k.victimId, k.film); } // 시체에 남는 흔적
   splash(p, ry) { this.burst({ x: p.x + Math.sin(ry) * 3.2, y: p.y, z: p.z + Math.cos(ry) * 3.2 }, '#4be37a', 12, { y: 3.4, up: 5, spread: 7, size: 0.32, life: 0.5 }); } // 비커의 약이 튐
   poof(pos) { this.burst(pos, '#dfe5f2', 16, { up: 4, spread: 12, size: 1.1, life: 0.55 }); sound.poof(); }
   line(a, b) {
@@ -293,7 +302,7 @@ export class Act {
             for (const color of ['#ff2b2b', '#ff8a5c', '#1a0a0c']) this.burst({ x: at.x, y: 1, z: at.z }, color, 16, { y: 0, up: 16, spread: 26, size: 0.6, life: 0.9 });
             say(sound.boom); $('#blast').animate([{ opacity: 0.5 * d }, { opacity: 0 }], 800);
           } else if (what === 'smoke') { const q = c.body.getWorldPosition(new THREE.Vector3()); for (const color of ['#dfe5f2', '#8d8a9c', '#5b3a86']) this.burst({ x: q.x, y: 0, z: q.z }, color, 9, { y: 2.6, up: 5, spread: 12, size: 1.3, life: 0.6 }); say(sound.poof); } else if (what === 'draw') say(sound.draw); else if (what === 'slice') { this.burst({ x: at.x, y: at.y - 0.8, z: at.z }, '#ffffff', 5, { y: 0, up: 5, spread: 14, size: 0.22, life: 0.3 }); say(sound.slice); }
-          else if (what === 'beep') say(sound.click); else if (what === 'gulp') { this.burst({ x: at.x, y: at.y + 0.4, z: at.z }, '#4be37a', 5, { y: 0, up: 3, spread: 4, size: 0.2, life: 0.4 }); say(sound.gulp); } else if (what === 'fizz') { this.burst({ x: at.x, y: at.y + 0.6, z: at.z }, '#6dff95', 9, { y: 0, up: 7, spread: 4, size: 0.26, life: 0.6 }); say(sound.fizz); } else if (what === 'slam') { this.burst({ x: at.x, y: 0.2, z: at.z }, '#c9ced9', 12, { y: 0, up: 5, spread: 12, life: 0.45 }); say(sound.punch); } else say(sound.swing);
+          else if (KILL_FX[what]) { const [color, n, opts, name] = KILL_FX[what]; if (n) this.burst(at, color, n, { y: 0, ...opts }); say(sound[name]); } else if (what === 'beep') say(sound.click); else if (what === 'gulp') { this.burst({ x: at.x, y: at.y + 0.4, z: at.z }, '#4be37a', 5, { y: 0, up: 3, spread: 4, size: 0.2, life: 0.4 }); say(sound.gulp); } else if (what === 'fizz') { this.burst({ x: at.x, y: at.y + 0.6, z: at.z }, '#6dff95', 9, { y: 0, up: 7, spread: 4, size: 0.26, life: 0.6 }); say(sound.fizz); } else if (what === 'slam') { this.burst({ x: at.x, y: 0.2, z: at.z }, '#c9ced9', 12, { y: 0, up: 5, spread: 12, life: 0.45 }); say(sound.punch); } else say(sound.swing);
         }, film));
         if (v) v.hidden = true;
         break;
