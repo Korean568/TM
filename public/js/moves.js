@@ -10,6 +10,7 @@ export const HOLDS = {
   knife: (c, k, t) => mix(c.armR, -0.75 + Math.sin(t * 2) * 0.05, 0, -0.12, k),
   fists: (c, k, t) => mix(c.armR, -0.95 + Math.sin(t * 2) * 0.05, 0, 0.05, k), // 오른 주먹만 듦
   beaker: (c, k, t) => mix(c.armR, -1.05 + Math.sin(t * 2) * 0.05, 0, -0.05, k), // 쏟지 않게 듦
+  bone: (c, k, t) => mix(c.armR, -0.75 + Math.sin(t * 2) * 0.05, 0, -0.12, k),
   baton: (c, k, t) => mix(c.armR, -0.85 + Math.sin(t * 2) * 0.05, 0, -0.12, k),
   scissors: (c, k) => mix(c.armR, -0.9, 0, 0.05, k),
   gun: (c, k, t) => { mix(c.armR, -1.5 + Math.sin(t * 2) * 0.02, 0, 0.12, k); mix(c.armL, -1.38, 0, -0.62, k * 0.9); },
@@ -37,6 +38,11 @@ export const ACTIONS = {
   } },
   gun: { time: 0.35, pose: (c, t) => { const r = Math.exp(-t * 11); mix(c.armR, -1.5 - r * 0.7, 0, 0.12); mix(c.armL, -1.4 - r * 0.6, 0, -0.62); c.waist.rotateX(-r * 0.12); } },
   dash: { time: 0.45, pose: (c, t) => { const k = 1 - ease(0.35, 0.45, t); mix(c.armR, -1.57, 0, 0.05, k); mix(c.armL, 1, 0, 0.2, k); c.waist.rotateX(0.45 * k); c.head.rotateX(-0.4 * k); } },
+  smash: { time: 0.55, pose: (c, t) => { // Skeleton의 돌진: 뼈를 치켜들고 달려가서 내려침
+    const up = ease(0, 0.1, t), down = ease(0.24, 0.34, t), k = 1 - ease(0.45, 0.55, t);
+    mix(c.armR, -3 * up + 2.35 * down, 0, 0.15 * down, k); mix(c.armL, -3 * up + 2.35 * down, 0, -0.45, k);
+    c.waist.rotateX((-0.2 * up + 0.85 * down) * k); c.head.rotateX((0.1 * up - 0.5 * down) * k);
+  } },
   throw: { time: 0.45, item: 'medkit', pose: (c, t) => { const a = ease(0, 0.16, t), b = ease(0.16, 0.3, t); mix(c.armR, -2.9 * a + 2.3 * b, 0, 0); if (b > 0.5 && c.extra) c.extra.visible = false; twist(c, 0.4 * a - 0.8 * b); } },
   cola: { time: 1.3, item: 'cola', pose: (c, t) => drink(c, t) },
   energy: { time: 1.3, item: 'energy', pose: (c, t) => drink(c, t) },

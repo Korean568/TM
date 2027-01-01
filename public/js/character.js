@@ -66,6 +66,12 @@ function faceTexture(i) {
     g.beginPath(); g.moveTo(46, 74); g.lineTo(116, 108); g.lineTo(116, 90); g.lineTo(46, 58); g.fill(); g.beginPath(); g.moveTo(210, 74); g.lineTo(140, 108); g.lineTo(140, 90); g.lineTo(210, 58); g.fill();
     g.fillRect(80, 104, 24, 20); g.fillRect(152, 104, 24, 20);
   }
+  if (i === 'smirk') { eye(92, 108, 12, 13); eye(168, 108, 12, 13); g.lineWidth = 12; g.beginPath(); g.moveTo(88, 176); g.quadraticCurveTo(132, 198, 176, 146); g.stroke(); } // 한쪽만 올라간 입 (블로그 오프닝의 키다리 얼굴)
+  if (i === 'skull') { // 뻥 뚫린 눈과 코, 이빨
+    g.beginPath(); g.ellipse(84, 104, 33, 38, 0.15, 0, 7); g.fill(); g.beginPath(); g.ellipse(172, 104, 33, 38, -0.15, 0, 7); g.fill();
+    g.beginPath(); g.moveTo(128, 132); g.lineTo(112, 164); g.lineTo(144, 164); g.fill();
+    line(7, 66, 190, 190, 190); for (let x = 78; x <= 178; x += 20) line(6, x, 176, x, 206);
+  }
   if (i === 'flat') { eye(90); eye(166); line(10, 98, 174, 158, 174); }
   if (i === 'suspect') { eye(90, 104, 13, 16); eye(166, 104, 13, 16); line(11, 66, 70, 112, 84); line(11, 144, 74, 188, 60); line(10, 104, 180, 134, 172, 160, 176); }
   const t = new THREE.CanvasTexture(c);
@@ -102,6 +108,7 @@ function artTexture(kind) {
     box('#c3cad3', 172, 134, 48, 50); box('#e05050', 182, 114, 8, 30); box('#3a7bd5', 198, 114, 8, 30); dot('#8d97a5', 142, 150, 6); dot('#8d97a5', 142, 204, 6);
   }
   if (kind === 'ninja') { for (let y = 14; y < 256; y += 44) box('#2c2c33', 0, y, 256, 16); poly('#17171b', 40, 0, 62, 0, 226, 208, 204, 208); box('#17171b', 0, 208, 256, 26); }
+  if (kind === 'tee') { box('#3b8cc4', 0, 0, 256, 26); poly('#f4efe6', 92, 0, 164, 0, 128, 40); }
   if (kind === 'overalls') { box('#1c5d99', 44, 0, 32, 96); box('#1c5d99', 180, 0, 32, 96); box('#1c5d99', 44, 88, 168, 168); box('#17497a', 88, 124, 80, 62); dot('#ffd43b', 60, 100, 10); dot('#ffd43b', 196, 100, 10); }
   if (kind === 'sweater') { for (const [y, col] of [[56, '#f1f3f5'], [150, '#f1f3f5']]) { g.strokeStyle = col; g.lineWidth = 16; g.beginPath(); for (let k = 0; k <= 8; k++) g[k ? 'lineTo' : 'moveTo'](k * 32, y + (k % 2 ? 34 : 0)); g.stroke(); } box('#c92a2a', 0, 112, 256, 14); box('#c92a2a', 0, 206, 256, 14); }
   const t = new THREE.CanvasTexture(c);
@@ -128,6 +135,7 @@ const hair = (color, len = 1) => [
 const HATS = {
   brown: hair('#4a2f1d', 0.8),
   none: [],
+  tall: hair('#6b3f1e', 0.8),
   fedora: [['tube', '#22252f', 0, 0.42, 0, 1.08, 0.1, 1.08], ['taper', '#22252f', 0, 0.82, 0, 0.68, 0.72, 0.68], ['tube', '#c4281c', 0, 0.56, 0, 0.7, 0.18, 0.7]],
   sidecap: [['tube', '#b3202a', 0, 0.42, 0, 0.68, 0.2, 0.68], ['dome', '#b3202a', 0, 0.5, 0, 0.68, 0.42, 0.68], ['ball', '#9a1a23', 0, 0.92, 0, 0.09, 0.05, 0.09], ['box', '#9a1a23', 0.8, 0.36, 0.08, 0.74, 0.08, 0.86]], // 챙이 옆으로 간 빨간 모자
   scientist: [ // 옆으로 뻗친 흰 머리
@@ -187,6 +195,7 @@ function picture(key, map, ghost) {
 // 화면에서 빼고 그래픽 메모리도 비움 (같이 쓰는 모양은 다음에 쓸 때 다시 올라감)
 export function drop(o) { o.removeFromParent(); o.traverse((m) => m.geometry?.dispose()); }
 
+const down = new THREE.Vector3();
 const CLAWS = [[-0.36, 0.2, 0.85], [-0.12, 0.26, 1.05], [0.12, 0.26, 1], [0.36, 0.2, 0.8], [0.3, -0.28, 0.55]]; // [옆, 앞, 길이]
 
 export class Character {
@@ -208,18 +217,25 @@ export class Character {
   }
 
   // 손에 든 물건
+  // 다리가 길면 그만큼 몸을 올림. 다리를 벌리거나 꿇으면 덜 올라가서 발이 땅에 닿음
+  settle() {
+    const L = SKINS[this.look.skin].tall ?? 0;
+    this.lift = L && L * Math.max(0, ...[this.legL, this.legR].map((leg) => -down.set(0, -1, 0).applyQuaternion(leg.quaternion).y));
+    this.frame.position.y = this.lift;
+  }
+
   setHold(kind) {
     if (kind === 'knife') kind = this.fists ? 'fists' : SKINS[this.look.skin]?.weapon ?? kind;
     if (kind === this.hold && (!this.prop || this.prop.parent === this.armR)) return;
     this.hold = kind;
     if (this.prop) drop(this.prop);
     this.prop = makeProp[kind]?.() ?? null; // 주먹은 든 것이 없음
-    if (this.prop) { this.prop.position.set(0, -1.85, 0); this.armR.add(this.prop); }
+    if (this.prop) { this.prop.position.set(0, -1.85 * this.reach, 0); this.armR.add(this.prop); }
   }
 
   // 한 번 하고 끝나는 동작 (휘두르기, 쏘기, 마시기 …)
   get fists() { return !!SKINS[this.look.skin]?.fists; }
-  act(name) { if (name === 'knife' && this.fists) name = 'jab'; if (ACTIONS[name]) { this.action = { name, t: 0 }; this.item(ACTIONS[name].item); } }
+  act(name) { if (name === 'knife' && this.fists) name = 'jab'; if (name === 'dash' && SKINS[this.look.skin]?.weapon === 'bone') { this.setHold('knife'); name = 'smash'; } if (ACTIONS[name]) { this.action = { name, t: 0 }; this.item(ACTIONS[name].item); } }
   flinch() { this.hitT = 0; this.hitSide *= -1; } // 맞으면 움찔
   item(kind) { // 잠깐 드는 물건
     if (this.extra) drop(this.extra);
@@ -261,7 +277,10 @@ export class Character {
     const up = new THREE.Group();
     this.waist.position.y = 2; up.position.y = -2;
     this.waist.add(up);
-    this.body.add(this.waist);
+    this.frame = new THREE.Group(); // 몸 전체. 키가 큰 스킨은 이것을 올림
+    this.body.add(this.frame); this.frame.add(this.waist);
+    const arm = (this.reach = S.tall ? 1.25 : 1), leg = 1 + (S.tall ?? 0) / 2, thin = S.bones ? 0.36 : 1;
+    const stretch = (j, k) => { for (const m of j.children) { m.position.y *= k; m.scale.y *= k; } };
     const joint = (parent, geo, m, x, y, off) => {
       const j = new THREE.Group();
       j.position.set(x, y, 0);
@@ -275,7 +294,7 @@ export class Character {
     const hand = S.hand ? mat(S.hand, ghost) : skin;
     this.armL = joint(up, G.limb, hand, 1.5, 3.9, -0.9);
     this.armR = joint(up, G.limb, hand, -1.5, 3.9, -0.9);
-    for (const arm of [this.armL, this.armR]) { // 소매
+    for (const arm of S.bones ? [] : [this.armL, this.armR]) { // 소매
       const sleeve = new THREE.Mesh(G.cube, sleeves);
       sleeve.scale.set(1.03, S.long ? 1.6 : 0.95, 1.03); sleeve.position.y = S.long ? -0.68 : -0.36;
       arm.add(sleeve);
@@ -285,13 +304,23 @@ export class Character {
         m.scale.set(0.13, len, 0.13); m.position.set(arm === this.armR ? x : -x, -1.86 - len / 2, z); arm.add(m);
       }
     }
-    this.legL = joint(this.body, G.limb, pants, 0.5, 2, -1);
-    this.legR = joint(this.body, G.limb, pants, -0.5, 2, -1);
+    this.legL = joint(this.frame, G.limb, pants, 0.5, 2, -1);
+    this.legR = joint(this.frame, G.limb, pants, -0.5, 2, -1);
     for (const leg of [this.legL, this.legR]) {
       const shoe = new THREE.Mesh(G.cube, shoes);
       shoe.scale.set(1.02, 0.4, 1.08); shoe.position.set(0, -1.8, 0.03);
       leg.add(shoe);
       if (S.coat) { const tail = new THREE.Mesh(G.cube, shirt); tail.scale.set(1.06, 0.95, 1.1); tail.position.y = -0.42; leg.add(tail); } // 자락은 다리를 따라 움직임
+    }
+    if (S.tall) { for (const j of [this.armL, this.armR]) stretch(j, arm); for (const j of [this.legL, this.legR]) stretch(j, leg); for (const j of [this.legL, this.legR]) { const s = j.children[1]; s.scale.y = 0.4; s.position.y = -2 * leg + 0.2; } }
+    if (S.bones) { // 뼈: 가는 팔다리와 마디, 등뼈, 갈비뼈, 골반
+      const part = (j, geo, x, y, z, w, h, d) => { const m = new THREE.Mesh(geo, skin); m.position.set(x, y, z); m.scale.set(w, h, d); j.add(m); };
+      for (const j of [this.armL, this.armR, this.legL, this.legR]) { j.children[0].scale.set(thin, 1, thin); const end = j === this.armL || j === this.armR ? -1.75 : -1.7; for (const [y, r] of [[-0.05, 0.27], [end / 2, 0.24]]) part(j, hatGeo.ball, 0, y, 0, r, r, r); }
+      for (const j of [this.armL, this.armR]) part(j, G.cube, 0, -1.72, 0, 0.56, 0.42, 0.5);
+      for (const j of [this.legL, this.legR]) j.children[1].scale.set(0.66, 0.34, 1.05);
+      this.torso.children[0].scale.set(0.17, 1, 0.34);
+      part(this.torso, G.cube, 0, 0.84, 0, 2.6, 0.2, 0.34); part(this.torso, G.cube, 0, -0.86, 0, 1.5, 0.34, 0.62); part(this.torso, G.cube, 0, 0.3, 0.42, 0.24, 1, 0.14);
+      for (const [y, w] of [[0.5, 0.84], [0.17, 0.88], [-0.16, 0.8], [-0.48, 0.62]]) part(this.torso, hatGeo.tube, 0, y, 0, w, 0.16, 0.46);
     }
     this.head = joint(up, G.head, skin, 0, 4, 0.6);
     const face = new THREE.Mesh(G.face, picture(`f${S.face}`, faceTexture(S.face), ghost));
@@ -312,6 +341,7 @@ export class Character {
     this.head.add(face, hat);
     this.body.traverse((o) => { if (o.isMesh && o !== face && !o.userData.flat) { o.castShadow = !ghost; o.receiveShadow = !ghost; } });
     if (this.prop) this.armR.add(this.prop);
+    this.settle();
   }
 
   place([x, y, z, ry]) {
@@ -364,6 +394,7 @@ export class Character {
     if (this.block) ACTIONS.block.pose(this, 1, this.t);
     if (this.hitT < FLINCH) flinch(this, this.hitT += dt, this.hitSide);
     if (this.finish != null) killerPose(this, this.finish, this.film);
+    if (SKINS[this.look.skin].tall) this.settle();
     if (this.halo) this.halo.children[0].material.opacity = 0.75 + Math.sin(this.t * 7) * 0.2;
     if (this.ghost) this.body.position.y += 0.5 + Math.sin(this.t * 2) * 0.2;
   }

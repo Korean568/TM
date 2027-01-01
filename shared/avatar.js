@@ -1,7 +1,7 @@
 // 캐릭터 스킨. 스킨을 더 만들려면 이 목록에 한 줄 추가하면 됩니다. 0번이 처음 들어온 사람이 입는 기본 스킨입니다.
 // head: 피부, shirt: 상의, pants: 하의, shoes: 신발, long: 긴소매, hat / face / art: 모자, 표정, 가슴 그림 (public/js/character.js에서 그림)
 // sleeve: 소매 색이 상의와 다를 때, ko: 한국어 이름, price: 코인 가격 (없으면 무료). 산 스킨은 name으로 기억하니 name은 바꾸지 말 것
-// cuff: 소매 끝 색, months: 살 수 있는 달 (산 사람은 언제나 입음), rare: 운영자만 무료이고 봇은 입지 않음, only: 팔지 않고 정해진 계정만 입음, hood: 목 뒤로 넘긴 후드 색, hand: 손 색이 피부와 다를 때, claws: 가시 손가락, fists: 칼 대신 주먹을 씀 (세기와 거리는 칼과 같음), weapon: 칼 대신 드는 물건 (props.js, 세기와 거리는 칼과 같음), coat: 긴 가운 자락, sword: 등에 멘 칼집, kill: 전용 킬 모션 (kill.js의 KILLS)
+// cuff: 소매 끝 색, months: 살 수 있는 달 (산 사람은 언제나 입음), rare: 운영자만 무료이고 봇은 입지 않음, only: 팔지 않고 정해진 계정만 입음, hood: 목 뒤로 넘긴 후드 색, hand: 손 색이 피부와 다를 때, claws: 가시 손가락, fists: 칼 대신 주먹을 씀 (세기와 거리는 칼과 같음), weapon: 칼 대신 드는 물건 (props.js, 세기와 거리는 칼과 같음), coat: 긴 가운 자락, sword: 등에 멘 칼집, tall: 늘어난 다리 길이 (보이는 것만 크고 맞는 범위는 같음), bones: 뼈만 있는 몸, kill: 전용 킬 모션 (kill.js의 KILLS)
 const PSYCOP = { name: 'Psycop', ko: '사이콥', head: '#ecbf7d', shirt: '#70462a', sleeve: '#70462a', cuff: '#15161a', pants: '#1d1e24', shoes: '#0c0d10', long: true, hat: 'psycop', face: 'none', art: 'jacket' };
 export const SKINS = [
   PSYCOP,
@@ -13,7 +13,9 @@ export const SKINS = [
   { ...PSYCOP, name: 'Cruel', ko: 'Cruel', price: 1000, rare: true, hand: '#15161a', claws: true, kill: 'claws' },
   { name: 'Kid', ko: 'Kid', rare: true, only: true, head: '#f1b793', shirt: '#8c8c90', pants: '#222226', shoes: '#141417', long: true, hat: 'sidecap', face: 'laugh', art: 'none', fists: true, kill: 'fists' },
   { name: 'Scientist', price: 500, head: '#f1c9a5', shirt: '#f4f6f8', pants: '#3d4450', shoes: '#22262e', long: true, coat: true, hat: 'scientist', face: 'scientist', art: 'labcoat', weapon: 'beaker', kill: 'potion' },
-  { name: 'Ninja', price: 300, head: '#eac4a3', shirt: '#3a3a42', pants: '#222226', shoes: '#141417', long: true, hand: '#26262e', hat: 'ninja', face: 'ninja', art: 'ninja', sword: true, kill: 'shadow' },
+  { name: 'Ninja', rare: true, only: true, head: '#eac4a3', shirt: '#3a3a42', pants: '#222226', shoes: '#141417', long: true, hand: '#26262e', hat: 'ninja', face: 'ninja', art: 'ninja', sword: true, kill: 'choke' },
+  { name: 'Tall', price: 300, tall: 1.1, head: '#f4efe6', shirt: '#4aa3df', pants: '#2b3a67', shoes: '#1d2747', long: true, hat: 'tall', face: 'smirk', art: 'tee', fists: true, kill: 'heart' },
+  { name: 'Skeleton', price: 500, bones: true, head: '#ece8da', shirt: '#ece8da', pants: '#ece8da', shoes: '#ece8da', hat: 'none', face: 'skull', art: 'none', weapon: 'bone', kill: 'skull' },
 ];
 
 export function cleanLook(raw) {

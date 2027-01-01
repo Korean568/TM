@@ -21,6 +21,7 @@ export function portrait(look) {
     rig = { renderer, scene, camera };
   }
   const c = new Character(rig.scene, look);
+  c.root.position.y = -c.lift; // 키가 커도 얼굴이 가운데 오게
   rig.renderer.render(rig.scene, rig.camera);
   const url = rig.renderer.domElement.toDataURL();
   c.dispose();

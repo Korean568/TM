@@ -365,7 +365,7 @@ addEventListener('pointermove', (e) => { if (doll && dragX !== null) { spin += (
 addEventListener('pointerup', () => { dragX = null; });
 
 // ── 매 프레임 ─────────────────────────────────────────
-const HAT_TOP = { none: 0, psycop: 0.2, fedora: 0.7, beanie: 0.7, chef: 1, straw: 0.5, brown: 0.2, sidecap: 0.4, scientist: 0.2, ninja: 0.3 }; // 모자 높이만큼 이름표를 올림
+const HAT_TOP = { none: 0, psycop: 0.2, fedora: 0.7, beanie: 0.7, chef: 1, straw: 0.5, brown: 0.2, sidecap: 0.4, scientist: 0.2, ninja: 0.3, tall: 0.2 }; // 모자 높이만큼 이름표를 올림
 const v = new THREE.Vector3();
 let last = performance.now(), sentAt = 0, sentKey = '', stepAt = 0, slow = 0, tick = 0;
 
@@ -380,7 +380,7 @@ function sendMove(now) {
 
 function drawLabel(c) {
   const p = c.root.position, isMe = c.id === game.me;
-  const top = p.y + (c.ghost ? 6.4 : 5.9) + HAT_TOP[SKINS[c.look.skin].hat];
+  const top = p.y + (c.ghost ? 6.4 : 5.9) + HAT_TOP[SKINS[c.look.skin].hat] + c.lift;
   v.set(p.x, top, p.z);
   const far = v.distanceTo(camera.position);
   let show = c.root.visible && far < 75 && !(isMe && !c.bubble);

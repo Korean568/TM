@@ -20,7 +20,7 @@ const KILL_FX = {
   spray: ['#c04dff', 5, { y: 0.6, up: 3, spread: 6, size: 0.3, life: 0.4 }, 'spray'], splat: ['#ffffff', 7, { y: 0.6, up: 4, spread: 7, size: 0.28, life: 0.4 }, 'gulp'],
   salt: ['#ffffff', 12, { y: 1.8, up: 0.5, spread: 4, size: 0.14, life: 0.5 }, 'salt'], hay: ['#e8c34a', 22, { y: 2, up: 5, spread: 9, size: 0.4, life: 0.8 }, 'swing'],
   snow: ['#ffffff', 16, { y: 0.6, up: 5, spread: 10, size: 0.34, life: 0.5 }, 'snow'], ice: ['#c9efff', 7, { y: -2, up: 7, spread: 9, size: 0.26, life: 0.6 }, 'ice'],
-  knock: [null, 0, null, 'knock'], crackle: ['#e6f8ff', 12, { y: -0.6, up: 5, spread: 12, size: 0.3, life: 0.5 }, 'crack'], shatter: ['#c9efff', 40, { y: -1, up: 10, spread: 20, size: 0.7, life: 0.9 }, 'shatter'],
+  knock: [null, 0, null, 'knock'], gasp: [null, 0, null, 'gasp'], dance: [null, 0, null, 'dance'], pop: [null, 0, null, 'pop'], crackle: ['#e6f8ff', 12, { y: -0.6, up: 5, spread: 12, size: 0.3, life: 0.5 }, 'crack'], shatter: ['#c9efff', 40, { y: -1, up: 10, spread: 20, size: 0.7, life: 0.9 }, 'shatter'],
 };
 
 export class Act {
@@ -233,7 +233,7 @@ export class Act {
       const marked = this.marked.get(o.pid);
       if (this.torn.has(o.pid)) layTorn(c); marked?.mark(c);
       for (const k in LYING) c[k].rotation.set(...LYING[k]);
-      c.root.rotation.set(0, o.pos[3], 0); c.body.rotation.x = -Math.PI / 2; c.body.position.set(0, 0.55, 2.5);
+      c.root.rotation.set(0, o.pos[3], 0); c.body.rotation.x = -Math.PI / 2; c.body.position.set(0, 0.55, 2.5 + c.lift);
       c.root.position.set(o.pos[0], o.pos[1], o.pos[2]);
       const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 20), new THREE.MeshLambertMaterial({ color: marked?.pool ?? '#7a0f17', transparent: true, opacity: 0.85 }));
       pool.rotation.x = -Math.PI / 2; pool.position.y = 0.12; pool.scale.setScalar(0.01); c.root.add(pool); c.pool = pool;
@@ -283,7 +283,7 @@ export class Act {
       case 'hit': c.flinch(); this.burst(pos, '#e03131', 12); say(sound.hit); break;
       case 'blocked': this.burst(pos, '#ffe066', 14, { spread: 14 }); say(sound.block); break;
       case 'healed': this.burst(pos, '#51cf66', 12, { up: 10, spread: 5 }); say(sound.heal); break;
-      case 'dash': c.act('dash'); say(sound.dash); break;
+      case 'dash': c.act('dash'); say(sound.dash); if (c.hold === 'bone') setTimeout(() => { const p = c.root.position, ry = c.root.rotation.y; this.burst({ x: p.x + Math.sin(ry) * 3, y: p.y, z: p.z + Math.cos(ry) * 3 }, '#ece8da', 8, { y: 0.4, up: 5, spread: 9, size: 0.3, life: 0.4 }); say(sound.knock); }, 300); break; // 뼈로 내려침
       case 'block': say(sound.click); break;
       case 'throw': c.act('throw'); say(sound.swing); break;
       case 'drink': c.act(m.a); say(sound.drink); break;

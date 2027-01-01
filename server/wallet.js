@@ -4,7 +4,7 @@ import { SKINS, onSale } from '../shared/avatar.js';
 
 const KS = 'https://ksstudio-server.onrender.com';
 
-const GONE = { Skater: 200, Royal: 500 }; // 없앤 스킨. 산 사람에게는 값을 돌려줌
+const GONE = { Skater: 200, Royal: 500, Ninja: 300 }; // 없앤 스킨과 이제 팔지 않는 스킨. 산 사람에게는 값을 돌려줌 (GIFTS로 받은 사람은 그대로 입음)
 const RARE = SKINS.filter((s) => s.rare).map((s) => s.name); // 운영자는 무료
 
 async function whoIs(token, api) {

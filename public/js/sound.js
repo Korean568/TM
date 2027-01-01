@@ -59,6 +59,8 @@ export const sound = {
   ice: () => { [1900, 2500, 3100].forEach((f, i) => tone(f, f * 1.05, 0.1, { type: 'sine', vol: 0.09, at: i * 0.05 })); noise(0.25, 0.3, 4800); },
   knock: () => { tone(900, 700, 0.07, { type: 'triangle', vol: 0.35 }); noise(0.03, 0.5, 2000); },
   shatter: () => { noise(0.5, 1.3, 4200); [2900, 2300, 3500, 1800].forEach((f, i) => tone(f, f * 0.8, 0.16, { type: 'sine', vol: 0.12, at: i * 0.045 })); },
+  gasp: () => { noise(0.16, 0.4, 950); tone(330, 210, 0.16, { type: 'sawtooth', vol: 0.05 }); }, // 목이 막힘
+  dance: () => [523, 0, 659, 523, 784, 0, 659, 0, 587, 0, 698, 587, 880, 784, 698, 587].forEach((f, i) => { const at = i * 0.25; if (f) tone(f, f, 0.14, { type: 'square', vol: 0.07, at }); noise(0.05, i % 2 ? 0.3 : 0.6, i % 2 ? 5200 : 240, at); }), // 춤출 때 나오는 짧은 곡 (직접 만든 가락)
   boom: () => { noise(1.1, 2.2, 140); noise(0.35, 1.4, 900); tone(130, 26, 0.9, { type: 'triangle', vol: 0.5 }); },
   crack: () => [0, 0.05, 0.12].forEach((at) => noise(0.03, 0.9, 2400, at)), // 마디 꺾는 소리
   heal: () => [523, 784].forEach((f, i) => tone(f, f, 0.2, { type: 'sine', vol: 0.18, at: i * 0.1 })),
