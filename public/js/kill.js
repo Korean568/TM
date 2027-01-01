@@ -131,7 +131,7 @@ export function layTorn(c) { for (const k of PARTS) { const { p, q } = spot(TORN
 
 const KILL = { time: KILL_TIME, armR: ARM_R, armL: ARM_L, body: BODY, path: PATH, events: EVENTS, tilt: [[4.3, 0], [4.5, 1], [7.1, 1], [7.3, 0]] };
 
-// Kid 캐릭터의 킬 모션 (사용자가 영상으로 보여 준 동작에서 폭발만 뺌): 배를 주먹으로 침 → 한 손으로 목을 잡아 들어 올림 → 돌아서서 등 뒤로 내던짐 → 앞에 뜬 빨간 버튼을 주먹으로 침 → 뒤에서 일어나려던 사람이 그대로 쓰러져 죽음 → 돌아봄
+// Kid 캐릭터의 킬 모션 (사용자가 영상으로 보여 준 동작에서 폭발만 뺌): 배를 주먹으로 침 → 한 손으로 목을 잡아 들어 올림 → 돌아서서 등 뒤로 내던짐 → 앞에 뜬 빨간 버튼을 주먹으로 침 → 뒤에서 일어나려던 사람이 피 없이 조각나 흩어짐 → 돌아봄
 // turn: 몸을 돌린 각도. until까지는 당하는 사람도 같이 돌고, 그 뒤로는 처음 방향 기준
 const CHOKED = [[1, 5.5, 2.4], [0, 1, 0.1], [0, 0, -1]], POP = 5.2, PRESS = 6.4; // 버튼이 뜨는 때, 누르는 때 (초)
 let face;
@@ -155,7 +155,7 @@ function button(c, t) {
   b.position.set(1.3, 3.9 + Math.sin(t * 4) * 0.06, -2.75 - gone * 0.7);
 }
 const FISTS = {
-  time: KILL_TIME, bare: true, things: button, grip: [[1.35, 0], [1.6, 1], [4.3, 1], [4.4, 0]],
+  time: KILL_TIME, bare: true, things: button, grip: [[1.35, 0], [1.6, 1], [4.3, 1], [4.4, 0]], tear: { head: PRESS, toss: PRESS, body: PRESS, up: 3.4 },
   turn: { until: 4.4, rows: [[0, 0], [1.95, 0], [2.8, Math.PI], [7.05, Math.PI], [7.85, Math.PI * 2]] },
   armR: [[0, -0.5, 0, -0.1], [0.34, 0.95, 0, -0.45], [0.46, 0.95, 0, -0.45], [0.6, -1.15, 0, 0.35], [0.85, -1.1, 0, 0.35], [1.25, 0, 0, -0.15], [4.15, 0.05, 0, -0.25], [4.45, 0.35, 0, -0.5], [4.8, -0.1, 0, -0.3], [5.3, 0, 0, -0.12], [5.75, 0, 0, -0.12], [6.02, 0.95, 0, -0.45], [6.24, 1, 0, -0.45], [PRESS - 0.02, -1.6, 0, 0.12], [6.95, -1.57, 0, 0.12], [7.5, -0.15, 0, -0.15], [8, 0, 0, -0.12], [KILL_TIME, 0, 0, -0.12]],
   armL: [[0, 0, 0, 0.12], [0.6, 0.25, 0, 0.25], [1.1, 0, 0, 0.15], [1.42, -1.35, 0, 0], [1.6, -1.4, 0, 0], [2.05, -2, 0, -0.25], [4.12, -2, 0, -0.25], [4.3, -1.65, 0, -0.2], [4.6, -3.5, 0, -0.1], [4.85, -3.4, 0, -0.1], [5.25, -0.2, 0, 0.15], [5.5, 0, 0, 0.1], [KILL_TIME, 0, 0, 0.1]],
@@ -164,9 +164,9 @@ const FISTS = {
     key(0.25, [0.1, 4, 3.1], [0, 1, 0], [0, 0, -1], 0.2), key(0.58, [0.1, 4, 3.1], [0, 1, 0], [0, 0, -1], 0.2), key(0.74, [0.1, 3.6, 3.4], [0, 0.8, -0.6], [0, -0.6, -0.8], 0.5), key(1.15, [0.2, 3.5, 3.3], [0, 0.8, -0.6], [0, -0.6, -0.8], 0.5), key(1.5, [0.9, 4, 2.7], [0, 1, 0], [0, 0, -1], 0.3, 0.5),
     key(2.05, ...CHOKED, 0.5, 0.9), key(2.8, ...CHOKED, 0.5, 0.9), key(3.2, CHOKED[0], [0.1, 1, 0.1], CHOKED[2], 0.5, 1), key(3.6, CHOKED[0], [-0.1, 1, 0.1], CHOKED[2], 0.5, 1), key(4.12, ...CHOKED, 0.6, 0.8), key(4.39, [1, 4.9, 2.5], [0, 1, 0.1], [0, 0, -1], 0.8, 0.3),
     key(4.4, [-1, 4.9, -2.5], [0, 1, -0.1], [0, 0, 1], 0.8, 0.3), key(4.62, [-0.9, 7.6, 0.4], [-0.6, 0.6, 0.3], [0, 0.3, 1], 1), ...fallen(4.9),
-    key(5.45, [-1.5, 0.55, 2.8], [-1, 0, 0], ...FLAT, 0), key(5.95, [-1.1, 2, 2.8], [-0.92, 0.38, 0], [0.38, 0.92, 0], 0, 0.5), key(PRESS, [-0.9, 2.5, 2.8], [-0.87, 0.5, 0], [0.5, 0.87, 0], 0, 0.9), key(6.52, [-0.7, 2.9, 2.8], [-0.8, 0.6, 0], [0.6, 0.8, 0], 0.2, 0.2), ...fallen(6.9),
+    key(5.45, [-1.5, 0.55, 2.8], [-1, 0, 0], ...FLAT, 0), key(5.95, [-1.1, 2, 2.8], [-0.92, 0.38, 0], [0.38, 0.92, 0], 0, 0.5), key(PRESS, [-0.9, 2.5, 2.8], [-0.87, 0.5, 0], [0.5, 0.87, 0], 0, 0.9),
   ],
-  events: [[0.42, 'swing'], [0.6, 'hit'], [1.5, 'grab'], [4.42, 'swing'], [4.9, 'slam'], [POP, 'beep'], [6.26, 'swing'], [PRESS, 'press'], [6.9, 'slam']],
+  events: [[0.42, 'swing'], [0.6, 'hit'], [1.5, 'grab'], [4.42, 'swing'], [4.9, 'slam'], [POP, 'beep'], [6.26, 'swing'], [PRESS, 'press'], [PRESS + 0.02, 'crackle'], [7.02, 'slam']],
 };
 
 // Scientist 캐릭터의 킬 모션 (사용자 설명: 비커에 있는 물약을 먹임): 배를 쳐서 무릎 꿇림 → 턱을 잡음 → 비커를 흔들어 보임 → 입에 부음 → 초록색이 되어 목을 잡고 비틀거림 → 쓰러짐
@@ -463,7 +463,7 @@ export class Kill {
       const s = Math.min(1, (t - start) / 0.62), hop = Math.min(1, Math.max(0, (t - start - 0.62) / 0.25)), to = spot(TORN[n]), turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
       to.p.applyQuaternion(turn).add(new THREE.Vector3(0, 0, 2.8)).applyQuaternion(k.quaternion).add(k.position); to.q.premultiply(turn).premultiply(k.quaternion);
       b.m.position.lerpVectors(b.p, to.p, s);
-      b.m.position.y = b.p.y + (to.p.y - b.p.y) * s * s + Math.sin(s * Math.PI) * 0.9 + Math.sin(hop * Math.PI) * 0.35;
+      b.m.position.y = b.p.y + (to.p.y - b.p.y) * s * s + Math.sin(s * Math.PI) * (this.film.tear.up ?? 0.9) + Math.sin(hop * Math.PI) * 0.35;
       b.m.quaternion.slerpQuaternions(b.q, to.q, s);
       if (s < 1) b.m.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), s * Math.PI * 2));
     }

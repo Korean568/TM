@@ -12,8 +12,8 @@ for (const ev of ['pointerdown', 'keydown']) {
       out = ctx.createGain();
       out.gain.value = muted ? 0 : 0.5;
       out.connect(ctx.destination);
-      Promise.all(['reveal-2', 'reveal-3'].map((f) => fetch(`sound/${f}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)))).then((v) => { voices = v; }, () => {});
-      fetch('sound/kid-dash.mp3').then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((b) => { kid = b; }, () => {});
+      Promise.all(['reveal-2', 'reveal-3'].map((f) => fetch(new URL(`../sound/${f}.mp3`, import.meta.url)).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)))).then((v) => { voices = v; }, () => {});
+      fetch(new URL('../sound/kid-dash.mp3', import.meta.url)).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((b) => { kid = b; }, () => {});
     }
     if (ctx.state === 'suspended') ctx.resume();
   }, { capture: true });
@@ -80,6 +80,7 @@ export const sound = {
   reveal: (evil) => { noise(0.5, 1.2, 160); (evil ? [98, 147, 156] : [262, 392, 523]).forEach((f, i) => tone(f, f * (evil ? 0.97 : 1), 1.3, { type: evil ? 'sawtooth' : 'triangle', vol: evil ? 0.13 : 0.2, at: i * 0.05 })); },
   done: () => [660, 880, 1320].forEach((f, i) => tone(f, f, 0.14, { type: 'triangle', vol: 0.18, at: i * 0.09 })),
   get muted() { return muted; },
+  listen(on) { muted = !on; if (out) out.gain.value = on ? 0.5 : 0; }, // 저장하지 않고 켜고 끔 (모션 사이트)
   toggle() {
     muted = !muted;
     localStorage.setItem('the-mafia-mute', muted ? '1' : '0');

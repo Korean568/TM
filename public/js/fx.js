@@ -1,0 +1,25 @@
+// 모션에 따라 나오는 조각과 소리. 게임과 모션 사이트(저장소 TMM)가 같이 씁니다.
+import * as THREE from 'three';
+import { sound } from './sound.js';
+
+export const HIT = '#f3ead2'; // 맞았을 때 튀는 먼지 (피는 나오지 않음)
+
+// 캐릭터별 킬 모션의 효과: 이름 → [색, 조각 수, 퍼지는 모양, 소리]
+const KILL_FX = {
+  bonk: ['#ffd43b', 8, { y: 1, up: 6, spread: 12, size: 0.3, life: 0.4 }, 'bonk'], thud: [HIT, 7, { y: -1 }, 'punch'],
+  spray: ['#c04dff', 5, { y: 0.6, up: 3, spread: 6, size: 0.3, life: 0.4 }, 'spray'], splat: ['#ffffff', 7, { y: 0.6, up: 4, spread: 7, size: 0.28, life: 0.4 }, 'gulp'],
+  salt: ['#ffffff', 12, { y: 1.8, up: 0.5, spread: 4, size: 0.14, life: 0.5 }, 'salt'], hay: ['#e8c34a', 22, { y: 2, up: 5, spread: 9, size: 0.4, life: 0.8 }, 'swing'],
+  snow: ['#ffffff', 16, { y: 0.6, up: 5, spread: 10, size: 0.34, life: 0.5 }, 'snow'], ice: ['#c9efff', 7, { y: -2, up: 7, spread: 9, size: 0.26, life: 0.6 }, 'ice'],
+  press: [null, 0, null, 'press'], knock: [null, 0, null, 'knock'], gasp: [null, 0, null, 'gasp'], dance: [null, 0, null, 'dance'], pop: [null, 0, null, 'pop'], crackle: ['#e6f8ff', 12, { y: -0.6, up: 5, spread: 12, size: 0.3, life: 0.5 }, 'crack'], shatter: ['#c9efff', 40, { y: -1, up: 10, spread: 20, size: 0.7, life: 0.9 }, 'shatter'],
+};
+
+// 킬 모션의 일(what)이 at에서 일어남. c = 죽이는 캐릭터, burst(위치, 색, 개수, 모양), say(소리)
+export function killFx(what, at, c, burst, say) {
+  if (what === 'hit' || what === 'rip') { burst({ x: at.x, y: at.y - (what === 'rip' ? 0 : 1.5), z: at.z }, HIT, what === 'rip' ? 12 : 8, { y: 0 }); say(sound.hit); if (what === 'rip') say(sound.crack); } else if (what === 'smoke') { const q = c.body.getWorldPosition(new THREE.Vector3()); for (const color of ['#dfe5f2', '#8d8a9c', '#5b3a86']) burst({ x: q.x, y: 0, z: q.z }, color, 9, { y: 2.6, up: 5, spread: 12, size: 1.3, life: 0.6 }); say(sound.poof); } else if (what === 'draw') say(sound.draw); else if (what === 'slice') { burst({ x: at.x, y: at.y - 0.8, z: at.z }, '#ffffff', 5, { y: 0, up: 5, spread: 14, size: 0.22, life: 0.3 }); say(sound.slice); }
+  else if (KILL_FX[what]) { const [color, n, opts, name] = KILL_FX[what]; if (n) burst(at, color, n, { y: 0, ...opts }); say(sound[name]); } else if (what === 'beep') say(sound.click); else if (what === 'gulp') { burst({ x: at.x, y: at.y + 0.4, z: at.z }, '#4be37a', 5, { y: 0, up: 3, spread: 4, size: 0.2, life: 0.4 }); say(sound.gulp); } else if (what === 'fizz') { burst({ x: at.x, y: at.y + 0.6, z: at.z }, '#6dff95', 9, { y: 0, up: 7, spread: 4, size: 0.26, life: 0.6 }); say(sound.fizz); } else if (what === 'slam') { burst({ x: at.x, y: 0.2, z: at.z }, '#c9ced9', 12, { y: 0, up: 5, spread: 12, life: 0.45 }); say(sound.punch); } else say(sound.swing);
+}
+
+// 역할 공개 모션. burst(색, 위치, 개수, 크기)
+export function roleFx(what, at, c, burst) {
+  if (what === 'hit') { burst(HIT, { x: at.x, y: at.y - 1.2, z: at.z + 0.5 }, 8, 0.3); sound.at(0.9, sound.hit); } else if (what === 'slam') { burst('#c9ced9', { x: at.x + 1.5, y: 0.6, z: at.z }, 10, 0.35); sound.at(0.7, sound.punch); } else if (what === 'click') sound.click(); else if (what === 'tap') sound.at(0.35, sound.punch); else if (what === 'clash') { const p = c.root.position; burst('#ffe066', { x: p.x, y: p.y + 4, z: p.z + 2 }, 9, 0.13); sound.at(0.6, sound.punch); } else if (what === 'crack') sound.crack(); else if (what === 'pop') { burst('#ffffff', at, 14, 0.14); sound.click(); sound.at(0.5, sound.poof); } else sound.at(0.7, sound.swing);
+}
