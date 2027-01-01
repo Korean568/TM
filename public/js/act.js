@@ -15,9 +15,11 @@ const HP_NONE = { hp: 0, max: 100, cd: {}, charge: {}, fast: 0, slow: 0, cola: 0
 const cube = new THREE.BoxGeometry(1, 1, 1), shard = new THREE.IcosahedronGeometry(0.62, 1);
 const near2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+const HIT = '#f3ead2'; // 맞았을 때 튀는 먼지 (피는 나오지 않음)
+
 // 캐릭터별 킬 모션의 효과: 이름 → [색, 조각 수, 퍼지는 모양, 소리]
 const KILL_FX = {
-  bonk: ['#ffd43b', 8, { y: 1, up: 6, spread: 12, size: 0.3, life: 0.4 }, 'bonk'], thud: ['#e03131', 10, { y: -1 }, 'punch'],
+  bonk: ['#ffd43b', 8, { y: 1, up: 6, spread: 12, size: 0.3, life: 0.4 }, 'bonk'], thud: [HIT, 7, { y: -1 }, 'punch'],
   spray: ['#c04dff', 5, { y: 0.6, up: 3, spread: 6, size: 0.3, life: 0.4 }, 'spray'], splat: ['#ffffff', 7, { y: 0.6, up: 4, spread: 7, size: 0.28, life: 0.4 }, 'gulp'],
   salt: ['#ffffff', 12, { y: 1.8, up: 0.5, spread: 4, size: 0.14, life: 0.5 }, 'salt'], hay: ['#e8c34a', 22, { y: 2, up: 5, spread: 9, size: 0.4, life: 0.8 }, 'swing'],
   snow: ['#ffffff', 16, { y: 0.6, up: 5, spread: 10, size: 0.34, life: 0.5 }, 'snow'], ice: ['#c9efff', 7, { y: -2, up: 7, spread: 9, size: 0.26, life: 0.6 }, 'ice'],
@@ -236,7 +238,8 @@ export class Act {
       for (const k in LYING) c[k].rotation.set(...LYING[k]);
       c.root.rotation.set(0, o.pos[3], 0); c.body.rotation.x = -Math.PI / 2; c.body.position.set(0, 0.55, 2.5 + c.lift);
       c.root.position.set(o.pos[0], o.pos[1], o.pos[2]);
-      const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 20), new THREE.MeshLambertMaterial({ color: marked?.pool ?? '#7a0f17', transparent: true, opacity: 0.85 }));
+      if (!marked?.pool) return c; // 물약이나 녹은 얼음만 바닥에 번짐
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 20), new THREE.MeshLambertMaterial({ color: marked.pool, transparent: true, opacity: 0.85 }));
       pool.rotation.x = -Math.PI / 2; pool.position.y = 0.12; pool.scale.setScalar(0.01); c.root.add(pool); c.pool = pool;
       return c;
     });
@@ -281,7 +284,7 @@ export class Act {
         if (m.d) { const to = new THREE.Vector3(...m.d); from.addScaledVector(to.clone().sub(from).normalize(), 2.6); this.line(from, to); this.burst(from, '#ffd43b', 5, { y: 0, up: 3, spread: 6, size: 0.35, life: 0.2 }); }
         break;
       }
-      case 'hit': c.flinch(); this.burst(pos, '#e03131', 12); say(sound.hit); break;
+      case 'hit': c.flinch(); this.burst(pos, HIT, 8); say(sound.hit); break;
       case 'blocked': this.burst(pos, '#ffe066', 14, { spread: 14 }); say(sound.block); break;
       case 'healed': this.burst(pos, '#51cf66', 12, { up: 10, spread: 5 }); say(sound.heal); break;
       case 'dash': c.act('dash'); say(sound.dash); if (SKINS[c.look.skin].cry) say(sound.cry); if (c.hold === 'bone') setTimeout(() => { const p = c.root.position, ry = c.root.rotation.y; this.burst({ x: p.x + Math.sin(ry) * 3, y: p.y, z: p.z + Math.cos(ry) * 3 }, '#ece8da', 8, { y: 0.4, up: 5, spread: 9, size: 0.3, life: 0.4 }); say(sound.knock); }, 300); break; // 뼈로 내려침
@@ -299,10 +302,7 @@ export class Act {
         const p = mine ? this.controls.pos : v?.root.position, from = p && [p.x, p.y, p.z, v?.root.rotation.y ?? 0];
         this.kills.push(new Kill(this.scene, c, m.to, v?.look ?? { skin: 0 }, from, m.dur, (what, at) => {
           const d = Math.max(0, 1 - near2(this.controls.pos, at) / 75), say = (f) => { if (d > 0.03) sound.at(d, f); };
-          if (what === 'hit' || what === 'rip') { this.burst({ x: at.x, y: at.y - (what === 'rip' ? 0 : 1.5), z: at.z }, '#e03131', what === 'rip' ? 26 : 14, { y: 0 }); say(sound.hit); if (what === 'rip') say(sound.crack); } else if (what === 'boom') {
-            for (const color of ['#ff2b2b', '#ff8a5c', '#1a0a0c']) this.burst({ x: at.x, y: 1, z: at.z }, color, 16, { y: 0, up: 16, spread: 26, size: 0.6, life: 0.9 });
-            say(sound.boom); $('#blast').animate([{ opacity: 0.5 * d }, { opacity: 0 }], 800);
-          } else if (what === 'smoke') { const q = c.body.getWorldPosition(new THREE.Vector3()); for (const color of ['#dfe5f2', '#8d8a9c', '#5b3a86']) this.burst({ x: q.x, y: 0, z: q.z }, color, 9, { y: 2.6, up: 5, spread: 12, size: 1.3, life: 0.6 }); say(sound.poof); } else if (what === 'draw') say(sound.draw); else if (what === 'slice') { this.burst({ x: at.x, y: at.y - 0.8, z: at.z }, '#ffffff', 5, { y: 0, up: 5, spread: 14, size: 0.22, life: 0.3 }); say(sound.slice); }
+          if (what === 'hit' || what === 'rip') { this.burst({ x: at.x, y: at.y - (what === 'rip' ? 0 : 1.5), z: at.z }, HIT, what === 'rip' ? 12 : 8, { y: 0 }); say(sound.hit); if (what === 'rip') say(sound.crack); } else if (what === 'smoke') { const q = c.body.getWorldPosition(new THREE.Vector3()); for (const color of ['#dfe5f2', '#8d8a9c', '#5b3a86']) this.burst({ x: q.x, y: 0, z: q.z }, color, 9, { y: 2.6, up: 5, spread: 12, size: 1.3, life: 0.6 }); say(sound.poof); } else if (what === 'draw') say(sound.draw); else if (what === 'slice') { this.burst({ x: at.x, y: at.y - 0.8, z: at.z }, '#ffffff', 5, { y: 0, up: 5, spread: 14, size: 0.22, life: 0.3 }); say(sound.slice); }
           else if (KILL_FX[what]) { const [color, n, opts, name] = KILL_FX[what]; if (n) this.burst(at, color, n, { y: 0, ...opts }); say(sound[name]); } else if (what === 'beep') say(sound.click); else if (what === 'gulp') { this.burst({ x: at.x, y: at.y + 0.4, z: at.z }, '#4be37a', 5, { y: 0, up: 3, spread: 4, size: 0.2, life: 0.4 }); say(sound.gulp); } else if (what === 'fizz') { this.burst({ x: at.x, y: at.y + 0.6, z: at.z }, '#6dff95', 9, { y: 0, up: 7, spread: 4, size: 0.26, life: 0.6 }); say(sound.fizz); } else if (what === 'slam') { this.burst({ x: at.x, y: 0.2, z: at.z }, '#c9ced9', 12, { y: 0, up: 5, spread: 12, life: 0.45 }); say(sound.punch); } else say(sound.swing);
         }, film));
         if (v) v.hidden = true;
@@ -342,7 +342,7 @@ export class Act {
     c.frozen = this.kills.some((k) => !k.over && (k.killer.id === mine.id || k.victimId === mine.id)) || this.left(me.stun) > 0;
     if (this.left(me.stun)) c.dash = c.emote = 0;
     if (this.kills.some((k) => k.victimId === mine.id)) this.getGame().chars.get(mine.id).root.visible = false;
-    for (const b of this.bodies.values()) if (b.pool.scale.x < 1) b.pool.scale.setScalar(Math.min(1, b.pool.scale.x + dt * 0.8));
+    for (const b of this.bodies.values()) if (b.pool?.scale.x < 1) b.pool.scale.setScalar(Math.min(1, b.pool.scale.x + dt * 0.8));
 
     // 분신
     for (const d of this.decoys) {
