@@ -23,7 +23,7 @@ const KILL_FX = {
   spray: ['#c04dff', 5, { y: 0.6, up: 3, spread: 6, size: 0.3, life: 0.4 }, 'spray'], splat: ['#ffffff', 7, { y: 0.6, up: 4, spread: 7, size: 0.28, life: 0.4 }, 'gulp'],
   salt: ['#ffffff', 12, { y: 1.8, up: 0.5, spread: 4, size: 0.14, life: 0.5 }, 'salt'], hay: ['#e8c34a', 22, { y: 2, up: 5, spread: 9, size: 0.4, life: 0.8 }, 'swing'],
   snow: ['#ffffff', 16, { y: 0.6, up: 5, spread: 10, size: 0.34, life: 0.5 }, 'snow'], ice: ['#c9efff', 7, { y: -2, up: 7, spread: 9, size: 0.26, life: 0.6 }, 'ice'],
-  knock: [null, 0, null, 'knock'], gasp: [null, 0, null, 'gasp'], dance: [null, 0, null, 'dance'], pop: [null, 0, null, 'pop'], crackle: ['#e6f8ff', 12, { y: -0.6, up: 5, spread: 12, size: 0.3, life: 0.5 }, 'crack'], shatter: ['#c9efff', 40, { y: -1, up: 10, spread: 20, size: 0.7, life: 0.9 }, 'shatter'],
+  press: [null, 0, null, 'press'], knock: [null, 0, null, 'knock'], gasp: [null, 0, null, 'gasp'], dance: [null, 0, null, 'dance'], pop: [null, 0, null, 'pop'], crackle: ['#e6f8ff', 12, { y: -0.6, up: 5, spread: 12, size: 0.3, life: 0.5 }, 'crack'], shatter: ['#c9efff', 40, { y: -1, up: 10, spread: 20, size: 0.7, life: 0.9 }, 'shatter'],
 };
 
 export class Act {
