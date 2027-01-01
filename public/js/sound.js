@@ -1,7 +1,8 @@
-// 효과음은 파일 없이 그 자리에서 합성합니다. 역할이 공개될 때만 녹음 파일(public/sound) 두 개를 동시에 틉니다.
+// 효과음은 파일 없이 그 자리에서 합성합니다. 역할이 공개될 때만 녹음 파일(public/sound) 두 개를 동시에 틀고, Kid가 빠르게 돌진할 때도 녹음한 목소리가 나옵니다.
 let ctx = null, out = null;
 let gain = 1; // 멀리서 난 소리는 작게
 let voices = []; // 녹음 파일
+let kid = null; // Kid의 돌진 목소리
 let muted = localStorage.getItem('the-mafia-mute') === '1';
 
 for (const ev of ['pointerdown', 'keydown']) {
@@ -12,6 +13,7 @@ for (const ev of ['pointerdown', 'keydown']) {
       out.gain.value = muted ? 0 : 0.5;
       out.connect(ctx.destination);
       Promise.all(['reveal-2', 'reveal-3'].map((f) => fetch(`sound/${f}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)))).then((v) => { voices = v; }, () => {});
+      fetch('sound/kid-dash.mp3').then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((b) => { kid = b; }, () => {});
     }
     if (ctx.state === 'suspended') ctx.resume();
   }, { capture: true });
@@ -67,6 +69,7 @@ export const sound = {
   drink: () => [0, 0.25, 0.5, 0.75].forEach((at) => tone(300, 180, 0.12, { type: 'sine', vol: 0.2, at })),
   whistle: () => [0, 0.35].forEach((at) => { for (let i = 0; i < 6; i++) tone(2300 + (i % 2) * 220, 2300 + (i % 2) * 220, 0.05, { vol: 0.07, at: at + i * 0.045 }); }),
   call: () => [880, 660, 880].forEach((f, i) => tone(f, f, 0.12, { vol: 0.1, at: i * 0.14 })),
+  cry: () => { if (!ctx || !kid) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = kid; g.gain.value = 1.3 * gain; s.connect(g).connect(out); s.start(); },
   // 녹음 두 개를 같은 순간에 시작. 멈추는 함수를 돌려줌 (아직 못 받았으면 null)
   voice() {
     if (!ctx || !voices.length) return null;

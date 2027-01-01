@@ -27,16 +27,17 @@ const LANGS = { ko: '한국어', ja: '日本語', 'zh-CN': '简体中文', 'zh-T
 if (mine !== 'en' && !LANGS[mine]) { let name = mine; try { name = new Intl.DisplayNames([raw], { type: 'language' }).of(raw); } catch { /* 이름을 모르면 기호 그대로 */ } LANGS[mine] = name; }
 
 let now = null; // 지금 번역 중인 언어
+export const lang = () => now ?? 'en'; // 기기 언어가 아니라 지금 화면에 나오는 언어
 function load(code) {
   if (now) return;
-  now = code;
+  now = code; dispatchEvent(new Event('lang'));
   cookie(`/en/${code}`);
   const box = document.createElement('div');
   box.id = 'gt'; document.body.append(box);
   window.gtReady = () => new window.google.translate.TranslateElement({ pageLanguage: 'en', includedLanguages: code, autoDisplay: false }, 'gt');
   const s = document.createElement('script');
   s.src = 'https://translate.google.com/translate_a/element.js?cb=gtReady';
-  s.onerror = () => { now = null; s.remove(); box.remove(); }; // 막힌 곳에서는 영어 그대로
+  s.onerror = () => { now = null; dispatchEvent(new Event('lang')); s.remove(); box.remove(); }; // 막힌 곳에서는 영어 그대로
   document.head.append(s);
   $('#lang').textContent = `🌐 Google Translate · ${LANGS[code]}`; // 구글 막대는 시간과 버튼을 가려서 숨기고, 출처는 이 버튼에 적음
 }

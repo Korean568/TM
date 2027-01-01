@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { ACTS, HACK_RANGE, KILL_TIME, USE_RANGE } from 'shared/acts.js';
 import { terminals, exit, jail, clampHome } from 'shared/map.js';
+import { SKINS } from 'shared/avatar.js';
 import { Character, drop } from './character.js';
 import { Kill, LYING, killFilm, layTorn } from './kill.js';
 import { sweep } from './world.js';
@@ -283,7 +284,7 @@ export class Act {
       case 'hit': c.flinch(); this.burst(pos, '#e03131', 12); say(sound.hit); break;
       case 'blocked': this.burst(pos, '#ffe066', 14, { spread: 14 }); say(sound.block); break;
       case 'healed': this.burst(pos, '#51cf66', 12, { up: 10, spread: 5 }); say(sound.heal); break;
-      case 'dash': c.act('dash'); say(sound.dash); if (c.hold === 'bone') setTimeout(() => { const p = c.root.position, ry = c.root.rotation.y; this.burst({ x: p.x + Math.sin(ry) * 3, y: p.y, z: p.z + Math.cos(ry) * 3 }, '#ece8da', 8, { y: 0.4, up: 5, spread: 9, size: 0.3, life: 0.4 }); say(sound.knock); }, 300); break; // 뼈로 내려침
+      case 'dash': c.act('dash'); say(sound.dash); if (SKINS[c.look.skin].cry) say(sound.cry); if (c.hold === 'bone') setTimeout(() => { const p = c.root.position, ry = c.root.rotation.y; this.burst({ x: p.x + Math.sin(ry) * 3, y: p.y, z: p.z + Math.cos(ry) * 3 }, '#ece8da', 8, { y: 0.4, up: 5, spread: 9, size: 0.3, life: 0.4 }); say(sound.knock); }, 300); break; // 뼈로 내려침
       case 'block': say(sound.click); break;
       case 'throw': c.act('throw'); say(sound.swing); break;
       case 'drink': c.act(m.a); say(sound.drink); break;
