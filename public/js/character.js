@@ -451,7 +451,7 @@ export class Character {
     return (this.t + this.blinkAt) % 3.9 < 0.13 ? 'blink' : null;
   }
   express() {
-    const m = this.feeling;
+    const now = this.feeling, m = this.style.grin && now === 'angry' ? 'happy' : now;
     if (m === this.felt) return;
     this.felt = m;
     const S = this.style, ghost = this.ghost;

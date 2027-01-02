@@ -3,6 +3,7 @@
 // sleeve: 소매 색이 상의와 다를 때, ko: 한국어 이름 (한국어로 볼 때 나옴. 다른 언어는 구글 번역), title: 화면에 나오는 이름이 name과 다를 때 (사람 이름이라 번역하지 않음. John은 William의 형), cry: 빠른 돌진을 할 때 녹음한 목소리(public/sound/kid-dash.mp3)가 나옴, price: 코인 가격 (없으면 무료). 산 캐릭터는 name으로 기억하니 name은 바꾸지 말 것
 // cuff: 소매 끝 색, months: 살 수 있는 달 (산 사람은 언제나 입음), rare: 운영자만 무료이고 봇은 입지 않음, only: 팔지 않고 정해진 계정만 입음, hood: 목 뒤로 넘긴 후드 색, hand: 손 색이 피부와 다를 때, claws: 가시 손가락, fists: 칼 대신 주먹을 씀 (세기와 거리는 칼과 같음), weapon: 칼 대신 드는 물건 (props.js, 세기와 거리는 칼과 같음), coat: 긴 가운 자락, sword: 등에 멘 칼집, tall: 늘어난 다리 길이 (보이는 것만 크고 맞는 범위는 같음), bones: 뼈만 있는 몸, kill: 전용 킬 모션 (kill.js의 KILLS)
 // sky: 이 모습인 사람이 방에 있으면 모두의 하늘이 이 그림으로 바뀜 (public/img)
+// grin: 화난 표정 대신 웃음
 // stripes: 소매 아래쪽 줄 3개, patches: 헌병 완장과 태극기, far: 킬 모션에서 시체가 날아가는 거리, coin: 걸을 때 동전을 던짐, lefty: 왼 주먹을 씀, fistsOnly: 칼·톤파·가위도 모두 주먹으로 씀
 // mine: 자기 사진을 올리는 캐릭터 (You), perk: 이 캐릭터만 좋은 점 (속도, 스태미나, 분신 뒤 투명 시간, 상대를 맞히는 범위가 몇 배인지)
 const PSYCOP = { name: 'Psycop', title: 'William Psycop', ko: '윌리엄 사이콥', head: '#ecbf7d', shirt: '#70462a', sleeve: '#70462a', cuff: '#15161a', pants: '#1d1e24', shoes: '#0c0d10', long: true, hat: 'psycop', face: 'none', art: 'jacket' };
@@ -26,7 +27,7 @@ export const SKINS = [
 ];
 // 캐릭터가 갈아입는 스킨. look.fit = 1부터 센 번호 (없으면 원래 옷). 적은 것만 원래 캐릭터와 다르고, 지갑에는 "캐릭터/스킨"으로 기억함. 뒤에만 추가할 것
 const FITS = {
-  Kid: [{ fit: 'c00lkidd', price: 100, head: '#e8141c', shirt: '#e8141c', pants: '#e8141c', shoes: '#c50f16', hat: 'none', face: 'smile', art: 'c00lkidd', lefty: true, cry: false, sky: 'c00lkidd.png', far: 9, kill: 'cool' }],
+  Kid: [{ fit: 'c00lkidd', price: 100, head: '#e8141c', shirt: '#e8141c', pants: '#e8141c', shoes: '#c50f16', hat: 'none', face: 'smile', art: 'c00lkidd', lefty: true, cry: false, grin: true, sky: 'c00lkidd.png', far: 9, kill: 'cool' }],
 };
 for (const s of SKINS) s.fits = (FITS[s.name] ?? []).map((f) => ({ ...s, rare: false, only: false, months: undefined, ...f, item: `${s.name}/${f.fit}` }));
 // 그 모습의 모든 값 (스킨을 입었으면 스킨 것으로 바뀐 값)

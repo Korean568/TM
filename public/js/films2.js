@@ -121,7 +121,7 @@ function scorch(d, k) {
 }
 const FLAMES = Array.from({ length: 11 }, (_, i) => [1 - i * 0.48, (i % 3) * 0.55 - 0.55, 0.8 + ((i * 7) % 5) * 0.16, i * 1.7]); // [몸을 따라 놓인 자리, 옆, 크기, 박자]
 const COOL = film({
-  grip: [[0.62, 0], [0.85, 1], [THROW, 1], [THROW + 0.06, 0]], fly: [THROW, LAND], die: SNAP, mark: (d) => scorch(d, 1), mood: [[0, 'angry'], [1.7, 'happy'], [3.7, 'angry'], [LAND, 'happy']],
+  grip: [[0.62, 0], [0.85, 1], [THROW, 1], [THROW + 0.06, 0]], fly: [THROW, LAND], die: SNAP, mark: (d) => scorch(d, 1), mood: [[0, null], [1.7, 'happy'], [3.3, null], [SNAP, 'happy']], // 사이코라서 처음부터 끝까지 웃음 (null = 원래 웃는 얼굴)
   things(c, t) {
     c.setHold(null);
     const S = stage(c, (g) => {
