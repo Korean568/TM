@@ -89,7 +89,7 @@ function medic(c, t) {
 }
 const WRAP = Array.from({ length: 19 }, (_, i) => { const a = (i / 6) * Math.PI * 2; return [1.95 + i * 0.075, -1.4 - Math.cos(a) * 0.3, 0, 0.42 + Math.sin(a) * 0.24]; }); // 왼팔 둘레로 세 바퀴
 
-export function endPose(c) { if (c.things) { c.things.loose.forEach(drop); c.things = null; } c.body.position.x = c.body.position.z = 0; c.body.rotation.y = 0; c.head.visible = true; for (const m of c.torso.children) if (m.userData.hilt) m.visible = true; c.mouth = null; if (c.prop) { c.prop.rotation.x = 0; c.prop.scale.setScalar(1); const u = c.prop.userData; if (u.juice) { u.juice.scale.y = 1; u.juice.position.z = 0.54; u.bubbles.forEach((b) => { b.visible = true; }); } } }
+export function endPose(c) { if (c.things) { c.things.loose.forEach(drop); c.things = null; } c.body.position.x = c.body.position.z = 0; c.body.rotation.set(0, 0, 0); c.frame.visible = true; c.head.visible = true; for (const m of c.torso.children) if (m.userData.hilt) m.visible = true; c.mouth = null; if (c.prop) { c.prop.rotation.x = 0; c.prop.scale.setScalar(1); const u = c.prop.userData; if (u.juice) { u.juice.scale.y = 1; u.juice.position.z = 0.54; u.bubbles.forEach((b) => { b.visible = true; }); } } }
 
 const HELD = [[2.1, 4.3, 2], [-0.1, 1, 0.08], [0, 0, 1]];
 const PATH = [
@@ -399,7 +399,7 @@ ROLE_FILMS.killer = {
 // 역할 공개 장면에서 몸 전체의 위치
 export function filmRoot(film, t) { const [z, ry] = at(film.root, t, one); return { z, ry }; }
 
-const NEAR = 2.8, PAINS = new Set(['hit', 'thud', 'bonk', 'clang', 'punch', 'rip', 'snow', 'splat', 'slice']); // 맞는 소리가 나면 아픈 표정
+const NEAR = 2.8, PAINS = new Set(['hit', 'thud', 'bonk', 'clang', 'punch', 'rip', 'snow', 'splat', 'slice', 'bass', 'beat', 'peck']); // 맞는 소리가 나면 아픈 표정
 export class Kill {
   // killer: 죽이는 캐릭터, look·from: 당하는 사람의 캐릭터와 원래 위치, onEvent(이름, 위치)
   // base: 위치의 기준이 되는 물체 (없으면 죽이는 캐릭터)
@@ -437,7 +437,7 @@ export class Kill {
     d.root.position.copy(n).addScaledVector(up, -4); d.settle();
     if (d.lift) { d.root.position.addScaledVector(up, -d.lift); if (up.y > 0.1 && d.root.position.y < foot) d.root.position.addScaledVector(up, Math.min(d.lift, (foot - d.root.position.y) / up.y)); } // 키가 커도 목이 잡힌 자리에 있게. 서 있으면 발이 땅에
     events(n);
-    d.t = t; d.mood = t >= (film.die ?? film.time) ? 'dead' : t >= this.ouch && t < this.ouch + 0.5 ? 'pain' : 'scared'; d.express();
+    d.t = t; d.mood = t >= (film.die ?? film.time) ? 'dead' : t >= this.ouch && t < this.ouch + 0.5 ? 'pain' : film.feels ? film.feels.findLast(([s]) => t >= s)[1] : 'scared'; d.express();
     if (film.tear) this.tear(t);
   }
 

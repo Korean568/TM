@@ -28,15 +28,15 @@ export const SKINS = [
 // 캐릭터가 갈아입는 스킨. look.fit = 1부터 센 번호 (없으면 원래 옷). 적은 것만 원래 캐릭터와 다르고, 지갑에는 "캐릭터/스킨"으로 기억함. 뒤에만 추가할 것
 // fitKo: 스킨의 한국어 이름 (없으면 번역하지 않는 이름), glow: 가슴 그림이 스스로 빛남, 색 앞의 *도 빛나는 색, hoodIn: 후드 안쪽 색, bone: 뼈 무기의 색
 const FITS = {
-  Psycop: [{ fit: 'Phantom', fitKo: '팬텀', price: 200, shirt: '#1b1c26', sleeve: '#1b1c26', cuff: '#6a35e0', pants: '#111219', shoes: '#4b22ad', hat: 'phantom', art: 'phantom' }],
-  Gentleman: [{ fit: 'Tuxedo', fitKo: '턱시도', price: 200, shirt: '#f3efe6', pants: '#f3efe6', shoes: '#15161a', cuff: '#d9b54a', hat: 'tophat', art: 'tuxedo' }],
-  Hoodie: [{ fit: 'Neon', fitKo: '네온', price: 150, shirt: '#14161f', pants: '#0e1017', shoes: '#22e6ff', hat: 'neon', hood: '#1d2030', hoodIn: '#ff3dbb', stripes: '*#22e6ff', art: 'neon', glow: true }],
-  Chef: [{ fit: 'Sushi Master', fitKo: '초밥 장인', price: 150, shirt: '#22315c', pants: '#1a2340', shoes: '#3b2a1d', cuff: '#f1f3f5', hat: 'sushi', face: 'flat', art: 'sushi' }],
-  Farmer: [{ fit: 'Scarecrow', fitKo: '허수아비', price: 200, head: '#d8b577', hand: '#e9c46a', shirt: '#7d5531', cuff: '#e9c46a', pants: '#46587a', shoes: '#e0b655', hat: 'scarecrow', face: 'stitch', art: 'patched' }],
-  Winter: [{ fit: 'Santa', fitKo: '산타', price: 200, months: [12, 1, 2], hand: '#22262e', shirt: '#c81e28', cuff: '#f8f9fa', pants: '#c81e28', shoes: '#15161a', hat: 'santa', art: 'santa' }],
-  Ninja: [{ fit: 'Crimson', fitKo: '붉은 닌자', price: 150, hand: '#1b1216', shirt: '#7a121d', pants: '#1b1216', shoes: '#0d090b', cuff: '#d9b54a', hat: 'crimson', art: 'crimson' }],
-  Skeleton: [{ fit: 'Gold King', fitKo: '황금 왕', price: 200, head: '#eebb35', shirt: '#eebb35', pants: '#eebb35', shoes: '#c9921b', hat: 'crown', bone: '#f2c648' }],
-  'ROK Batter': [{ fit: 'Away', fitKo: '원정 유니폼', price: 150, shirt: '#16264f', sleeve: '#c8242f', cuff: '#f4f6fa', pants: '#c3cad6', shoes: '#c8242f', hat: 'ballcapred', art: 'koreaaway' }],
+  Psycop: [{ fit: 'Phantom', fitKo: '팬텀', price: 200, shirt: '#1b1c26', sleeve: '#1b1c26', cuff: '#6a35e0', pants: '#111219', shoes: '#4b22ad', hat: 'phantom', art: 'phantom', kill: 'phantom' }],
+  Gentleman: [{ fit: 'Tuxedo', fitKo: '턱시도', price: 200, shirt: '#f3efe6', pants: '#f3efe6', shoes: '#15161a', cuff: '#d9b54a', hat: 'tophat', art: 'tuxedo', kill: 'magic' }],
+  Hoodie: [{ fit: 'Neon', fitKo: '네온', price: 150, shirt: '#14161f', pants: '#0e1017', shoes: '#22e6ff', hat: 'neon', hood: '#1d2030', hoodIn: '#ff3dbb', stripes: '*#22e6ff', art: 'neon', glow: true, kill: 'beat' }],
+  Chef: [{ fit: 'Sushi Master', fitKo: '초밥 장인', price: 150, shirt: '#22315c', pants: '#1a2340', shoes: '#3b2a1d', cuff: '#f1f3f5', hat: 'sushi', face: 'flat', art: 'sushi', kill: 'sushi' }],
+  Farmer: [{ fit: 'Scarecrow', fitKo: '허수아비', price: 200, head: '#d8b577', hand: '#e9c46a', shirt: '#7d5531', cuff: '#e9c46a', pants: '#46587a', shoes: '#e0b655', hat: 'scarecrow', face: 'stitch', art: 'patched', kill: 'crows' }],
+  Winter: [{ fit: 'Santa', fitKo: '산타', price: 200, months: [12, 1, 2], hand: '#22262e', shirt: '#c81e28', cuff: '#f8f9fa', pants: '#c81e28', shoes: '#15161a', hat: 'santa', art: 'santa', kill: 'gift' }],
+  Ninja: [{ fit: 'Crimson', fitKo: '붉은 닌자', price: 150, hand: '#1b1216', shirt: '#7a121d', pants: '#1b1216', shoes: '#0d090b', cuff: '#d9b54a', hat: 'crimson', art: 'crimson', kill: 'shadows' }],
+  Skeleton: [{ fit: 'Gold King', fitKo: '황금 왕', price: 200, head: '#eebb35', shirt: '#eebb35', pants: '#eebb35', shoes: '#c9921b', hat: 'crown', bone: '#f2c648', kill: 'midas' }],
+  'ROK Batter': [{ fit: 'Away', fitKo: '원정 유니폼', price: 150, shirt: '#16264f', sleeve: '#c8242f', cuff: '#f4f6fa', pants: '#c3cad6', shoes: '#c8242f', hat: 'ballcapred', art: 'koreaaway', kill: 'pitch' }],
   Kid: [{ fit: 'c00lkidd', price: 100, head: '#e8141c', shirt: '#e8141c', pants: '#e8141c', shoes: '#c50f16', hat: 'none', face: 'smile', art: 'c00lkidd', lefty: true, cry: false, grin: true, sky: 'c00lkidd.png', far: 9, kill: 'cool' }],
 };
 for (const s of SKINS) s.fits = (FITS[s.name] ?? []).map((f) => ({ ...s, rare: false, only: false, months: undefined, ...f, item: `${s.name}/${f.fit}` }));

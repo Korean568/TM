@@ -67,6 +67,14 @@ export const sound = {
   press: () => { noise(0.06, 1, 1500); tone(240, 90, 0.16, { type: 'square', vol: 0.16 }); tone(880, 440, 0.3, { type: 'sine', vol: 0.14, at: 0.05 }); }, // 버튼을 주먹으로 누름
   gasp: () => { noise(0.16, 0.4, 950); tone(330, 210, 0.16, { type: 'sawtooth', vol: 0.05 }); }, // 목이 막힘
   dance: () => [523, 0, 659, 523, 784, 0, 659, 0, 587, 0, 698, 587, 880, 784, 698, 587].forEach((f, i) => { const at = i * 0.25; if (f) tone(f, f, 0.14, { type: 'square', vol: 0.07, at }); noise(0.05, i % 2 ? 0.3 : 0.6, i % 2 ? 5200 : 240, at); }), // 춤출 때 나오는 짧은 곡 (직접 만든 가락)
+  clap: () => { noise(0.05, 1, 1900); noise(0.09, 0.4, 900, 0.01); },
+  kick: () => { tone(150, 42, 0.2, { type: 'sine', vol: 0.5 }); noise(0.04, 0.4, 5200, 0.25); },
+  bass: () => { tone(120, 26, 0.95, { type: 'sine', vol: 0.75 }); tone(62, 30, 0.8, { type: 'sawtooth', vol: 0.2 }); noise(0.5, 1, 320); },
+  caw: () => [0, 0.26, 0.5].forEach((at) => { tone(760, 480, 0.18, { type: 'sawtooth', vol: 0.09, at }); noise(0.16, 0.3, 1500, at); }), // 까마귀
+  flap: () => [0, 0.11, 0.22, 0.33].forEach((at) => noise(0.07, 0.4, 800, at)),
+  hoho: () => [0, 0.24, 0.48].forEach((at, i) => { tone(185 - i * 12, 120, 0.19, { type: 'sawtooth', vol: 0.12, at }); tone(370 - i * 24, 250, 0.16, { type: 'sine', vol: 0.16, at }); }), // 산타의 웃음
+  boing: () => [0, 0.09, 0.18, 0.27, 0.36].forEach((at, i) => tone(190 + i * 30, 420 - i * 30, 0.1, { type: 'triangle', vol: 0.3 - i * 0.05, at })),
+  shine: () => [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, f, 0.28, { type: 'sine', vol: 0.08, at: i * 0.06 })),
   crack: () => [0, 0.05, 0.12].forEach((at) => noise(0.03, 0.9, 2400, at)), // 마디 꺾는 소리
   heal: () => [523, 784].forEach((f, i) => tone(f, f, 0.2, { type: 'sine', vol: 0.18, at: i * 0.1 })),
   drink: () => [0, 0.25, 0.5, 0.75].forEach((at) => tone(300, 180, 0.12, { type: 'sine', vol: 0.2, at })),
