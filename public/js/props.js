@@ -41,7 +41,7 @@ export const makeProp = {
   fork: () => { const g = rods([0.08, 0.08, 4, -0.8, '#9a6b3f'], [0.05, 0.05, 1.3, 1.95, '#c9ced9'], [0.1, 0.1, 0.2, 1.2, '#6d7480']); for (const x of [-0.42, 0.42]) { const m = new THREE.Mesh(cup(0.05, 0.05, 1.3), mat('#c9ced9')); m.rotation.x = Math.PI / 2; m.position.set(x, 0, 1.95); g.add(m); } const bar = new THREE.Mesh(cube, mat('#6d7480')); bar.position.z = 1.3; bar.scale.set(0.96, 0.12, 0.12); g.add(bar); return g; },
   snowball: () => { const g = new THREE.Group(), m = new THREE.Mesh(bubble, mat('#ffffff')); m.scale.setScalar(0.45); m.position.z = 0.2; g.add(m); return g; },
   candy: () => hook(rods(...Array.from({ length: 10 }, (_, i) => [0.2, 0.2, 0.34, -0.1 + i * 0.34, i % 2 ? '#e03131' : '#ffffff'])), 0.5, 0.2, '#e03131', 3.1, 1),
-  bone: () => { const g = rods([0.16, 0.16, 2.7, 1.1, '#f4f0e2']); for (const z of [-0.25, 2.5]) for (const x of [-0.17, 0.17]) { const m = new THREE.Mesh(bubble, mat('#f4f0e2')); m.position.set(x, 0, z); m.scale.setScalar(0.25); m.castShadow = true; g.add(m); } return g; }, // Skeleton의 무기
+  bone: (style) => { const color = style?.bone ?? '#f4f0e2', g = rods([0.16, 0.16, 2.7, 1.1, color]); for (const z of [-0.25, 2.5]) for (const x of [-0.17, 0.17]) { const m = new THREE.Mesh(bubble, mat(color)); m.position.set(x, 0, z); m.scale.setScalar(0.25); m.castShadow = true; g.add(m); } return g; }, // Skeleton의 무기
   dagger: () => { const g = new THREE.Group(), k = makeProp.knife(); k.scale.setScalar(0.55); g.add(k); return g; },
   // 비커: 눈금이 있는 유리컵에 초록 약. 유리는 비쳐 보임
   beaker: () => {

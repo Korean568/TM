@@ -3,7 +3,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Room } from '../server/room.js';
 import { Bank, Purse } from '../server/wallet.js';
-import { SKINS, cleanLook, onSale, picKey, randomLook, styleOf } from '../shared/avatar.js';
+import { SKINS, cleanLook, itemNamed, onSale, picKey, randomLook, styleOf } from '../shared/avatar.js';
 import { HACK, HACK_CUT, ROLES, STUN, onPhaseEnd } from '../server/rules.js';
 import { KILL_TIME } from '../shared/acts.js';
 import { ACTS } from '../shared/acts.js';
@@ -382,7 +382,18 @@ test('스킨 c00lkidd: Kid가 있어야 100코인에 사고, 산 사람만 입�
   assert.deepEqual(r.add({ bot: true, name: 'b', look: { skin: 0, fit: 1 } }).look, { skin: 0 });
   assert.ok(styleOf({ skin: kid }).cry && !styleOf({ skin: kid, fit: 1 }).cry, '빠른 돌진 목소리는 Kid만');
   assert.deepEqual(cleanLook({ skin: kid, fit: 9 }), { skin: kid });
-  assert.deepEqual(cleanLook({ skin: 0, fit: 1 }), { skin: 0 });
+  assert.deepEqual(cleanLook({ skin: indexOf('Cruel'), fit: 1 }), { skin: indexOf('Cruel') });
+});
+
+test('스킨은 모두 사거나 무료로 입을 수 있고, 산타는 겨울에만 판다', async () => {
+  const fits = SKINS.flatMap((s) => s.fits), day = (m) => Date.UTC(2027, m - 1, 15);
+  assert.equal(new Set(fits.map((f) => f.item)).size, fits.length);
+  for (const f of fits) { assert.ok(f.price > 0 && !f.rare && !f.only && f.fit, f.item); assert.equal(itemNamed(f.item), f); assert.equal(onSale(f, day(7)), f.fit !== 'Santa', f.item); assert.ok(onSale(f, day(1)), f.item); }
+  const bank = bankWith({ rich: { money: 1000 }, thief: { money: 500 } }, 'thief:Ninja');
+  assert.deepEqual(await bank.buy('rich.x', 'Chef/Sushi Master'), { money: 1000, skins: [], ok: false }, '요리사가 먼저');
+  await bank.buy('rich.x', 'Chef'); assert.equal((await bank.buy('rich.x', 'Chef/Sushi Master')).money, 750);
+  assert.equal((await bank.buy('rich.x', 'Psycop/Phantom')).ok, true, '무료 캐릭터의 스킨은 바로 삼');
+  assert.equal((await bank.buy('rich.x', 'Ninja/Crimson')).ok, false); assert.equal((await bank.buy('thief.x', 'Ninja/Crimson')).ok, true);
 });
 
 test('You: 가진 사람만 사진을 올리고, 사진은 방의 모두에게, 역할 옷은 게임 중에만 보인다', async () => {

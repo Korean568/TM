@@ -80,8 +80,8 @@ export class Bank {
   }
   async buy(ticket, skin) {
     const have = await this.check(ticket);
-    const own = String(skin).split('/')[0];
-    if (have && own !== skin && !have.skins.includes(own)) return { money: have.money, skins: have.skins, ok: false }; // 스킨은 그 캐릭터가 있어야 삼
+    const own = String(skin).split('/')[0], base = itemNamed(own);
+    if (have && own !== skin && (base?.price || base?.rare) && !have.skins.includes(own)) return { money: have.money, skins: have.skins, ok: false }; // 스킨은 그 캐릭터가 있어야 삼
     if (!have || have.skins.includes(skin)) return have && { money: have.money, skins: have.skins, ok: true };
     const t = split(ticket), w = await this.purse(t[0]).buy(t[1], String(skin));
     return w && { ...w, skins: this.skins(t[0], w.skins) };

@@ -73,6 +73,11 @@ function faceTexture(i) {
     g.beginPath(); g.moveTo(128, 132); g.lineTo(112, 164); g.lineTo(144, 164); g.fill();
     line(7, 66, 190, 190, 190); for (let x = 78; x <= 178; x += 20) line(6, x, 176, x, 206);
   }
+  if (i === 'stitch') { // 허수아비: 단추 눈과 꿰맨 입
+    for (const x of [88, 168]) { g.fillStyle = '#2a1d14'; g.beginPath(); g.arc(x, 102, 24, 0, 7); g.fill(); g.fillStyle = '#d8b577'; for (const [a, b] of [[-7, -7], [7, -7], [-7, 7], [7, 7]]) { g.beginPath(); g.arc(x + a, 102 + b, 4, 0, 7); g.fill(); } }
+    g.strokeStyle = '#2a1d14'; g.lineWidth = 8; g.beginPath(); g.moveTo(66, 168); g.quadraticCurveTo(128, 214, 190, 168); g.stroke(); for (const [x, y] of [[82, 178], [105, 188], [128, 191], [151, 188], [174, 178]]) line(6, x, y - 13, x, y + 13);
+    g.fillStyle = '#b5502f'; g.beginPath(); g.moveTo(128, 124); g.lineTo(114, 148); g.lineTo(142, 148); g.fill();
+  }
   if (i === 'shades') line(10, 102, 178, 154, 178);
   if (i === 'flat') { eye(90); eye(166); line(10, 98, 174, 158, 174); }
   if (i === 'suspect') { eye(90, 104, 13, 16); eye(166, 104, 13, 16); line(11, 66, 70, 112, 84); line(11, 144, 74, 188, 60); line(10, 104, 180, 134, 172, 160, 176); }
@@ -84,7 +89,7 @@ function faceTexture(i) {
 const matCache = new Map();
 function mat(color, ghost) {
   const key = color + (ghost ? '~' : '');
-  if (!matCache.has(key)) matCache.set(key, new THREE.MeshLambertMaterial({ color, transparent: ghost, opacity: ghost ? 0.38 : 1 }));
+  if (!matCache.has(key)) matCache.set(key, color[0] === '*' ? new THREE.MeshBasicMaterial({ color: color.slice(1), transparent: ghost, opacity: ghost ? 0.38 : 1 }) : new THREE.MeshLambertMaterial({ color, transparent: ghost, opacity: ghost ? 0.38 : 1 }));
   return matCache.get(key);
 }
 
@@ -103,6 +108,29 @@ function artTexture(kind) {
     poly('#15161a', 84, 0, 172, 0, 162, 256, 94, 256); poly('#54331d', 84, 0, 52, 0, 40, 74, 92, 128); poly('#54331d', 172, 0, 204, 0, 216, 74, 164, 128);
     box('#c9a24b', 91, 128, 4, 128); box('#c9a24b', 161, 128, 4, 128); box('#54331d', 22, 168, 50, 6); box('#54331d', 184, 168, 50, 6); box('#54331d', 0, 238, 94, 18); box('#54331d', 162, 238, 94, 18);
   }
+  if (kind === 'phantom') { // 검은 자켓에 보라 테두리
+    poly('#0a0a10', 84, 0, 172, 0, 162, 256, 94, 256); poly('#6a35e0', 84, 0, 46, 0, 32, 80, 94, 138); poly('#6a35e0', 172, 0, 210, 0, 224, 80, 162, 138); poly('#272838', 84, 0, 54, 0, 42, 74, 92, 126); poly('#272838', 172, 0, 202, 0, 214, 74, 164, 126);
+    box('#6a35e0', 90, 130, 5, 126); box('#6a35e0', 161, 130, 5, 126); box('#6a35e0', 22, 170, 50, 5); box('#6a35e0', 184, 170, 50, 5); g.strokeStyle = '#8f5bff'; g.lineWidth = 7; g.beginPath(); g.arc(128, 60, 17, 0, 7); g.moveTo(128, 34); g.lineTo(128, 86); g.stroke();
+  }
+  if (kind === 'tuxedo') { // 흰 턱시도: 금빛 깃, 검은 나비넥타이, 장미
+    poly('#1a1b21', 84, 0, 172, 0, 128, 168); poly('#d9b54a', 84, 0, 54, 0, 42, 66, 128, 180); poly('#d9b54a', 172, 0, 202, 0, 214, 66, 128, 180); poly('#f3efe6', 78, 0, 60, 0, 50, 62, 116, 150); poly('#f3efe6', 178, 0, 196, 0, 206, 62, 140, 150);
+    poly('#c8242f', 128, 24, 92, 6, 92, 44); poly('#c8242f', 128, 24, 164, 6, 164, 44); dot('#8f141d', 128, 25, 9); for (const y of [74, 104]) dot('#d9b54a', 128, y, 5); dot('#d9b54a', 128, 200, 8); dot('#d9b54a', 128, 234, 8); dot('#c8242f', 206, 92, 13); dot('#8f141d', 206, 92, 6); box('#3c7a3c', 203, 104, 6, 18);
+  }
+  if (kind === 'neon') { // 까만 후드티에 빛나는 줄과 번개
+    g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#22e6ff'; g.strokeRect(14, 14, 228, 228); g.strokeStyle = '#ff3dbb'; g.beginPath(); g.moveTo(60, 246); g.lineTo(60, 196); g.lineTo(196, 196); g.lineTo(196, 246); g.stroke();
+    poly('#fff04a', 146, 34, 84, 116, 122, 116, 104, 180, 174, 92, 134, 92);
+  }
+  if (kind === 'sushi') { // 겹쳐 입는 깃, 하얀 앞치마에 초밥
+    poly('#f1f3f5', 76, 0, 100, 0, 176, 112, 152, 120); poly('#f1f3f5', 180, 0, 156, 0, 84, 110, 104, 120); box('#f1f3f5', 20, 126, 216, 130); box('#c8242f', 0, 118, 256, 16);
+    g.fillStyle = '#ffffff'; g.strokeStyle = '#b9c2cd'; g.lineWidth = 5; g.beginPath(); g.roundRect(74, 190, 108, 38, 16); g.fill(); g.stroke(); g.fillStyle = '#ff8552'; g.beginPath(); g.roundRect(66, 166, 124, 36, 16); g.fill(); g.strokeStyle = '#ffd0b5'; for (const x of [92, 120, 148]) { g.beginPath(); g.moveTo(x, 172); g.lineTo(x + 14, 196); g.stroke(); } box('#1f2a22', 118, 164, 20, 66);
+  }
+  if (kind === 'patched') { // 기운 자국과 밧줄 허리띠, 삐져나온 짚
+    const patchOn = (color, x, y, w, h) => { box(color, x, y, w, h); g.strokeStyle = '#2a1d14'; g.lineWidth = 4; g.setLineDash([9, 7]); g.strokeRect(x + 5, y + 5, w - 10, h - 10); g.setLineDash([]); };
+    patchOn('#a33d2d', 26, 58, 74, 66); patchOn('#4f6b3a', 152, 100, 78, 70); patchOn('#c9973f', 74, 146, 60, 54);
+    for (let x = 62; x < 200; x += 11) poly('#e9c46a', x, 0, x + 9, 0, x + (x % 3) * 4, 30 + (x % 5) * 5); box('#c9a46a', 0, 218, 256, 20); for (let x = 4; x < 256; x += 16) poly('#8a6a3a', x, 238, x + 5, 238, x + 13, 218, x + 8, 218); dot('#c9a46a', 128, 230, 17); box('#c9a46a', 116, 236, 8, 20); box('#c9a46a', 134, 236, 8, 20);
+  }
+  if (kind === 'santa') { box('#f8f9fa', 108, 0, 40, 256); box('#f8f9fa', 0, 232, 256, 24); box('#15161a', 0, 168, 256, 40); g.strokeStyle = '#ffcf3f'; g.lineWidth = 10; g.strokeRect(100, 164, 56, 48); box('#ffcf3f', 126, 184, 24, 8); for (const y of [88, 128]) dot('#15161a', 128, y, 9); }
+  if (kind === 'crimson') { for (let y = 14; y < 256; y += 44) box('#5d0c15', 0, y, 256, 14); poly('#d9b54a', 36, 0, 66, 0, 230, 208, 200, 208); poly('#1b1216', 42, 0, 60, 0, 224, 208, 206, 208); box('#1b1216', 0, 206, 256, 34); box('#d9b54a', 0, 206, 256, 5); box('#d9b54a', 0, 235, 256, 5); }
   if (kind === 'hoodie') { poly('#5030b0', 60, 150, 196, 150, 222, 232, 34, 232); box('#f1f3f5', 98, 0, 7, 74); box('#f1f3f5', 151, 0, 7, 62); poly('#5030b0', 64, 0, 192, 0, 160, 26, 96, 26); }
   if (kind === 'chef') { poly('#c92a2a', 66, 0, 190, 0, 144, 36, 158, 72, 128, 52, 98, 72, 112, 36); box('#ced4da', 126, 60, 4, 196); box('#8a6414', 170, 88, 62, 30); box('#f0c040', 172, 90, 58, 26); box('#8a6414', 180, 98, 42, 4); box('#8a6414', 186, 106, 30, 4); for (const y of [98, 146, 194]) { dot('#343a40', 98, y, 9); dot('#343a40', 158, y, 9); } }
   if (kind === 'labcoat') { // 가운 깃, 속의 파란 셔츠, 주머니와 펜
@@ -115,11 +143,12 @@ function artTexture(kind) {
   if (kind === 'sweater') { for (const [y, col] of [[56, '#f1f3f5'], [150, '#f1f3f5']]) { g.strokeStyle = col; g.lineWidth = 16; g.beginPath(); for (let k = 0; k <= 8; k++) g[k ? 'lineTo' : 'moveTo'](k * 32, y + (k % 2 ? 34 : 0)); g.stroke(); } box('#c92a2a', 0, 112, 256, 14); box('#c92a2a', 0, 206, 256, 14); }
   if (kind === 'c00lkidd') { g.fillStyle = '#16090a'; g.font = '34px "Comic Sans MS", "Comic Neue", "Chalkboard SE", cursive'; g.fillText('team c00lkidd', 14, 92, 232); g.fillText('join today!', 14, 138, 190); }
   if (kind === 'you') { g.fillStyle = '#ffffff'; g.font = '700 150px sans-serif'; g.textAlign = 'center'; g.fillText('?', 128, 180); } // 아직 사진을 올리지 않음
-  if (kind === 'korea') { // 야구 대표팀 유니폼: 남색 KOREA, 단추 줄, 벨트
-    box('#16264f', 0, 226, 256, 30); box('#c9ced9', 114, 229, 28, 24);
-    poly('#16264f', 84, 0, 172, 0, 128, 52); poly('#f1c9a5', 98, 0, 158, 0, 128, 36);
+  if (kind.startsWith('korea')) { // 야구 대표팀 유니폼: KOREA, 단추 줄, 벨트. 원정은 남색 바탕에 흰 글자
+    const away = kind !== 'korea', ink = away ? '#f4f6fa' : '#16264f';
+    box(away ? '#c8242f' : '#16264f', 0, 226, 256, 30); box('#c9ced9', 114, 229, 28, 24);
+    poly(ink, 84, 0, 172, 0, 128, 52); poly('#f1c9a5', 98, 0, 158, 0, 128, 36);
     box('#c8242f', 122, 48, 3, 178); box('#c8242f', 131, 48, 3, 178);
-    g.textAlign = 'center'; g.font = 'italic 900 62px "Arial Black", Impact, sans-serif'; g.lineWidth = 9; g.strokeStyle = '#c8242f'; g.strokeText('KOREA', 128, 128, 226); g.fillStyle = '#16264f'; g.fillText('KOREA', 128, 128, 226);
+    g.textAlign = 'center'; g.font = 'italic 900 62px "Arial Black", Impact, sans-serif'; g.lineWidth = 9; g.strokeStyle = '#c8242f'; g.strokeText('KOREA', 128, 128, 226); g.fillStyle = ink; g.fillText('KOREA', 128, 128, 226);
     g.font = '900 60px "Arial Black", Impact, sans-serif'; g.strokeText('10', 196, 204, 80); g.fillText('10', 196, 204, 80);
   }
   if (kind === 'mpdress') { // 케이브빌드의 군사경찰 행사복: 깃, 검은 넥타이, 주머니 4개, 은색 견사줄
@@ -151,6 +180,8 @@ const hatGeo = {
   dome: new THREE.SphereGeometry(1, 20, 10, 0, 7, 0, Math.PI / 2),
   ball: new THREE.SphereGeometry(1, 14, 10),
   mask: new THREE.CylinderGeometry(0.62, 0.8, 1, 4), // 가운데가 각진 복면 앞부분
+  arch: new THREE.TorusGeometry(1, 0.1, 8, 24, Math.PI),
+  spike: new THREE.ConeGeometry(1, 1, 5),
   bang: new THREE.ConeGeometry(1, 1, 5).rotateX(Math.PI), // 아래로 뾰족한 앞머리
   hood: new THREE.SphereGeometry(1, 24, 14, Math.PI * 0.8, Math.PI * 1.4), // 얼굴 쪽이 열린 공
 };
@@ -160,7 +191,24 @@ const hair = (color, len = 1) => [
   ...[-0.95, -0.62, -0.3, 0.02, 0.34, 0.66, 0.96].map((a, i) => ['bang', color, Math.sin(a) * 0.62, 0.17 + 0.17 * (1 - len), Math.cos(a) * 0.62, 0.17, FRINGE[i] * len, 0.13]),
 ];
 const SHADES = () => [...[-1, 1].flatMap((s) => [['box', '#0a0a0d', s * 0.27, 0.07, 0.61, 0.44, 0.24, 0.12], ['box', '#5f7391', s * 0.27 - 0.1, 0.13, 0.673, 0.13, 0.05, 0.01], ['box', '#0a0a0d', s * 0.62, 0.13, 0.28, 0.07, 0.07, 0.66]]), ['box', '#0a0a0d', 0, 0.13, 0.63, 0.16, 0.07, 0.1]]; // 선글라스
+const ninjaHood = (hood, mask, band) => [ // 두건과 복면. 눈만 보임
+  ['tube', hood, 0, 0.44, 0, 0.67, 0.4, 0.67], ['dome', hood, 0, 0.6, 0, 0.67, 0.2, 0.67], ['hood', hood, 0, 0, -0.03, 0.72, 0.9, 0.7], ['tube', mask, 0, -0.36, 0, 0.67, 0.54, 0.67], ['tube', band, 0, 0.3, 0, 0.7, 0.14, 0.7],
+  ['box', band, 0.16, 0.12, -0.82, 0.14, 0.5, 0.08], ['box', band, -0.12, 0.06, -0.82, 0.14, 0.62, 0.08],
+];
+const bandana = (color, line) => [['tube', color, 0, -0.34, 0, 0.665, 0.58, 0.665], ['mask', color, 0, -0.33, 0.5, 0.46, 0.56, 0.32], ['tube', line, 0, -0.045, 0, 0.675, 0.035, 0.675], ['tube', line, 0, -0.47, 0, 0.675, 0.03, 0.675]]; // 얼굴 아래를 가리는 복면
+const cap = (top, brim) => [['tube', top, 0, 0.4, 0, 0.68, 0.24, 0.68], ['dome', top, 0, 0.5, 0, 0.68, 0.44, 0.68], ['ball', brim, 0, 0.94, 0, 0.09, 0.05, 0.09], ['box', brim, 0, 0.33, 0.84, 0.94, 0.08, 0.62], ['sign', 'K', 0, 0.58, 0.7, 0.8, 0.4]];
 const HATS = {
+  // 스킨의 모자
+  phantom: [...hair('#dfe3ee'), ...SHADES(), ...bandana('#5526c4', '#8f5bff')],
+  tophat: [['tube', '#f3efe6', 0, 0.42, 0, 1.06, 0.1, 1.06], ['tube', '#f3efe6', 0, 1, 0, 0.68, 1.1, 0.68], ['tube', '#d9b54a', 0, 0.58, 0, 0.7, 0.2, 0.7], ['tube', '#d9b54a', 0, 1.53, 0, 0.7, 0.07, 0.7]],
+  neon: [...hair('#eaf6ff', 0.8), ['arch', '#2a2e40', 0, 0.02, 0, 0.77, 0.9, 1.2], ...[-1, 1].flatMap((s) => [['ball', '#14161f', s * 0.76, 0.02, 0, 0.17, 0.33, 0.33], ['ball', s < 0 ? '*#22e6ff' : '*#ff3dbb', s * 0.86, 0.02, 0, 0.11, 0.22, 0.22]])], // 빛나는 헤드폰
+  sushi: [...hair('#17171b', 0.5), ['tube', '#f8f9fa', 0, 0.34, 0, 0.785, 0.2, 0.785], ['ball', '#c8242f', 0, 0.34, 0.78, 0.1, 0.085, 0.03], ['box', '#f8f9fa', 0.15, 0.24, -0.8, 0.14, 0.42, 0.06], ['box', '#f8f9fa', -0.13, 0.2, -0.8, 0.14, 0.52, 0.06]], // 머리띠
+  scarecrow: [['tube', '#6b4a2b', 0, 0.42, 0, 1.16, 0.08, 1.16], ['taper', '#6b4a2b', 0, 0.76, 0, 0.7, 0.62, 0.7], ['dome', '#5d3f24', 0.1, 1.05, 0, 0.56, 0.34, 0.56], ['tube', '#a33d2d', 0, 0.54, 0, 0.73, 0.16, 0.73], ['box', '#c9973f', 0.3, 0.84, 0.58, 0.32, 0.28, 0.1], ...Array.from({ length: 13 }, (_, i) => { const a = 0.75 + (i / 12) * 4.78; return ['bang', i % 2 ? '#e9c46a' : '#d6a947', Math.sin(a) * 0.66, 0.12, Math.cos(a) * 0.66, 0.15, 0.62 + (i % 3) * 0.1, 0.15]; })],
+  santa: [['hood', '#f1f3f5', 0, 0.06, -0.05, 0.72, 0.66, 0.72], ['dome', '#c81e28', 0, 0.3, 0, 0.7, 0.72, 0.7], ['ball', '#c81e28', 0.26, 0.92, -0.06, 0.42, 0.32, 0.42], ['ball', '#b31a23', 0.6, 0.82, -0.08, 0.27, 0.25, 0.27], ['ball', '#f8f9fa', 0.84, 0.58, -0.08, 0.2, 0.2, 0.2], ['tube', '#f8f9fa', 0, 0.34, 0, 0.75, 0.24, 0.75],
+    ['ball', '#f1f3f5', 0, -0.5, 0.42, 0.44, 0.34, 0.3], ['ball', '#f8f9fa', 0, -0.76, 0.46, 0.28, 0.26, 0.22], ...[-1, 1].flatMap((s) => [['ball', '#f8f9fa', s * 0.4, -0.4, 0.4, 0.27, 0.3, 0.24], ['ball', '#f1f3f5', s * 0.58, -0.12, 0.2, 0.14, 0.34, 0.2], ['ball', '#ffffff', s * 0.16, -0.14, 0.64, 0.18, 0.07, 0.07]])], // 수염과 콧수염
+  crimson: ninjaHood('#a81624', '#1b1216', '#d9b54a'),
+  crown: [['tube', '#f7cf4d', 0, 0.56, 0, 0.66, 0.3, 0.66], ['tube', '#a81624', 0, 0.66, 0, 0.6, 0.14, 0.6], ['tube', '#c9921b', 0, 0.44, 0, 0.7, 0.09, 0.7], ...Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4; return [['spike', '#f7cf4d', Math.sin(a) * 0.6, 0.84, Math.cos(a) * 0.6, 0.18, 0.4, 0.11], ['ball', i % 2 ? '#2f7de0' : '#e0243a', Math.sin(a) * 0.66, 0.58, Math.cos(a) * 0.66, 0.08, 0.08, 0.08]]; }).flat()],
+  ballcapred: cap('#c8242f', '#16264f'),
   brown: hair('#4a2f1d', 0.8),
   none: [],
   tall: hair('#6b3f1e', 0.8),
@@ -170,24 +218,21 @@ const HATS = {
     ['dome', '#e9eef2', 0, 0.3, -0.03, 0.73, 0.56, 0.73], ['hood', '#e9eef2', 0, 0.12, -0.05, 0.72, 0.62, 0.72],
     ...[-1, 1].flatMap((s) => [['ball', '#e9eef2', s * 0.76, 0.2, -0.08, 0.34, 0.3, 0.42], ['ball', '#f8fafc', s * 0.92, 0.42, -0.12, 0.24, 0.22, 0.28], ['ball', '#dfe5eb', s * 0.84, -0.06, -0.14, 0.24, 0.22, 0.32]]),
   ],
-  ballcap: [['tube', '#16264f', 0, 0.4, 0, 0.68, 0.24, 0.68], ['dome', '#16264f', 0, 0.5, 0, 0.68, 0.44, 0.68], ['ball', '#c8242f', 0, 0.94, 0, 0.09, 0.05, 0.09], ['box', '#c8242f', 0, 0.33, 0.84, 0.94, 0.08, 0.62], ['sign', 'K', 0, 0.58, 0.7, 0.8, 0.4]],
+  ballcap: cap('#16264f', '#c8242f'),
   fedorablack: [['tube', '#22252f', 0, 0.42, 0, 1.08, 0.1, 1.08], ['taper', '#22252f', 0, 0.82, 0, 0.68, 0.72, 0.68], ['tube', '#0c0d12', 0, 0.56, 0, 0.7, 0.18, 0.7]],
   mp: [ // 군사경찰 헬멧과 선글라스
     ['tube', '#0c0c0e', 0, 0.42, 0, 0.73, 0.26, 0.73], ['dome', '#0c0c0e', 0, 0.54, 0, 0.73, 0.5, 0.73], ['tube', '#17171b', 0, 0.3, 0, 0.78, 0.06, 0.78],
     ['sign', '헌병', 0, 0.5, 0.745, 0.76, 0.34], ['sign', 'MP', 0.745, 0.5, 0, 0.6, 0.3, Math.PI / 2], ['sign', 'MP', -0.745, 0.5, 0, 0.6, 0.3, -Math.PI / 2],
     ...SHADES(),
   ],
-  ninja: [ // 보라 두건과 검은 복면. 눈만 보임
-    ['tube', '#5b3a86', 0, 0.44, 0, 0.67, 0.4, 0.67], ['dome', '#5b3a86', 0, 0.6, 0, 0.67, 0.2, 0.67], ['hood', '#5b3a86', 0, 0, -0.03, 0.72, 0.9, 0.7], ['tube', '#26262e', 0, -0.36, 0, 0.67, 0.54, 0.67], ['tube', '#26262e', 0, 0.3, 0, 0.7, 0.14, 0.7],
-    ['box', '#26262e', 0.16, 0.12, -0.82, 0.14, 0.5, 0.08], ['box', '#26262e', -0.12, 0.06, -0.82, 0.14, 0.62, 0.08],
-  ],
+  ninja: ninjaHood('#5b3a86', '#26262e', '#26262e'),
   beanie: [['dome', '#c92a2a', 0, 0.24, 0, 0.7, 0.8, 0.7], ['tube', '#f8f9fa', 0, 0.28, 0, 0.72, 0.26, 0.72], ['ball', '#f8f9fa', 0, 1.12, 0, 0.22, 0.22, 0.22]],
   chef: [['tube', '#dee2e6', 0, 0.68, 0, 0.64, 0.5, 0.64], ['ball', '#ffffff', 0, 1.15, 0, 0.86, 0.4, 0.86]],
   straw: [['tube', '#e9c46a', 0, 0.42, 0, 1.2, 0.08, 1.2], ['dome', '#e9c46a', 0, 0.44, 0, 0.68, 0.62, 0.68], ['tube', '#a63d2f', 0, 0.54, 0, 0.7, 0.15, 0.7]],
   psycop: [ // 검은 머리, 선글라스, 빨간 복면
     ...hair('#15151a'),
     ...SHADES(),
-    ['tube', '#c3202b', 0, -0.34, 0, 0.665, 0.58, 0.665], ['mask', '#c3202b', 0, -0.33, 0.5, 0.46, 0.56, 0.32], ['tube', '#9c1822', 0, -0.045, 0, 0.675, 0.035, 0.675], ['tube', '#9c1822', 0, -0.47, 0, 0.675, 0.03, 0.675],
+    ...bandana('#c3202b', '#9c1822'),
   ],
 };
 const signs = new Map();
@@ -238,9 +283,9 @@ const picMat = (key, map, ghost) => { const k = key + (ghost ? '~' : ''); if (!p
 const lensMats = new Map();
 const lensMat = (m, ghost) => { const k = m + ghost; if (!lensMats.has(k)) lensMats.set(k, new THREE.MeshBasicMaterial({ map: lensTexture(m), transparent: true, opacity: ghost ? 0.5 : 1, depthWrite: false })); return lensMats.get(k); };
 const pictures = new Map();
-function picture(key, map, ghost) {
+function picture(key, map, ghost, glow) {
   key += ghost ? '~' : '';
-  if (!pictures.has(key)) pictures.set(key, new THREE.MeshLambertMaterial({ map, transparent: true, opacity: ghost ? 0.6 : 1, depthWrite: false }));
+  if (!pictures.has(key)) pictures.set(key, new THREE[glow ? 'MeshBasicMaterial' : 'MeshLambertMaterial']({ map, transparent: true, opacity: ghost ? 0.6 : 1, depthWrite: false }));
   return pictures.get(key);
 }
 
@@ -314,7 +359,7 @@ export class Character {
     if (kind === this.hold && (!this.prop || this.prop.parent === this.armR)) return;
     this.hold = kind;
     if (this.prop) drop(this.prop);
-    this.prop = makeProp[kind]?.() ?? null; // 주먹은 든 것이 없음
+    this.prop = makeProp[kind]?.(this.style) ?? null; // 주먹은 든 것이 없음
     if (this.prop) { this.prop.position.set(0, -1.85 * this.reach, 0); this.armR.add(this.prop); }
   }
 
@@ -418,11 +463,11 @@ export class Character {
     this.face = face; this.felt = null; this.lens = null;
     if (pic) { wrap(this.head, 'head'); face.visible = false; }
     if (S.art !== 'none' && !(pic && !suit)) {
-      const art = new THREE.Mesh(G.art, picture(`a${S.art}`, artTexture(S.art), ghost));
+      const art = new THREE.Mesh(G.art, picture(`a${S.art}`, artTexture(S.art), ghost, S.glow));
       art.position.z = 0.512; art.userData.flat = true;
       this.torso.add(art);
     }
-    if (S.hood) for (const [color, y, w, h, d] of [[S.hood, 0.98, 0.74, 0.3, 0.42], ['#43289c', 1.1, 0.5, 0.22, 0.28]]) { // 벗어서 목 뒤로 넘긴 후드
+    if (S.hood) for (const [color, y, w, h, d] of [[S.hood, 0.98, 0.74, 0.3, 0.42], [S.hoodIn ?? '#43289c', 1.1, 0.5, 0.22, 0.28]]) { // 벗어서 목 뒤로 넘긴 후드
       const m = new THREE.Mesh(hatGeo.ball, mat(color, ghost)); m.position.set(0, y, -0.5); m.scale.set(w, h, d); this.torso.add(m);
     }
     if (S.sword) for (const [color, y, w, h] of [['#17171b', -0.2, 0.26, 2.3], ['#8a8a90', 1.02, 0.44, 0.1], ['#b9a15a', 1.34, 0.18, 0.56]]) { // 등에 비스듬히 멘 칼집과 손잡이
@@ -431,7 +476,7 @@ export class Character {
     const hat = hatParts(S.hat, ghost);
     hat.position.y = 0.6;
     this.head.add(face, hat);
-    if (S.hat === 'psycop' || S.hat === 'mp') { this.lens = new THREE.Mesh(hatGeo.plane, null); this.lens.scale.set(0.98, 0.26, 1); this.lens.position.set(0, 0.67, 0.685); this.lens.visible = false; this.lens.userData.flat = true; this.head.add(this.lens); }
+    if (['psycop', 'phantom', 'mp'].includes(S.hat)) { this.lens = new THREE.Mesh(hatGeo.plane, null); this.lens.scale.set(0.98, 0.26, 1); this.lens.position.set(0, 0.67, 0.685); this.lens.visible = false; this.lens.userData.flat = true; this.head.add(this.lens); }
     this.body.traverse((o) => { if (o.isMesh && o !== face && !o.userData.flat) { o.castShadow = !ghost; o.receiveShadow = !ghost; } });
     if (this.prop) this.armR.add(this.prop);
     this.settle();

@@ -53,6 +53,7 @@ export function moodTexture(face, mood, base) {
     if (['pain', 'scared', 'happy', 'tired'].includes(mood)) { g.fillStyle = INK; g.beginPath(); g.ellipse(128, 206, 38, 22, 0, 0, 7); g.fill(); } // 입을 벌림
   } else if (face === 'shades') { // 선글라스를 써서 입만 보임 (눈은 lensTexture)
     if (mood === 'blink') g.drawImage(base(), 0, 0); else mouth(g, mood, 182);
+  } else if (mood === 'blink' && face === 'stitch') { g.drawImage(base(), 0, 0); // 단추 눈은 깜박이지 않음
   } else if (mood === 'blink') {
     g.drawImage(base(), 0, 0);
     g.clearRect(50, 52, 156, 86);

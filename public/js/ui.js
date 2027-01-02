@@ -36,14 +36,15 @@ export function buildSkins(look, onChange) {
     label.translate = !ko && !s.title; // 한국어 이름은 정해 둔 것을 쓰고, 사람 이름은 번역하지 않음
     name.replaceChildren(label);
     $('#fit-row').hidden = !s.fits.length;
-    const wear = el('span', '', f.fit ?? 'Original'); wear.translate = !f.fit; $('#fit-name').replaceChildren(wear); $('#fit-name').classList.toggle('locked', !!need);
+    const wear = el('span', '', (ko && f.fitKo) || (f.fit ?? 'Original')); wear.translate = !f.fit || (!ko && !!f.fitKo); // 한국어 이름은 정해 둔 것, c00lkidd는 그대로
+     $('#fit-name').replaceChildren(wear); $('#fit-name').classList.toggle('locked', !!need);
     $('#perk').hidden = !s.perk; $('#photo-open').hidden = !s.mine || !!need;
     const has = !need, money = shop.money, buy = $('#buy');
     $('#money').hidden = money === null; $('#money').textContent = `${money} ${MONEY.name}`;
     $('#skin-name').classList.toggle('locked', !has);
     buy.hidden = has;
     buy.disabled = money === null || money < deal.price || !onSale(deal);
-    put($('#buy-text'), deal.only ? 'Not for sale' : !onSale(deal) ? 'Only sold in winter' : money === null ? 'Log in to buy' : money < deal.price ? 'Price' : 'Buy');
+    put($('#buy-text'), deal.only ? 'Not for sale' : !onSale(deal) ? 'Only sold in winter' : money === null ? 'Log in to buy' : f.fit && deal === s ? 'Buy the character first' : money < deal.price ? 'Price' : 'Buy'); // 스킨은 캐릭터가 있어야 삼
     $('#buy-price').textContent = deal.only ? '' : `${deal.price} ${MONEY.name}`;
   };
   const go = (d) => () => { look.skin = (look.skin + d + n) % n; delete look.fit; $('#error').textContent = ''; show(); sound.click(); onChange(); };
