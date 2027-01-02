@@ -26,7 +26,7 @@ export const SKINS = [
 ];
 // 캐릭터가 갈아입는 스킨. look.fit = 1부터 센 번호 (없으면 원래 옷). 적은 것만 원래 캐릭터와 다르고, 지갑에는 "캐릭터/스킨"으로 기억함. 뒤에만 추가할 것
 const FITS = {
-  Kid: [{ fit: 'c00lkidd', price: 100, head: '#e8141c', shirt: '#e8141c', pants: '#e8141c', shoes: '#c50f16', hat: 'none', face: 'smile', art: 'c00lkidd', lefty: true, sky: 'c00lkidd.png', far: 9, kill: 'cool' }],
+  Kid: [{ fit: 'c00lkidd', price: 100, head: '#e8141c', shirt: '#e8141c', pants: '#e8141c', shoes: '#c50f16', hat: 'none', face: 'smile', art: 'c00lkidd', lefty: true, cry: false, sky: 'c00lkidd.png', far: 9, kill: 'cool' }],
 };
 for (const s of SKINS) s.fits = (FITS[s.name] ?? []).map((f) => ({ ...s, rare: false, only: false, months: undefined, ...f, item: `${s.name}/${f.fit}` }));
 // 그 모습의 모든 값 (스킨을 입었으면 스킨 것으로 바뀐 값)

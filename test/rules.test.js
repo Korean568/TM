@@ -3,7 +3,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Room } from '../server/room.js';
 import { Bank, Purse } from '../server/wallet.js';
-import { SKINS, cleanLook, onSale, picKey, randomLook } from '../shared/avatar.js';
+import { SKINS, cleanLook, onSale, picKey, randomLook, styleOf } from '../shared/avatar.js';
 import { HACK, HACK_CUT, ROLES, STUN, onPhaseEnd } from '../server/rules.js';
 import { KILL_TIME } from '../shared/acts.js';
 import { ACTS } from '../shared/acts.js';
@@ -380,6 +380,7 @@ test('스킨 c00lkidd: Kid가 있어야 100코인에 사고, 산 사람만 입�
   assert.deepEqual(await wear('not', { skin: kid, fit: 1 }), { skin: kid }, '스킨이 없으면 원래 옷');
   for (let i = 0; i < 300; i++) { const l = randomLook(); assert.ok(l.fit === undefined && !SKINS[l.skin].rare, '봇은 c00lkidd가 될 수 없다'); }
   assert.deepEqual(r.add({ bot: true, name: 'b', look: { skin: 0, fit: 1 } }).look, { skin: 0 });
+  assert.ok(styleOf({ skin: kid }).cry && !styleOf({ skin: kid, fit: 1 }).cry, '빠른 돌진 목소리는 Kid만');
   assert.deepEqual(cleanLook({ skin: kid, fit: 9 }), { skin: kid });
   assert.deepEqual(cleanLook({ skin: 0, fit: 1 }), { skin: 0 });
 });
