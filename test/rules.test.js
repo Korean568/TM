@@ -382,7 +382,7 @@ test('스킨 c00lkidd: Kid가 있어야 100코인에 사고, 산 사람만 입�
   assert.deepEqual(r.add({ bot: true, name: 'b', look: { skin: 0, fit: 1 } }).look, { skin: 0 });
   assert.ok(styleOf({ skin: kid }).cry && !styleOf({ skin: kid, fit: 1 }).cry, '빠른 돌진 목소리는 Kid만');
   assert.deepEqual(cleanLook({ skin: kid, fit: 9 }), { skin: kid });
-  assert.deepEqual(cleanLook({ skin: indexOf('Cruel'), fit: 1 }), { skin: indexOf('Cruel') });
+  assert.deepEqual(cleanLook({ skin: indexOf('Cruel'), fit: 2 }), { skin: indexOf('Cruel') });
 });
 
 test('스킨은 모두 사거나 무료로 입을 수 있고, 산타는 겨울에만 판다', async () => {

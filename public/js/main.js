@@ -379,7 +379,7 @@ addEventListener('pointermove', (e) => { if (doll && dragX !== null) { spin += (
 addEventListener('pointerup', () => { dragX = null; });
 
 // ── 매 프레임 ─────────────────────────────────────────
-const HAT_TOP = { none: 0, psycop: 0.2, fedora: 0.7, beanie: 0.7, chef: 1, straw: 0.5, brown: 0.2, sidecap: 0.4, scientist: 0.2, ninja: 0.3, tall: 0.2, mp: 0.45, ballcap: 0.4, fedorablack: 0.7, phantom: 0.2, tophat: 1.1, neon: 0.5, sushi: 0.2, scarecrow: 0.9, santa: 0.7, crimson: 0.3, crown: 0.6, ballcapred: 0.4 }; // 모자 높이만큼 이름표를 올림
+const HAT_TOP = { none: 0, psycop: 0.2, fedora: 0.7, beanie: 0.7, chef: 1, straw: 0.5, brown: 0.2, sidecap: 0.4, scientist: 0.2, ninja: 0.3, tall: 0.2, mp: 0.45, ballcap: 0.4, fedorablack: 0.7, phantom: 0.2, tophat: 1.1, neon: 0.5, sushi: 0.2, scarecrow: 0.9, santa: 0.7, crimson: 0.3, crown: 0.6, ballcapred: 0.4, wolf: 0.6, plague: 0.7, alien: 0.9, bearskin: 1.2, jester: 0.6 }; // 모자 높이만큼 이름표를 올림
 const v = new THREE.Vector3();
 let last = performance.now(), sentAt = 0, sentKey = '', stepAt = 0, slow = 0, tick = 0;
 

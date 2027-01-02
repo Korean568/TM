@@ -1,7 +1,7 @@
 // 블록 캐릭터: 머리, 몸통, 팔다리 6조각 + 겉모습(얼굴, 옷 그림, 모자)
 import * as THREE from 'three';
 import { styleOf } from 'shared/avatar.js';
-import { lensTexture, moodTexture, picGeometry, picOf } from './faces.js';
+import { jesterPaint, lensTexture, moodTexture, picGeometry, picOf } from './faces.js';
 import { animChar, newMotion } from './motion.js';
 import { makeProp } from './props.js';
 import { ACTIONS, FLINCH, HOLDS, flinch, stunned, wounded } from './moves.js';
@@ -78,6 +78,11 @@ function faceTexture(i) {
     g.strokeStyle = '#2a1d14'; g.lineWidth = 8; g.beginPath(); g.moveTo(66, 168); g.quadraticCurveTo(128, 214, 190, 168); g.stroke(); for (const [x, y] of [[82, 178], [105, 188], [128, 191], [151, 188], [174, 178]]) line(6, x, y - 13, x, y + 13);
     g.fillStyle = '#b5502f'; g.beginPath(); g.moveTo(128, 124); g.lineTo(114, 148); g.lineTo(142, 148); g.fill();
   }
+  if (i === 'alien') for (const s of [-1, 1]) { // 크고 비스듬한 까만 눈
+    g.fillStyle = '#0b0d12'; g.beginPath(); g.ellipse(128 + s * 48, 108, 28, 46, s * 0.55, 0, 7); g.fill(); g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(128 + s * 52 - 6, 88, 7, 10, 0, 0, 7); g.fill(); if (s > 0) line(8, 110, 190, 146, 190);
+  }
+  if (i === 'glitch') { g.fillStyle = '#ff3dbb'; g.fillRect(70, 82, 30, 44); g.fillRect(152, 82, 30, 44); g.fillRect(84, 172, 80, 10); g.fillStyle = '#22e6ff'; g.fillRect(78, 78, 30, 44); g.fillRect(160, 78, 30, 44); g.fillRect(92, 166, 80, 10); } // 색이 어긋난 화면 얼굴
+  if (i === 'jester') { jesterPaint(g); eye(90); eye(166); smile(122, 56, 10); }
   if (i === 'shades') line(10, 102, 178, 154, 178);
   if (i === 'flat') { eye(90); eye(166); line(10, 98, 174, 158, 174); }
   if (i === 'suspect') { eye(90, 104, 13, 16); eye(166, 104, 13, 16); line(11, 66, 70, 112, 84); line(11, 144, 74, 188, 60); line(10, 104, 180, 134, 172, 160, 176); }
@@ -167,6 +172,26 @@ function artTexture(kind) {
   if (kind === 'police') { poly('#101828', 116, 0, 140, 0, 138, 90, 128, 108, 118, 90); poly('#24497c', 88, 0, 116, 0, 104, 40); poly('#24497c', 168, 0, 140, 0, 152, 40); box('#10151f', 0, 216, 256, 30); box('#c9ced9', 112, 214, 32, 34); poly('#ffd43b', 182, 62, 206, 54, 230, 62, 226, 96, 206, 112, 186, 96); box('#24497c', 30, 70, 62, 54); g.fillStyle = '#ffffff'; g.font = '900 24px sans-serif'; g.fillText('POLICE', 28, 160, 100); }
   if (kind === 'army') { for (const [x, y, r, col] of [[40, 40, 36, '#4a5730'], [120, 90, 42, '#77804f'], [210, 50, 40, '#3c4427'], [60, 150, 44, '#3c4427'], [170, 170, 46, '#4a5730'], [110, 220, 36, '#77804f'], [230, 220, 38, '#4a5730']]) { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, r, r * 0.6, x, 0, 7); g.fill(); } box('#2b301d', 125, 0, 6, 220); box('#2b301d', 0, 216, 256, 26); box('#12140c', 20, 74, 66, 18); box('#12140c', 168, 74, 66, 18); }
   if (kind === 'hero') { poly('#ffd43b', 128, 34, 222, 66, 190, 168, 128, 214, 66, 168, 34, 66); poly('#c8242f', 128, 52, 204, 78, 178, 156, 128, 194, 78, 156, 52, 78); g.fillStyle = '#ffd43b'; g.font = '900 104px "Arial Black", Impact, sans-serif'; g.textAlign = 'center'; g.fillText('H', 128, 160); }
+  if (kind === 'torn') { // 찢어진 셔츠 사이로 털이 보임
+    poly('#8b93a3', 70, 0, 190, 0, 176, 60, 196, 92, 160, 128, 172, 178, 138, 236, 118, 190, 92, 204, 98, 140, 64, 104, 86, 62); for (const [x, y] of [[108, 30], [148, 44], [122, 84], [150, 112], [112, 132], [136, 168]]) poly('#6d7585', x - 9, y, x + 9, y, x, y + 24);
+    poly('#8b93a3', 0, 150, 40, 168, 0, 184); poly('#8b93a3', 256, 176, 210, 190, 256, 210); for (let x = 0; x < 256; x += 32) poly('#2e3850', x, 256, x + 32, 256, x + 16, 228); box('#3b2b1f', 0, 244, 256, 12);
+  }
+  if (kind === 'plague') { // 검은 가죽 외투, 벨트와 물약 병
+    poly('#39333f', 92, 0, 164, 0, 128, 92); box('#0f0e13', 125, 84, 6, 172); for (const y of [110, 146, 226]) { dot('#b08d57', 108, y, 7); dot('#b08d57', 148, y, 7); } g.strokeStyle = '#4a2f1f'; g.lineWidth = 15; g.beginPath(); g.moveTo(28, 0); g.lineTo(226, 190); g.stroke();
+    for (const [x, y, c] of [[66, 44, '#6dff95'], [112, 88, '#c04dff'], [158, 132, '#ffb02e']]) { box('#8a6a3a', x - 6, y - 18, 12, 10); dot(c, x, y + 4, 14); } box('#4a2f1f', 0, 180, 256, 28); g.strokeStyle = '#b08d57'; g.lineWidth = 7; g.strokeRect(108, 176, 40, 36);
+  }
+  if (kind === 'alien') { poly('#8fa0b8', 60, 0, 196, 0, 168, 54, 88, 54); g.strokeStyle = '#8fa0b8'; g.lineWidth = 8; g.beginPath(); g.moveTo(40, 256); g.lineTo(40, 110); g.lineTo(88, 54); g.moveTo(216, 256); g.lineTo(216, 110); g.lineTo(168, 54); g.stroke(); dot('#5d6b84', 128, 128, 42); dot('#1f7a3f', 128, 128, 34); dot('#6dff95', 128, 128, 25); dot('#dcffe6', 120, 119, 8); for (const [x, c] of [[92, '#ff5d73'], [128, '#ffd43b'], [164, '#4dabf7']]) dot(c, x, 206, 9); }
+  if (kind === 'guard') { // 빨간 제복: 금색 단추와 줄, 흰 벨트
+    box('#16264f', 66, 0, 124, 24); box('#f0c040', 66, 24, 124, 6); box('#a31822', 126, 30, 4, 226); for (let y = 52; y < 180; y += 30) { box('#f0c040', 62, y - 3, 132, 6); dot('#f0c040', 128, y, 9); dot('#f0c040', 62, y, 6); dot('#f0c040', 194, y, 6); } box('#f4f6fa', 0, 196, 256, 34); box('#f0c040', 104, 192, 48, 42); dot('#c3202b', 128, 213, 12);
+  }
+  if (kind === 'jester') { // 마름모무늬와 방울
+    for (let y = -1; y < 5; y++) for (let x = -1; x < 5; x++) poly((x + y) % 2 ? '#f2b92c' : '#1f9d6b', x * 64 + 32, y * 64 - 4, x * 64 + 62, y * 64 + 32, x * 64 + 32, y * 64 + 68, x * 64 + 2, y * 64 + 32);
+    for (let i = 0; i < 5; i++) { const x = 26 + i * 51; poly(i % 2 ? '#f2b92c' : '#d6336c', x - 27, 0, x + 27, 0, x, 58); dot('#ffe27a', x, 62, 9); }
+  }
+  if (kind === 'glitch') { // 어긋난 줄과 깨진 글자
+    for (const [x, y, w, c] of [[14, 22, 120, '#22e6ff'], [150, 40, 90, '#ff3dbb'], [30, 196, 160, '#ff3dbb'], [96, 216, 146, '#22e6ff'], [12, 238, 70, '#fff04a'], [196, 74, 46, '#22e6ff']]) box(c, x, y, w, 8);
+    g.font = '900 78px "Arial Black", Impact, sans-serif'; g.textAlign = 'center'; for (const [x, c] of [[120, '#ff3dbb'], [136, '#22e6ff'], [128, '#ffffff']]) { g.fillStyle = c; g.fillText('ERR', x, 152, 200); } g.clearRect(0, 118, 256, 6);
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return (artCache[kind] = t);
@@ -199,6 +224,13 @@ const bandana = (color, line) => [['tube', color, 0, -0.34, 0, 0.665, 0.58, 0.66
 const cap = (top, brim) => [['tube', top, 0, 0.4, 0, 0.68, 0.24, 0.68], ['dome', top, 0, 0.5, 0, 0.68, 0.44, 0.68], ['ball', brim, 0, 0.94, 0, 0.09, 0.05, 0.09], ['box', brim, 0, 0.33, 0.84, 0.94, 0.08, 0.62], ['sign', 'K', 0, 0.58, 0.7, 0.8, 0.4]];
 const HATS = {
   // 스킨의 모자
+  wolf: [['dome', '#6d7585', 0, 0.16, -0.05, 0.72, 0.58, 0.72], ['hood', '#6d7585', 0, 0.02, -0.06, 0.74, 0.74, 0.74], ...[-1, 1].flatMap((s) => [['spike', '#6d7585', s * 0.42, 0.86, -0.02, 0.25, 0.68, 0.17], ['spike', '#d9a0a0', s * 0.42, 0.8, 0.09, 0.14, 0.44, 0.1], ['bang', '#7c8494', s * 0.68, -0.28, 0.16, 0.2, 0.6, 0.3], ['bang', '#8b93a3', s * 0.56, -0.44, 0.34, 0.16, 0.44, 0.2], ['spike', '#ffffff', s * 0.13, -0.47, 0.92, 0.05, 0.16, 0.05]]),
+    ['ball', '#a9b0be', 0, -0.24, 0.72, 0.32, 0.22, 0.42], ['ball', '#8b93a3', 0, -0.42, 0.6, 0.25, 0.14, 0.36], ['ball', '#17181d', 0, -0.14, 1.1, 0.12, 0.09, 0.09]], // 귀와 주둥이
+  plague: [['tube', '#3a2a1f', 0, -0.05, 0, 0.66, 1.06, 0.66], ['hood', '#1d1b22', 0, 0.02, -0.05, 0.76, 0.86, 0.76], ['tube', '#141319', 0, 0.44, 0, 1.12, 0.09, 1.12], ['taper', '#141319', 0, 0.8, 0, 0.68, 0.68, 0.68], ['tube', '#4a2f1f', 0, 0.56, 0, 0.71, 0.16, 0.71], ['box', '#b08d57', 0, 0.56, 0.7, 0.24, 0.2, 0.06],
+    ...[-1, 1].flatMap((s) => [['ball', '#b08d57', s * 0.28, 0.08, 0.6, 0.22, 0.22, 0.1], ['ball', '#0c0d12', s * 0.28, 0.08, 0.65, 0.16, 0.16, 0.08]]), ...Array.from({ length: 7 }, (_, i) => ['ball', i === 2 ? '#5d4431' : '#4b3626', 0, -0.2 - i * i * 0.016, 0.66 + i * 0.15, 0.26 - i * 0.031, 0.24 - i * 0.028, 0.16])], // 새 부리 가면
+  alien: [['ball', '#8fd66f', 0, 0.62, -0.04, 0.8, 0.46, 0.78], ...[-1, 1].flatMap((s) => [['tube', '#6fb552', s * 0.34, 1.06, 0, 0.045, 0.62, 0.045], ['ball', '*#d6ff5c', s * 0.34, 1.42, 0, 0.14, 0.14, 0.14]])],
+  bearskin: [['tube', '#14141a', 0, 0.72, 0, 0.78, 0.9, 0.78], ['ball', '#14141a', 0, 1.2, 0, 0.8, 0.62, 0.8], ['ball', '#1b1b23', 0, 0.38, 0, 0.8, 0.3, 0.8], ['box', '#f0c040', 0, -0.44, 0.6, 0.5, 0.06, 0.06], ...[-1, 1].flatMap((s) => [['box', '#f0c040', s * 0.64, -0.12, 0.1, 0.05, 0.66, 0.07], ['box', '#f0c040', s * 0.45, -0.44, 0.38, 0.06, 0.06, 0.46]]), ['box', '#c3202b', 0.84, 0.8, 0, 0.08, 0.62, 0.2]], // 곰 털모자
+  jester: [['dome', '#d6336c', 0, 0.26, 0, 0.71, 0.5, 0.71], ['tube', '#f2b92c', 0, 0.3, 0, 0.74, 0.18, 0.74], ...[[-1, '#7a2fc4'], [1, '#1f9d6b']].flatMap(([s, c]) => [['ball', c, s * 0.4, 0.72, 0, 0.42, 0.34, 0.4], ['ball', c, s * 0.8, 0.84, 0, 0.3, 0.24, 0.28], ['ball', c, s * 1.1, 0.68, 0, 0.19, 0.22, 0.18], ['ball', '#ffe27a', s * 1.22, 0.44, 0, 0.13, 0.13, 0.13]]), ['ball', '#f2b92c', 0, 0.86, -0.34, 0.3, 0.4, 0.3], ['ball', '#ffe27a', 0, 0.9, -0.72, 0.13, 0.13, 0.13]], // 방울 모자
   phantom: [...hair('#dfe3ee'), ...SHADES(), ...bandana('#5526c4', '#8f5bff')],
   tophat: [['tube', '#f3efe6', 0, 0.42, 0, 1.06, 0.1, 1.06], ['tube', '#f3efe6', 0, 1, 0, 0.68, 1.1, 0.68], ['tube', '#d9b54a', 0, 0.58, 0, 0.7, 0.2, 0.7], ['tube', '#d9b54a', 0, 1.53, 0, 0.7, 0.07, 0.7]],
   neon: [...hair('#eaf6ff', 0.8), ['arch', '#2a2e40', 0, 0.02, 0, 0.77, 0.9, 1.2], ...[-1, 1].flatMap((s) => [['ball', '#14161f', s * 0.76, 0.02, 0, 0.17, 0.33, 0.33], ['ball', s < 0 ? '*#22e6ff' : '*#ff3dbb', s * 0.86, 0.02, 0, 0.11, 0.22, 0.22]])], // 빛나는 헤드폰
@@ -401,7 +433,7 @@ export class Character {
     this.look = look; this.ghost = ghost; this.coin = null;
     this.body.clear();
     this.extra = null;
-    const own = styleOf(look), pic = own.mine ? picOf(look.pic) : null, suit = own.mine ? OUTFITS[look.role] : null, S = (this.style = suit ? { ...own, ...suit } : own), skin = mat(S.head, ghost), shirt = mat(S.shirt, ghost), pants = mat(S.pants, ghost), sleeves = mat(S.sleeve ?? S.shirt, ghost), shoes = mat(S.shoes, ghost);
+    const own = styleOf(look), pic = own.mine ? picOf(look.pic) : null, suit = own.mine ? OUTFITS[look.role] : null, S = (this.style = suit ? { ...own, glow: false, ...suit } : own), skin = mat(S.head, ghost), shirt = mat(S.shirt, ghost), pants = mat(S.pants, ghost), sleeves = mat(S.sleeve ?? S.shirt, ghost), shoes = mat(S.shoes, ghost);
     // 관절 6개: 허리(waist) · 목(head) · 어깨 2 · 엉덩이 2
     this.waist = new THREE.Group();
     const up = new THREE.Group();
@@ -473,10 +505,12 @@ export class Character {
     if (S.sword) for (const [color, y, w, h] of [['#17171b', -0.2, 0.26, 2.3], ['#8a8a90', 1.02, 0.44, 0.1], ['#b9a15a', 1.34, 0.18, 0.56]]) { // 등에 비스듬히 멘 칼집과 손잡이
       const m = new THREE.Mesh(G.cube, mat(color, ghost)); m.position.set(-Math.sin(0.72) * y, Math.cos(0.72) * y, -0.62); m.rotation.z = 0.72; m.scale.set(w, h, 0.18); m.userData.hilt = y > 1; this.torso.add(m); // hilt: 칼을 뽑으면 없어지는 손잡이
     }
+    if (S.tail) for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(hatGeo.ball, mat(i > 4 ? '#a9b0be' : S.tail, ghost)), r = [0.16, 0.2, 0.25, 0.27, 0.24, 0.15][i]; m.position.set(0, -0.82 - Math.sin(i * 0.62) * 0.42, -0.6 - i * 0.2); m.scale.set(r, r, 0.24); this.torso.add(m); }
+    if (S.pixels) [[-1.35, 0.9, -0.55], [1.3, 1.25, -0.4], [-1.2, 1.9, -0.2], [1.25, -0.2, -0.7], [-1.3, -0.5, -0.65], [0.5, 1.5, -0.95], [-0.5, 2.5, -0.45]].forEach(([x, y, z], i) => { const m = new THREE.Mesh(G.cube, mat(['*#22e6ff', '*#ff3dbb', '*#fff04a'][i % 3], ghost)); m.position.set(x, y, z); m.scale.setScalar(0.15 + (i % 3) * 0.06); m.userData.flat = true; this.torso.add(m); });
     const hat = hatParts(S.hat, ghost);
     hat.position.y = 0.6;
     this.head.add(face, hat);
-    if (['psycop', 'phantom', 'mp'].includes(S.hat)) { this.lens = new THREE.Mesh(hatGeo.plane, null); this.lens.scale.set(0.98, 0.26, 1); this.lens.position.set(0, 0.67, 0.685); this.lens.visible = false; this.lens.userData.flat = true; this.head.add(this.lens); }
+    if (['psycop', 'phantom', 'mp', 'plague'].includes(S.hat)) { this.lens = new THREE.Mesh(hatGeo.plane, null); this.lens.scale.set(0.98, 0.26, 1); this.lens.position.set(0, 0.67, S.hat === 'plague' ? 0.745 : 0.685); this.lens.visible = false; this.lens.userData.flat = true; this.head.add(this.lens); }
     this.body.traverse((o) => { if (o.isMesh && o !== face && !o.userData.flat) { o.castShadow = !ghost; o.receiveShadow = !ghost; } });
     if (this.prop) this.armR.add(this.prop);
     this.settle();

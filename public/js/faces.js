@@ -41,6 +41,13 @@ function mouth(g, mood, y) {
   if (mood === 'tired') { g.beginPath(); g.ellipse(128, y + 4, 22, 17, 0, 0, 7); g.fill(); g.fillStyle = '#6cc5f5'; g.beginPath(); g.moveTo(214, 52); g.quadraticCurveTo(236, 86, 214, 90); g.quadraticCurveTo(192, 86, 214, 52); g.fill(); } // 땀방울
 }
 
+// 어릿광대의 분장: 눈 아래 마름모, 빨간 볼과 코
+export function jesterPaint(g) {
+  for (const [x, c] of [[90, '#7a2fc4'], [166, '#1f9d6b']]) { g.fillStyle = c; g.beginPath(); g.moveTo(x, 40); g.lineTo(x + 24, 98); g.lineTo(x, 158); g.lineTo(x - 24, 98); g.fill(); g.fillStyle = '#fbf3ea'; g.beginPath(); g.ellipse(x, 98, 18, 28, 0, 0, 7); g.fill(); }
+  g.fillStyle = '#e0243a'; for (const [x, y, r] of [[128, 136, 15], [46, 156, 17], [210, 156, 17]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  g.fillStyle = INK;
+}
+
 // face: 캐릭터의 얼굴 종류, base(): 원래 얼굴을 그린 그림
 const moods = new Map();
 export function moodTexture(face, mood, base) {
@@ -51,6 +58,11 @@ export function moodTexture(face, mood, base) {
     g.drawImage(base(), 0, 0);
     if (mood !== 'blink') for (const s of [-1, 1]) { g.fillStyle = INK; g.beginPath(); g.ellipse(128 + s * 44, 104, 35, 40, 0, 0, 7); g.fill(); eye(g, mood, s, 128 + s * 44, 104, 0.82, BONE); }
     if (['pain', 'scared', 'happy', 'tired'].includes(mood)) { g.fillStyle = INK; g.beginPath(); g.ellipse(128, 206, 38, 22, 0, 0, 7); g.fill(); } // 입을 벌림
+  } else if (face === 'alien') { // 까만 눈 속에서 눈빛이 바뀜
+    if (mood !== 'blink') for (const s of [-1, 1]) { g.fillStyle = '#0b0d12'; g.beginPath(); g.ellipse(128 + s * 48, 106, 34, 46, s * 0.55, 0, 7); g.fill(); eye(g, mood, s, 128 + s * 46, 106, 0.72, '#d6ff5c'); } else for (const s of [-1, 1]) eye(g, mood, s, 128 + s * 46, 106, 1.2, INK);
+    mouth(g, mood, 194);
+  } else if (face === 'glitch') { // 화면에 그린 얼굴. 분홍과 하늘색이 어긋나 있음
+    for (const [dx, c] of [[-6, '#ff3dbb'], [3, '#22e6ff']]) { for (const s of [-1, 1]) eye(g, mood, s, 128 + s * 42 + dx, 100, 1, c); g.fillStyle = g.strokeStyle = c; g.lineWidth = 10; g.beginPath(); if (mood === 'happy') g.arc(128 + dx, 152, 36, 0.3, Math.PI - 0.3); else if (mood === 'angry' || mood === 'pain' || mood === 'dizzy') for (let i = 0; i < 6; i++) g[i ? 'lineTo' : 'moveTo'](88 + i * 16 + dx, 176 + (i % 2) * 14); else if (mood === 'scared' || mood === 'tired') g.rect(112 + dx, 166, 32, 28); else if (mood === 'sad') g.arc(128 + dx, 210, 34, Math.PI + 0.5, -0.5); else { g.moveTo(96 + dx, 180); g.lineTo(160 + dx, 180); } g.stroke(); }
   } else if (face === 'shades') { // 선글라스를 써서 입만 보임 (눈은 lensTexture)
     if (mood === 'blink') g.drawImage(base(), 0, 0); else mouth(g, mood, 182);
   } else if (mood === 'blink' && face === 'stitch') { g.drawImage(base(), 0, 0); // 단추 눈은 깜박이지 않음
@@ -60,6 +72,7 @@ export function moodTexture(face, mood, base) {
     if (face === 'scientist') { g.strokeStyle = INK; g.lineWidth = 11; for (const x of [88, 168]) { g.beginPath(); g.arc(x, 114, 33, 0, 7); g.stroke(); } g.lineWidth = 10; g.beginPath(); g.moveTo(121, 110); g.lineTo(135, 110); g.stroke(); }
     for (const s of [-1, 1]) eye(g, mood, s, 128 + s * (face === 'laugh' || face === 'suspect' ? 38 : 40), 106, 1, INK);
   } else {
+    if (face === 'jester') jesterPaint(g);
     const y = face === 'scientist' ? 112 : face === 'ninja' ? 104 : 98;
     for (const s of [-1, 1]) eye(g, mood, s, 128 + s * 40, y, face === 'scientist' ? 0.8 : face === 'ninja' ? 0.85 : 1, INK);
     if (face === 'scientist') { g.strokeStyle = INK; g.lineWidth = 11; for (const x of [88, 168]) { g.beginPath(); g.arc(x, 114, 35, 0, 7); g.stroke(); } g.lineWidth = 10; g.beginPath(); g.moveTo(123, 110); g.lineTo(133, 110); g.stroke(); }

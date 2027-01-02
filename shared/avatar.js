@@ -26,8 +26,15 @@ export const SKINS = [
   { name: 'You', ko: '나', price: 1000, rare: true, mine: true, head: '#f1c9a5', shirt: '#8d97a5', pants: '#4a5160', shoes: '#2b2f3a', long: true, hat: 'none', face: 'smile', art: 'you', fists: true, fistsOnly: true, perk: { speed: 1.15, stamina: 1.6, clone: 1.5, reach: 1.35 }, kill: 'combo' },
 ];
 // 캐릭터가 갈아입는 스킨. look.fit = 1부터 센 번호 (없으면 원래 옷). 적은 것만 원래 캐릭터와 다르고, 지갑에는 "캐릭터/스킨"으로 기억함. 뒤에만 추가할 것
+// tail: 꼬리 색, pixels: 몸 둘레에 떠 있는 조각 (You가 역할 옷을 입어도 남음)
 // fitKo: 스킨의 한국어 이름 (없으면 번역하지 않는 이름), glow: 가슴 그림이 스스로 빛남, 색 앞의 *도 빛나는 색, hoodIn: 후드 안쪽 색, bone: 뼈 무기의 색
 const FITS = {
+  Cruel: [{ fit: 'Werewolf', fitKo: '늑대인간', price: 300, head: '#8b93a3', hand: '#6d7585', shirt: '#4a3a2e', sleeve: '#8b93a3', cuff: '#6d7585', pants: '#2e3850', shoes: '#5b6372', hat: 'wolf', face: 'ninja', art: 'torn', tail: '#7c8494', kill: 'howl' }],
+  Scientist: [{ fit: 'Plague Doctor', fitKo: '역병 의사', price: 200, head: '#1d1b22', hand: '#4a2f1f', shirt: '#211f28', pants: '#17161c', shoes: '#0e0d11', cuff: '#4a2f1f', hat: 'plague', face: 'none', art: 'plague', kill: 'balloon' }],
+  Tall: [{ fit: 'Alien', fitKo: '외계인', price: 200, head: '#8fd66f', shirt: '#c6d0de', cuff: '*#6dff95', pants: '#aab6c8', shoes: '#66728a', hat: 'alien', face: 'alien', art: 'alien', kill: 'ufo' }],
+  MP: [{ fit: 'Royal Guard', fitKo: '왕실 근위병', price: 200, head: '#f1c9a5', hand: '#f4f6fa', shirt: '#c3202b', cuff: '#16264f', stripes: '#f0c040', patches: false, pants: '#15171f', shoes: '#0a0a0d', hat: 'bearskin', face: 'flat', art: 'guard', kill: 'cannon' }],
+  Gamester: [{ fit: 'Jester', fitKo: '어릿광대', price: 150, head: '#fbf3ea', hand: '#fbfbfd', shirt: '#7a2fc4', sleeve: '#f2b92c', cuff: '#7a2fc4', pants: '#1f9d6b', shoes: '#d6336c', hat: 'jester', face: 'jester', art: 'jester', kill: 'mallet' }],
+  You: [{ fit: 'Glitch', fitKo: '글리치', price: 200, head: '#14161f', shirt: '#14161f', pants: '#0e1017', shoes: '#22e6ff', cuff: '*#ff3dbb', hat: 'none', face: 'glitch', art: 'glitch', glow: true, pixels: true, kill: 'cursor' }],
   Psycop: [{ fit: 'Phantom', fitKo: '팬텀', price: 200, shirt: '#1b1c26', sleeve: '#1b1c26', cuff: '#6a35e0', pants: '#111219', shoes: '#4b22ad', hat: 'phantom', art: 'phantom', kill: 'phantom' }],
   Gentleman: [{ fit: 'Tuxedo', fitKo: '턱시도', price: 200, shirt: '#f3efe6', pants: '#f3efe6', shoes: '#15161a', cuff: '#d9b54a', hat: 'tophat', art: 'tuxedo', kill: 'magic' }],
   Hoodie: [{ fit: 'Neon', fitKo: '네온', price: 150, shirt: '#14161f', pants: '#0e1017', shoes: '#22e6ff', hat: 'neon', hood: '#1d2030', hoodIn: '#ff3dbb', stripes: '*#22e6ff', art: 'neon', glow: true, kill: 'beat' }],

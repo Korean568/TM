@@ -73,6 +73,12 @@ export const sound = {
   caw: () => [0, 0.26, 0.5].forEach((at) => { tone(760, 480, 0.18, { type: 'sawtooth', vol: 0.09, at }); noise(0.16, 0.3, 1500, at); }), // 까마귀
   flap: () => [0, 0.11, 0.22, 0.33].forEach((at) => noise(0.07, 0.4, 800, at)),
   hoho: () => [0, 0.24, 0.48].forEach((at, i) => { tone(185 - i * 12, 120, 0.19, { type: 'sawtooth', vol: 0.12, at }); tone(370 - i * 24, 250, 0.16, { type: 'sine', vol: 0.16, at }); }), // 산타의 웃음
+  howl: () => [1, 1.5].forEach((k, i) => { tone(240 * k, 520 * k, 0.45, { type: 'sine', vol: 0.3 / (i * 2 + 1) }); tone(520 * k, 330 * k, 0.95, { type: 'sine', vol: 0.3 / (i * 2 + 1), at: 0.4 }); }), // 늑대 울음
+  stretch: () => { tone(160, 330, 0.3, { type: 'triangle', vol: 0.16 }); noise(0.2, 0.25, 1400, 0.05); },
+  deflate: () => { noise(1.1, 0.8, 1700); [0, 0.12, 0.24, 0.36, 0.48, 0.6, 0.72, 0.84, 0.96].forEach((at, i) => tone(420 - i * 30, 300 - i * 24, 0.1, { type: 'sawtooth', vol: 0.08, at })); }, // 바람 빠지는 풍선
+  hum: () => [0, 0.3, 0.6].forEach((at, i) => tone(210 + i * 50, 320 + i * 50, 0.34, { type: 'sine', vol: 0.2, at })), beam: () => [0, 0.1, 0.2, 0.3, 0.4, 0.5].forEach((at, i) => tone(600 + i * 110, 900 + i * 110, 0.1, { type: 'sine', vol: 0.1, at })),
+  fizzle: () => { noise(1, 0.35, 5200); [0.1, 0.35, 0.55, 0.8].forEach((at) => noise(0.05, 0.6, 3600, at)); }, jingle: () => [0, 0.07, 0.15, 0.22].forEach((at, i) => tone(2600 + (i % 2) * 520, 2600 + (i % 2) * 500, 0.12, { type: 'sine', vol: 0.08, at })),
+  squeak: () => { tone(700, 1500, 0.09, { type: 'triangle', vol: 0.25 }); tone(1500, 800, 0.13, { type: 'triangle', vol: 0.22, at: 0.09 }); }, glitch: () => [0, 0.05, 0.1, 0.16, 0.2, 0.27].forEach((at, i) => tone([1400, 220, 880, 110, 1900, 330][i], [300, 900, 120, 700, 500, 90][i], 0.05, { vol: 0.1, at })),
   boing: () => [0, 0.09, 0.18, 0.27, 0.36].forEach((at, i) => tone(190 + i * 30, 420 - i * 30, 0.1, { type: 'triangle', vol: 0.3 - i * 0.05, at })),
   shine: () => [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, f, 0.28, { type: 'sine', vol: 0.08, at: i * 0.06 })),
   crack: () => [0, 0.05, 0.12].forEach((at) => noise(0.03, 0.9, 2400, at)), // 마디 꺾는 소리

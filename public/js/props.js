@@ -37,6 +37,11 @@ export const makeProp = {
     for (const [r, h, y, c] of [[0.98, 0.2, 0, '#2b2f3a'], [0.84, 0.03, 0.1, '#4a505e']]) { const m = new THREE.Mesh(cup(r, r * 0.95, h), mat(c)); m.position.set(0, y, 2.05); m.castShadow = true; g.add(m); }
     return g;
   },
+  mallet: () => { // 장난감 망치
+    const g = rods([0.13, 0.13, 3, 1.1, '#f2b92c'], [0.18, 0.18, 0.2, -0.4, '#d6336c']);
+    for (const [r, h, y, c] of [[0.82, 1.5, 0, '#d6336c'], [0.9, 0.3, 0.9, '#ffd43b'], [0.9, 0.3, -0.9, '#ffd43b'], [0.84, 0.2, 0, '#7a2fc4']]) { const m = new THREE.Mesh(cup(r, r, h), mat(c)); m.position.set(0, y, 3); m.castShadow = true; g.add(m); }
+    return g;
+  },
   salt: () => rods([0.24, 0.3, 0.8, 0.1, '#ffffff'], [0.2, 0.26, 0.22, 0.6, '#c9ced9']),
   fork: () => { const g = rods([0.08, 0.08, 4, -0.8, '#9a6b3f'], [0.05, 0.05, 1.3, 1.95, '#c9ced9'], [0.1, 0.1, 0.2, 1.2, '#6d7480']); for (const x of [-0.42, 0.42]) { const m = new THREE.Mesh(cup(0.05, 0.05, 1.3), mat('#c9ced9')); m.rotation.x = Math.PI / 2; m.position.set(x, 0, 1.95); g.add(m); } const bar = new THREE.Mesh(cube, mat('#6d7480')); bar.position.z = 1.3; bar.scale.set(0.96, 0.12, 0.12); g.add(bar); return g; },
   snowball: () => { const g = new THREE.Group(), m = new THREE.Mesh(bubble, mat('#ffffff')); m.scale.setScalar(0.45); m.position.z = 0.2; g.add(m); return g; },

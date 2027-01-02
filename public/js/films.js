@@ -7,6 +7,8 @@ import { makeProp } from './props.js';
 import { FILMS2 } from './films2.js';
 import { FILMS3 } from './films3.js';
 import { FILMS4 } from './films4.js';
+import { FILMS5 } from './films5.js';
+import { FILMS6 } from './films6.js';
 
 // ── Gentleman: 모자를 들어 인사 → 지팡이로 다리를 걸어 넘어뜨림 → 발로 밟음 → 지팡이에서 칼을 뽑아 찌름 → 다시 넣고 인사
 const TIP = [-2.6, 0, -0.55], DOWN = [-1, 0, 0.45];
@@ -232,4 +234,4 @@ const SKULL = film({
   events: [[0.55, 'pop'], [0.95, 'knock'], [1.08, 'knock'], ...BEATS.flatMap((s, i) => [[s, 'crackle'], [s + 0.01, i > 3 ? 'hit' : 'thud']]), [OFF[1], 'pop'], [4.85, 'swing'], [5.72, 'swing'], [6.05, 'slam'], ...STOMPS.flatMap((s, i) => [[s, 'thud'], [s + 0.01, i === 2 ? 'hit' : 'knock']]), [8.17, 'crackle'], ...[8.5, 8.65, 8.8, 8.95].map((t) => [t, 'knock'])],
 });
 
-export const FILMS = { choke: CHOKE, heart: HEART, skull: SKULL, cane: CANE, bat: BAT, pan: PAN, fork: FORK, ice: COLD, ...FILMS2, ...FILMS3, ...FILMS4 };
+export const FILMS = { choke: CHOKE, heart: HEART, skull: SKULL, cane: CANE, bat: BAT, pan: PAN, fork: FORK, ice: COLD, ...FILMS2, ...FILMS3, ...FILMS4, ...FILMS5, ...FILMS6 };
