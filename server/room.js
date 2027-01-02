@@ -1,6 +1,6 @@
 // 방 하나. 인터넷 서버(worker.js)와 이 컴퓨터 서버(index.js)가 똑같이 이 파일을 씁니다.
 import * as rules from './rules.js';
-import { SKINS, cleanLook, randomLook } from '../shared/avatar.js';
+import { SKINS, cleanLook, isPic, picKey, randomLook, styleOf, uniform } from '../shared/avatar.js';
 import { HALF, houses, jail, plazaSpot, terminals } from '../shared/map.js';
 import { VER } from '../shared/net.js';
 import { mask } from './words.js';
@@ -16,7 +16,9 @@ const BOT_NAMES = ['Vinnie', 'Rocco', 'Sal', 'Tony', 'Frankie', 'Lucky', 'Gino',
 const clean = (s, max) => mask(String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, '')).trim().slice(0, max);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
-const locked = (s, bank) => s.rare || (bank && s.price); // 지갑에서 산 것을 확인해야 입을 수 있는 캐릭터
+// 이 모습으로 입어도 되는지. have = 지갑에 있는 것. 지갑이 없는 서버에서는 운영자용이 아니면 모두 무료
+// 봇은 확인 없이 입지만 스킨(c00lkidd)은 못 입음 (add)
+const mayWear = (look, bank, have = []) => { const s = SKINS[look.skin], f = styleOf(look); return [[s, s.name], [f, f.item ?? s.name]].every(([x, n]) => have.includes(n) || !(x.rare || (bank && x.price))); };
 
 export class Room {
   constructor(code, { pub = false, speed = 1, bank = null, onClose = () => {} } = {}) {
@@ -116,7 +118,12 @@ export class Room {
     if (!w || !this.players.has(p.id)) return;
     for (const q of this.list()) if (q.uid === w.id) q.uid = null; // 한 방에서 한 계정은 한 번만 받음
     p.uid = w.id;
-    if (w.skins.includes(SKINS[want.skin].name)) { p.look = want; this.dirty = true; }
+    if (!mayWear(want, this.bank, w.skins)) { const own = { skin: want.skin }; if (!mayWear(own, this.bank, w.skins)) return; want = own; } // 스킨이 없으면 원래 옷으로
+    p.look = want; this.dirty = true;
+    const data = SKINS[want.skin].mine && await this.bank.pic(w.id).catch(() => null);
+    if (!isPic(data) || !this.players.has(p.id)) return;
+    p.pic = { t: 'pic', key: picKey(data), data }; p.look = { ...want, pic: p.pic.key };
+    this.cast(p.pic); this.dirty = true;
   }
 
   // 한 판이 끝나면 코인을 나눠 줌
@@ -150,7 +157,7 @@ export class Room {
     const lobby = this.phase === 'lobby';
     const p = {
       id: `p${this.nextId++}`, token: bot ? null : crypto.randomUUID(),
-      ws, bot, seat, uid: null, look: !bot && locked(SKINS[cleanLook(look).skin], this.bank) ? { skin: 0 } : cleanLook(look), name: this.uniqueName(clean(name, 16) || 'Player'),
+      ws, bot, seat, uid: null, look: bot ? { skin: cleanLook(look).skin } : mayWear(cleanLook(look), this.bank) ? cleanLook(look) : { skin: 0 }, name: this.uniqueName(clean(name, 16) || 'Player'),
       playing: lobby, alive: lobby, role: null, offlineAt: null,
       pos: [...plazaSpot(seat, rules.MAX_PLAYERS, 16), 0, 0, 0], // x, y, z, 방향, 속도, 상태(1 공중, 4 올라가는 중), 감정 표현
       moved: true, needAll: true, // 이번에 위치를 보낼지, 모두의 위치를 받아야 하는지
@@ -178,6 +185,7 @@ export class Room {
   welcome(p) {
     p.needAll = true;
     this.send(p, { t: 'wel', id: p.id, token: p.token, code: this.code, pos: p.pos });
+    for (const q of this.list()) if (q.pic) this.send(p, q.pic); // You가 입은 사진
     if (p.role) { this.sendRole(p, this.phase !== 'reveal'); p.meDirty = true; }
     this.fight.dirty = this.fight.worldDirty = true;
   }
@@ -398,13 +406,19 @@ export class Room {
         votes: def?.vote === 'mafia' && mine ? this.votes : this.votes[v.id] ? { [v.id]: this.votes[v.id] } : {}, // 누가 누구를 찍었는지는 안 보임
         chat: !def || def.chat || out || (mafia && !v.jailed),
         players: this.list().map((p) => ({
-          id: p.id, name: p.name, look: p.look, seat: p.seat, bot: p.bot, playing: p.playing, online: p.bot || !!p.ws,
+          id: p.id, name: p.name, look: this.shown(p), seat: p.seat, bot: p.bot, playing: p.playing, online: p.bot || !!p.ws,
           alive: p.alive || (!out && !end && p !== v && !p.known), // 발견되지 않은 죽음은 산 사람에게 알리지 않음
           jailed: !!p.jailed, escaped: !!p.escaped, role: (end || out) && p.role ? rules.ROLES[p.role].name : undefined,
           team: (end || out) && p.role ? rules.ROLES[p.role].team : undefined,
         })),
       });
     }
+  }
+
+  // You는 역할이 정해지면 그 역할의 옷을 입음 (사용자가 정한 단점)
+  shown(p) {
+    const role = SKINS[p.look.skin].mine && this.phase !== 'lobby' && p.playing && uniform(p.role);
+    return role ? { ...p.look, role } : p.look;
   }
 
   // ── 매 틱 ──────────────────────────────────────────────

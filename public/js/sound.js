@@ -55,6 +55,9 @@ export const sound = {
   draw: () => { noise(0.32, 0.5, 5200); tone(1700, 3100, 0.3, { type: 'sine', vol: 0.09 }); }, // 칼을 뽑음
   slice: () => { noise(0.13, 0.9, 4200); tone(2600, 900, 0.12, { type: 'triangle', vol: 0.12 }); },
   bonk: () => { tone(540, 500, 0.5, { type: 'triangle', vol: 0.4 }); tone(1370, 1330, 0.35, { type: 'sine', vol: 0.2 }); noise(0.07, 1, 1500); }, // 프라이팬
+  clang: () => { tone(2150, 2100, 0.55, { type: 'sine', vol: 0.3 }); tone(3420, 3380, 0.35, { type: 'sine', vol: 0.14 }); noise(0.06, 1.2, 2400); }, // 철 배트에 맞는 소리
+  fire: () => { noise(0.9, 0.75, 700); noise(0.5, 0.5, 1900, 0.12); [0.2, 0.42, 0.6].forEach((at) => noise(0.03, 0.7, 3200, at)); },
+  coin: () => { tone(1900, 2600, 0.12, { type: 'sine', vol: 0.14 }); },
   spray: () => noise(0.4, 0.55, 5600),
   salt: () => [0, 0.06, 0.12].forEach((at) => noise(0.04, 0.35, 6500, at)),
   snow: () => { noise(0.16, 0.8, 1300); tone(160, 70, 0.1, { type: 'triangle', vol: 0.2 }); },

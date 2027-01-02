@@ -31,6 +31,7 @@ export class Controls {
     this.lock = false; this.cursor = false; this.busy = false; this.ctrl = false; this.side = 0; this.noGrab = false; this.freeing = false; // 시프트락 · 마우스가 필요한 화면 · 해킹 등을 하는 중
     this.onJump = () => {};
     this.onTap = () => {}; // 화면을 짧게 누름
+    this.breath = 1; // 스태미나가 몇 배 오래가는지
     this.boost = 1; this.cola = false; this.dash = 0; this.fly = false; this.cage = null; this.frozen = false; // 능력이 바꾸는 값
 
     const typing = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? '');
@@ -211,7 +212,7 @@ export class Controls {
   // 달리면 약 12초 만에 바닥나고, 멈추거나 걸으면 약 5초 만에 가득 참. 바닥나면 30까지 찰 때까지 못 달림
   tire(dt) {
     if (this.speed > WALK + 3 && !this.cola && !(this.dash > 0)) {
-      this.stamina = Math.max(0, this.stamina - dt * 8.3);
+      this.stamina = Math.max(0, this.stamina - (dt * 8.3) / this.breath);
       this.rest = 0.8;
       if (!this.stamina) this.tired = true;
     } else if ((this.rest -= dt) < 0) {

@@ -1,5 +1,5 @@
 // 화면 위의 2D UI. 게임 상태를 받아서 그리기만 하고, 누른 것은 콜백으로 알립니다.
-import { SKINS, onSale } from 'shared/avatar.js';
+import { SKINS, onSale, styleOf } from 'shared/avatar.js';
 import { portrait } from './portrait.js';
 import { sound } from './sound.js';
 import { MONEY } from 'shared/money.js';
@@ -32,27 +32,33 @@ export function putNum(e, t, num = '') {
 export function buildSkins(look, onChange) {
   const n = SKINS.length, name = $('#skin-name');
   const show = () => {
-    const s = SKINS[look.skin], ko = lang() === 'ko', label = el('span', '', ko ? s.ko : s.title ?? s.name); // 칸을 새로 만들어야 구글이 다시 번역함
+    const s = SKINS[look.skin], f = styleOf(look), need = shop.missing(look), deal = need?.s ?? s, ko = lang() === 'ko', label = el('span', '', ko ? s.ko : s.title ?? s.name); // 칸을 새로 만들어야 구글이 다시 번역함
     label.translate = !ko && !s.title; // 한국어 이름은 정해 둔 것을 쓰고, 사람 이름은 번역하지 않음
     name.replaceChildren(label);
-    const has = shop.owns(look.skin), money = shop.money, buy = $('#buy');
+    $('#fit-row').hidden = !s.fits.length;
+    const wear = el('span', '', f.fit ?? 'Original'); wear.translate = !f.fit; $('#fit-name').replaceChildren(wear); $('#fit-name').classList.toggle('locked', !!need);
+    $('#perk').hidden = !s.perk; $('#photo-open').hidden = !s.mine || !!need;
+    const has = !need, money = shop.money, buy = $('#buy');
     $('#money').hidden = money === null; $('#money').textContent = `${money} ${MONEY.name}`;
     $('#skin-name').classList.toggle('locked', !has);
     buy.hidden = has;
-    buy.disabled = money === null || money < s.price || !onSale(s);
-    put($('#buy-text'), s.only ? 'Not for sale' : !onSale(s) ? 'Only sold in winter' : money === null ? 'Log in to buy' : money < s.price ? 'Price' : 'Buy');
-    $('#buy-price').textContent = s.only ? '' : `${s.price} ${MONEY.name}`;
+    buy.disabled = money === null || money < deal.price || !onSale(deal);
+    put($('#buy-text'), deal.only ? 'Not for sale' : !onSale(deal) ? 'Only sold in winter' : money === null ? 'Log in to buy' : money < deal.price ? 'Price' : 'Buy');
+    $('#buy-price').textContent = deal.only ? '' : `${deal.price} ${MONEY.name}`;
   };
-  const go = (d) => () => { look.skin = (look.skin + d + n) % n; $('#error').textContent = ''; show(); sound.click(); onChange(); };
+  const go = (d) => () => { look.skin = (look.skin + d + n) % n; delete look.fit; $('#error').textContent = ''; show(); sound.click(); onChange(); };
   $('#buy').onclick = async (e) => {
-    const b = e.currentTarget, i = look.skin;
+    const b = e.currentTarget, item = shop.missing(look);
+    if (!item) return;
     b.disabled = true;
     $('#error').textContent = '';
     let why = "Can't reach the shop. Try again in a moment.";
-    try { why = await shop.buy(i); } catch { /* 아래에서 알림 */ }
+    try { why = await shop.buy(item); } catch { /* 아래에서 알림 */ }
     show(); onChange();
     if (why) $('#error').textContent = why; else sound.click();
   };
+  const dress = (d) => () => { const k = SKINS[look.skin].fits.length + 1, f = ((look.fit ?? 0) + d + k) % k; if (f) look.fit = f; else delete look.fit; $('#error').textContent = ''; show(); sound.click(); onChange(); };
+  $('#fit-prev').onclick = dress(-1); $('#fit-next').onclick = dress(1);
   $('#skin-prev').onclick = go(-1); $('#skin-next').onclick = go(1);
   addEventListener('lang', show);
   show();

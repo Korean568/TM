@@ -1,6 +1,6 @@
-// 지갑: 로그인한 사람의 코인과 산 캐릭터. 인터넷 서버(worker.js)에서는 한 사람마다 저장소 하나를 씁니다.
+// 지갑: 로그인한 사람의 코인과 산 캐릭터, 스킨("Kid/c00lkidd"), You에 올린 사진. 인터넷 서버(worker.js)에서는 한 사람마다 저장소 하나를 씁니다.
 // KS STUDIO 로그인 열쇠는 본인인지 확인할 때 한 번만 쓰고 저장하지 않습니다. 그 뒤로는 여기서 만든 표(ticket = 아이디.비밀값)를 씁니다.
-import { SKINS, onSale } from '../shared/avatar.js';
+import { PIC_MAX, SKINS, isPic, itemNamed, onSale } from '../shared/avatar.js';
 
 const KS = 'https://ksstudio-server.onrender.com';
 
@@ -37,7 +37,7 @@ export class Purse {
     return w.pass && w.pass === pass ? { money: w.money, skins: w.skins } : null;
   }
   async buy(pass, name) {
-    const w = await this.load(), s = SKINS.find((x) => x.name === name);
+    const w = await this.load(), s = itemNamed(name);
     if (!w.pass || w.pass !== pass) return null;
     if (s && !w.skins.includes(name) && !onSale(s)) return { money: w.money, skins: w.skins, ok: false };
     if (!s?.price || w.skins.includes(name)) return { money: w.money, skins: w.skins, ok: !!s };
@@ -46,6 +46,9 @@ export class Purse {
     await this.save(w);
     return { money: w.money, skins: w.skins, ok: true };
   }
+  async pic() { return (await this.store.get('pic')) ?? null; }
+  // 몸에 입히는 사진. 빈 글자를 보내면 지움
+  async setPic(pass, data) { if (!await this.check(pass)) return null; await this.store.put('pic', data || null); return { ok: true }; }
   async pay(n) {
     const w = await this.load();
     w.money += Math.max(0, Math.floor(n) || 0);
@@ -69,7 +72,7 @@ export class Bank {
     const id = await whoIs(token, this.api);
     if (!id) return null;
     const { pass, money, skins } = await this.purse(id).open();
-    return { ticket: `${id}.${pass}`, money, skins: this.skins(id, skins) };
+    return { ticket: `${id}.${pass}`, money, skins: this.skins(id, skins), pic: await this.pic(id) };
   }
   async check(ticket) {
     const t = split(ticket), w = t && await this.purse(t[0]).check(t[1]);
@@ -77,19 +80,32 @@ export class Bank {
   }
   async buy(ticket, skin) {
     const have = await this.check(ticket);
+    const own = String(skin).split('/')[0];
+    if (have && own !== skin && !have.skins.includes(own)) return { money: have.money, skins: have.skins, ok: false }; // 스킨은 그 캐릭터가 있어야 삼
     if (!have || have.skins.includes(skin)) return have && { money: have.money, skins: have.skins, ok: true };
     const t = split(ticket), w = await this.purse(t[0]).buy(t[1], String(skin));
     return w && { ...w, skins: this.skins(t[0], w.skins) };
   }
+  pic(id) { return this.purse(id).pic(); }
+  // You를 가진 사람만 사진을 올림
+  async setPic(ticket, data) {
+    const have = await this.check(ticket);
+    if (!have) return null;
+    if (!have.skins.some((n) => itemNamed(n)?.mine) || (data !== '' && !isPic(data))) return { ok: false };
+    const t = split(ticket);
+    return this.purse(t[0]).setPic(t[1], data);
+  }
   pay(id, n) { return this.purse(id).pay(n); }
 
-  // 첫 화면에서 오는 요청. 보낸 것: { token } 로그인 · { ticket } 확인 · { ticket, buy } 캐릭터 사기 → [상태, 답]
+  // 첫 화면에서 오는 요청. 보낸 것: { token } 로그인 · { ticket } 확인 · { ticket, buy } 캐릭터나 스킨 사기 · { ticket, pic } 사진 올리기 → [상태, 답]
   async answer(text) {
+    if (text.length > PIC_MAX + 3000) return [400, { error: 'bad' }];
     let m;
     try { m = JSON.parse(text); } catch { return [400, { error: 'bad' }]; }
-    if (!m || typeof m !== 'object' || text.length > 2000) return [400, { error: 'bad' }];
+    if (!m || typeof m !== 'object' || (text.length > 2000 && typeof m.pic !== 'string')) return [400, { error: 'bad' }];
     try {
-      const w = m.token ? await this.login(m.token) : m.buy ? await this.buy(m.ticket, m.buy) : await this.check(m.ticket);
+      const w = m.token ? await this.login(m.token) : m.buy ? await this.buy(m.ticket, m.buy) : typeof m.pic === 'string' ? await this.setPic(m.ticket, m.pic) : await this.check(m.ticket);
+      if (w?.id) w.pic = await this.pic(w.id);
       return w ? [200, { ...w, id: undefined }] : [401, { error: 'login' }];
     } catch { return [502, { error: 'login server' }]; }
   }

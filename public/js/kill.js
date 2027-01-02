@@ -3,7 +3,7 @@
 // 시간은 초. 킬 모션 전체 길이는 shared/acts.js의 KILL_TIME. 위치는 죽이는 사람 기준: +x 왼쪽, +y 위, +z 앞
 import * as THREE from 'three';
 import { KILL_TIME } from 'shared/acts.js';
-import { SKINS } from 'shared/avatar.js';
+import { styleOf } from 'shared/avatar.js';
 import { Character, drop } from './character.js';
 import { makeProp } from './props.js';
 import { FLAT, V, at, fallen, key, pose, ramp, smooth, stage, tint } from './film.js';
@@ -89,7 +89,7 @@ function medic(c, t) {
 }
 const WRAP = Array.from({ length: 19 }, (_, i) => { const a = (i / 6) * Math.PI * 2; return [1.95 + i * 0.075, -1.4 - Math.cos(a) * 0.3, 0, 0.42 + Math.sin(a) * 0.24]; }); // 왼팔 둘레로 세 바퀴
 
-export function endPose(c) { if (c.things) { c.things.loose.forEach(drop); c.things = null; } c.body.position.x = c.body.position.z = 0; c.body.rotation.y = 0; c.head.visible = true; for (const m of c.torso.children) if (m.userData.hilt) m.visible = true; c.mouth = null; if (c.prop) { c.prop.rotation.x = 0; const u = c.prop.userData; if (u.juice) { u.juice.scale.y = 1; u.juice.position.z = 0.54; u.bubbles.forEach((b) => { b.visible = true; }); } } }
+export function endPose(c) { if (c.things) { c.things.loose.forEach(drop); c.things = null; } c.body.position.x = c.body.position.z = 0; c.body.rotation.y = 0; c.head.visible = true; for (const m of c.torso.children) if (m.userData.hilt) m.visible = true; c.mouth = null; if (c.prop) { c.prop.rotation.x = 0; c.prop.scale.setScalar(1); const u = c.prop.userData; if (u.juice) { u.juice.scale.y = 1; u.juice.position.z = 0.54; u.bubbles.forEach((b) => { b.visible = true; }); } } }
 
 const HELD = [[2.1, 4.3, 2], [-0.1, 1, 0.08], [0, 0, 1]];
 const PATH = [
@@ -111,7 +111,7 @@ const EVENTS = [[0.56, 'hit'], [1.05, 'slam'], [2.42, 'grab'], ...STABS.map((s) 
 // Cruel 캐릭터의 킬 모션: 가시 손가락으로 다리를 걸어 넘어뜨림 → 멱살을 잡아 들어 올림 → 머리를 뜯어 던짐 → 몸을 뜯음. 길이는 기본 킬 모션과 같음
 // grip: 멱살을 잡은 왼손을 따라가는 정도, tear: 머리를 뜯는 시간, 던지는 시간, 몸을 뜯는 시간
 const CLAWS = {
-  time: KILL_TIME, bare: true, grip: [[2.6, 0], [2.95, 1], [8.3, 1]], tear: { head: 6.2, toss: 7.05, body: 8.12 },
+  time: KILL_TIME, bare: true, die: 6.2, grip: [[2.6, 0], [2.95, 1], [8.3, 1]], tear: { head: 6.2, toss: 7.05, body: 8.12 },
   armR: [[0, -0.3, 0, -0.2], [0.42, 0.9, 0, -0.75], [0.52, 0.9, 0, -0.75], [0.72, -0.8, 0, 0.9], [0.95, -0.6, 0, 0.9], [1.3, 0, 0, -0.35], [2.9, 0.3, 0, -0.5], [4.1, 0.15, 0, -0.45], [4.6, -2.75, 0, -0.75], [5, -2.85, 0, -0.75], [5.25, -2.4, 0, 0.7], [5.5, -2.35, 0, 0.7], [5.65, -2.48, 0, 0.65], [5.8, -2.33, 0, 0.7], [5.95, -2.48, 0, 0.65], [6.08, -2.33, 0, 0.7], [6.25, -3, 0, -0.35], [6.85, -2.95, 0, -0.4], [7.02, -2.2, 0, -0.9], [7.15, -0.9, 0, -1.25], [7.4, 0.35, 0, -0.55], [7.55, 0.35, 0, -0.55], [7.68, -1.75, 0, 0.6], [8.05, -1.7, 0, 0.6], [8.22, -1.25, 0, -1.35], [8.65, -1.1, 0, -1.2], [9.05, -0.1, 0, -0.25], [KILL_TIME, 0, 0, -0.12]],
   armL: [[0, -0.2, 0, 0.2], [0.5, -0.4, 0, 0.6], [0.8, 0.3, 0, 0.6], [1.3, 0, 0, 0.2], [2, 0, 0, 0.15], [2.55, -1.5, 0, 0], [2.95, -1.5, 0, 0], [3.55, -2.3, 0, -0.45], [6.05, -2.3, 0, -0.45], [6.22, -2.12, 0, -0.4], [7.5, -2.2, 0, -0.4], [8.05, -2.12, 0, -0.4], [8.22, -1.35, 0, 1.3], [8.65, -1.15, 0, 1.15], [9.05, -0.1, 0, 0.3], [KILL_TIME, 0, 0, 0.1]],
   body: [[0, 0, 0, 0, 0, 0.05], [0.46, 0.5, -0.75, 0, 0.3, 0.24], [0.72, 0.85, 0.7, -0.4, 0.7, 0.26], [0.95, 0.75, 0.6, -0.3, 0.7, 0.24], [1.35, 0.05, 0, 0.15, 0.4, 0.12], [2, 0.05, 0, 0.15, 0.6, 0.12], [2.55, 0.95, -0.25, -0.45, 2.1, 0.22], [2.95, 0.95, -0.25, -0.45, 2, 0.22], [3.55, -0.05, -0.1, 0.05, 0.5, 0.2], [4.2, -0.05, -0.1, 0.05, 0.4, 0.2], [4.6, -0.12, -0.45, 0, 0.4, 0.2], [5, -0.14, -0.5, 0, 0.4, 0.2], [5.25, 0.12, 0.45, 0, 0.4, 0.22], [6.08, 0.1, 0.45, 0, 0.4, 0.22], [6.25, -0.16, -0.25, -0.25, 0.3, 0.2], [6.85, -0.14, -0.2, -0.3, 0.3, 0.2], [7.15, 0.12, -0.5, 0, 0.3, 0.2],
@@ -127,9 +127,9 @@ const CLAWS = {
 // 뜯긴 조각이 바닥에 놓이는 자리. 시체 기준 [x, y, z, 숙임, 방향, 기울기]
 const TORN = { torso: [0.2, 0.55, 0.1, -Math.PI / 2, 0.35, 0], head: [-1.2, 0.62, -3, 0.2, 2.4, 1.45], armR: [-2.6, 0.5, 1.4, Math.PI / 2, 0.8, 0], armL: [2.5, 0.5, -1.2, Math.PI / 2, 2.4, 0], legR: [-1.2, 0.5, 2.4, Math.PI / 2, -2.2, 0], legL: [2, 0.5, 1.7, Math.PI / 2, 2.9, 0] };
 const PARTS = Object.keys(TORN), spot = ([x, y, z, rx, ry, rz]) => ({ p: new THREE.Vector3(x, y, z), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')) });
-export function layTorn(c) { for (const k of PARTS) { const { p, q } = spot(TORN[k]); c.root.add(c[k]); c[k].position.copy(p); c[k].quaternion.copy(q); } }
+export function layTorn(c, names = PARTS) { for (const k of names) { const { p, q } = spot(TORN[k]); c.root.add(c[k]); c[k].position.copy(p); c[k].quaternion.copy(q); } }
 
-const KILL = { time: KILL_TIME, armR: ARM_R, armL: ARM_L, body: BODY, path: PATH, events: EVENTS, tilt: [[4.3, 0], [4.5, 1], [7.1, 1], [7.3, 0]] };
+const KILL = { time: KILL_TIME, die: STABS[2], armR: ARM_R, armL: ARM_L, body: BODY, path: PATH, events: EVENTS, tilt: [[4.3, 0], [4.5, 1], [7.1, 1], [7.3, 0]] };
 
 // Kid 캐릭터의 킬 모션 (사용자가 영상으로 보여 준 동작에서 폭발만 뺌): 배를 주먹으로 침 → 한 손으로 목을 잡아 들어 올림 → 돌아서서 등 뒤로 내던짐 → 앞에 뜬 빨간 버튼을 주먹으로 침 → 뒤에서 일어나려던 사람이 피 없이 조각나 흩어짐 → 돌아봄
 // turn: 몸을 돌린 각도. until까지는 당하는 사람도 같이 돌고, 그 뒤로는 처음 방향 기준
@@ -155,7 +155,7 @@ function button(c, t) {
   b.position.set(1.3, 3.9 + Math.sin(t * 4) * 0.06, -2.75 - gone * 0.7);
 }
 const FISTS = {
-  time: KILL_TIME, bare: true, things: button, grip: [[1.35, 0], [1.6, 1], [4.3, 1], [4.4, 0]], tear: { head: PRESS, toss: PRESS, body: PRESS, up: 3.4 },
+  time: KILL_TIME, bare: true, die: PRESS, mood: [[0, 'angry'], [7.4, 'happy']], things: button, grip: [[1.35, 0], [1.6, 1], [4.3, 1], [4.4, 0]], tear: { head: PRESS, toss: PRESS, body: PRESS, up: 3.4 },
   turn: { until: 4.4, rows: [[0, 0], [1.95, 0], [2.8, Math.PI], [7.05, Math.PI], [7.85, Math.PI * 2]] },
   armR: [[0, -0.5, 0, -0.1], [0.34, 0.95, 0, -0.45], [0.46, 0.95, 0, -0.45], [0.6, -1.15, 0, 0.35], [0.85, -1.1, 0, 0.35], [1.25, 0, 0, -0.15], [4.15, 0.05, 0, -0.25], [4.45, 0.35, 0, -0.5], [4.8, -0.1, 0, -0.3], [5.3, 0, 0, -0.12], [5.75, 0, 0, -0.12], [6.02, 0.95, 0, -0.45], [6.24, 1, 0, -0.45], [PRESS - 0.02, -1.6, 0, 0.12], [6.95, -1.57, 0, 0.12], [7.5, -0.15, 0, -0.15], [8, 0, 0, -0.12], [KILL_TIME, 0, 0, -0.12]],
   armL: [[0, 0, 0, 0.12], [0.6, 0.25, 0, 0.25], [1.1, 0, 0, 0.15], [1.42, -1.35, 0, 0], [1.6, -1.4, 0, 0], [2.05, -2, 0, -0.25], [4.12, -2, 0, -0.25], [4.3, -1.65, 0, -0.2], [4.6, -3.5, 0, -0.1], [4.85, -3.4, 0, -0.1], [5.25, -0.2, 0, 0.15], [5.5, 0, 0, 0.1], [KILL_TIME, 0, 0, 0.1]],
@@ -200,7 +200,7 @@ function drinker(d, t, c) {
   c.mouth = d.head.localToWorld(new THREE.Vector3(0, 0.42, 0.6));
 }
 const POTION = {
-  time: KILL_TIME, things: potion, victim: drinker, mark: (d) => tint(d, 1, SICK), pool: '#3c9a45', tilt: [[0, 0], [2.7, 0], [3.1, 1.2], [4.4, 1.45], [5.2, 1.6], [5.55, 0]],
+  time: KILL_TIME, die: 7.6, mood: [[0, 'angry'], [1.6, 'happy'], [2.8, 'focus'], [5.6, 'happy']], things: potion, victim: drinker, mark: (d) => tint(d, 1, SICK), pool: '#3c9a45', tilt: [[0, 0], [2.7, 0], [3.1, 1.2], [4.4, 1.45], [5.2, 1.6], [5.55, 0]],
   armR: [[0, -1.05, 0, -0.05], [0.6, -1.05, 0, -0.2], [1.7, -1.05, 0, -0.1], [2.05, -1.75, 0, 0.1], [2.2, -1.75, 0, 0.3], [2.35, -1.75, 0, 0], [2.5, -1.75, 0, 0.3], [2.65, -1.75, 0, 0.1], [3.1, -1.95, 0, 0.5], [5.2, -2, 0, 0.5], [5.55, -1.3, 0, 0], [7.9, -1.1, 0, -0.1], [8.3, -1.75, 0, 0.25], [8.9, -1.75, 0, 0.25], [KILL_TIME, -1.05, 0, -0.05]],
   armL: [[0, -0.1, 0, 0.12], [0.35, 0.9, 0, 0.4], [0.44, 0.9, 0, 0.4], [0.58, -1.2, 0, -0.35], [0.85, -1.1, 0, -0.3], [1.2, -0.7, 0, 0], [1.5, -1.35, 0, -0.45], [5.25, -1.35, 0, -0.45], [5.42, -1.05, 0, -0.3], [5.6, -1.6, 0, -0.2], [5.85, -1.4, 0, 0], [6.3, 0, 0, 0.15], [KILL_TIME, 0, 0, 0.12]],
   body: [[0, 0, 0, 0, 0, 0.05], [0.4, -0.05, 0.5, 0, 0.2, 0.14], [0.58, 0.25, -0.55, 0, 0.8, 0.2], [0.85, 0.2, -0.45, 0.05, 0.8, 0.2], [1.5, 0.22, -0.1, 0.1, 0.9, 0.18], [2.05, 0.08, 0.1, 0, 0.9, 0.16], [2.65, 0.08, 0.1, 0, 0.9, 0.16], [3.1, 0.18, 0, 0.12, 0.9, 0.18], [5.2, 0.24, 0, 0.12, 0.9, 0.18], [5.42, 0, 0.1, 0.1, 0.8, 0.16], [5.6, 0.2, -0.15, 0, 0.9, 0.18], [6.1, 0, 0, 0, 0.2, 0.08], [7.9, 0.02, 0, 0.1, 0, 0.05], [8.3, 0, 0, 0.12, 0, 0.05], [8.9, 0, 0, 0.12, 0, 0.05], [KILL_TIME, 0, 0, 0, 0, 0.05]],
@@ -213,7 +213,7 @@ const POTION = {
   events: [[0.42, 'swing'], [0.58, 'hit'], [0.98, 'slam'], [1.48, 'grab'], ...[3.35, 3.88, 4.4, 4.93].map((t) => [t, 'gulp']), [5.6, 'swing'], ...[5.95, 6.45, 6.95, 7.4].map((t) => [t, 'fizz']), [8.05, 'slam']],
 };
 const KILLS = { claws: CLAWS, fists: FISTS, potion: POTION, ...FILMS }; // 캐릭터의 kill → 전용 킬 모션
-export const killFilm = (look) => KILLS[SKINS[look.skin]?.kill] ?? KILL;
+export const killFilm = (look) => KILLS[styleOf(look).kill] ?? KILL;
 
 // 마피아 역할 모션 (사용자가 영상으로 보여 준 동작): 붙잡은 사람을 찌름 → 머리 위로 들어 왼쪽으로 던짐 → 걸어 나옴 → 옆으로 돌아서며 칼을 화면에 겨눔
 const TURN = 1.15, AIM = 1, GRIP = [[1.7, 4.4, 2.2], [-0.05, 1, 0.05], [0, 0, 1]];
@@ -399,11 +399,14 @@ ROLE_FILMS.killer = {
 // 역할 공개 장면에서 몸 전체의 위치
 export function filmRoot(film, t) { const [z, ry] = at(film.root, t, one); return { z, ry }; }
 
+const NEAR = 2.8, PAINS = new Set(['hit', 'thud', 'bonk', 'clang', 'punch', 'rip', 'snow', 'splat', 'slice']); // 맞는 소리가 나면 아픈 표정
 export class Kill {
   // killer: 죽이는 캐릭터, look·from: 당하는 사람의 캐릭터와 원래 위치, onEvent(이름, 위치)
   // base: 위치의 기준이 되는 물체 (없으면 죽이는 캐릭터)
-  constructor(scene, killer, victimId, look, from, dur, onEvent, film = KILL, base = killer.root) {
-    Object.assign(this, { killer, victimId, onEvent, film, base, t: 0, step: 0, begin: performance.now(), dur });
+  // far: 시체가 떨어지는 거리 (film.fly가 있는 모션만)
+  constructor(scene, killer, victimId, look, from, dur, onEvent, film = KILL, base = killer.root, far = NEAR) {
+    Object.assign(this, { killer, victimId, onEvent, film, base, far, t: 0, step: 0, begin: performance.now(), dur });
+    killer.far = far; this.ouch = 99;
     this.doll = film.path ? new Character(scene, look) : null; // 혼자 하는 모션이면 없음
     this.root = this.doll?.root;
     this.from = from ? { n: V(from).add(new THREE.Vector3(0, 4, 0)), q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), from[3] ?? 0) } : null;
@@ -416,13 +419,14 @@ export class Kill {
     const { film, base: k, doll: d } = this, PATH = film.path, EVENTS = film.events;
     const t = (this.t = Math.max(0, ((performance.now() - this.begin) / this.dur) * film.time));
     this.killer.film = film; this.killer.finish = Math.min(t, film.time);
-    const events = (n) => { while (this.step < EVENTS.length && EVENTS[this.step][0] <= t) { this.onEvent(EVENTS[this.step][1], n); this.step++; } };
+    const events = (n) => { while (this.step < EVENTS.length && EVENTS[this.step][0] <= t) { const [at, what] = EVENTS[this.step]; if (PAINS.has(what)) this.ouch = at; this.onEvent(what, n); this.step++; } };
     if (!d) return events(this.killer.things?.spot ?? k.position);
     let i = 0;
     while (i < PATH.length - 1 && PATH[i + 1].t <= t) i++;
     const a = PATH[i], b = PATH[i + 1] ?? a, m = a === b || t < a.t ? 0 : smooth(Math.min(1, (t - a.t) / (b.t - a.t)));
     const n = a.n.clone().lerp(b.n, m), q = a.q.clone().slerp(b.q, m), limp = a.limp + (b.limp - a.limp) * m, flee = a.flee + (b.flee - a.flee) * m;
     const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), film.turn && t < film.turn.until ? at(film.turn.rows, t, one)[0] : 0).premultiply(k.quaternion);
+    if (film.fly) { const p = Math.min(1, Math.max(0, (t - film.fly[0]) / (film.fly[1] - film.fly[0]))), more = this.far - NEAR; n.z += more * p; n.y += more * p * (1 - p); } // 멀리 날아감
     n.applyQuaternion(turn).add(k.position); q.premultiply(turn);
     if (film.grip) { this.killer.root.updateMatrixWorld(true); n.lerp(this.killer.armL.localToWorld(new THREE.Vector3(0, -2, 0)).add(new THREE.Vector3(0, 0.1, 0.55).applyQuaternion(turn)), at(film.grip, t, one)[0]); }
     if (this.from && t < PATH[0].t) { const s = smooth(t / PATH[0].t); n.lerpVectors(this.from.n, n, s); q.slerpQuaternions(this.from.q, q, s); }
@@ -432,8 +436,9 @@ export class Kill {
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q), foot = k.position.y;
     d.root.position.copy(n).addScaledVector(up, -4); d.settle();
     if (d.lift) { d.root.position.addScaledVector(up, -d.lift); if (up.y > 0.1 && d.root.position.y < foot) d.root.position.addScaledVector(up, Math.min(d.lift, (foot - d.root.position.y) / up.y)); } // 키가 커도 목이 잡힌 자리에 있게. 서 있으면 발이 땅에
-    if (film.tear) this.tear(t);
     events(n);
+    d.t = t; d.mood = t >= (film.die ?? film.time) ? 'dead' : t >= this.ouch && t < this.ouch + 0.5 ? 'pain' : 'scared'; d.express();
+    if (film.tear) this.tear(t);
   }
 
   // 머리와 몸이 조각으로 떨어짐. 조각은 시체가 놓일 자리로 날아가 튕김
@@ -468,7 +473,7 @@ export class Kill {
       if (s < 1) b.m.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), s * Math.PI * 2));
     }
   }
-  get torn() { return !!this.bits?.head; }
+  get torn() { return !this.bits?.head ? null : this.film.tear.body === Infinity ? ['head'] : PARTS; } // 떨어져 나간 조각
 
   // 늘어진 팔다리는 땅 쪽으로 처지고, 도망칠 때는 허우적거림
   limbs(d, q, limp, flee, t) {

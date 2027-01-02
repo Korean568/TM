@@ -8,6 +8,7 @@ import { WebSocketServer } from 'ws';
 import { Room } from './room.js';
 import { memoryBank } from './wallet.js';
 import { ROOM, bare, isPub } from '../shared/net.js';
+import { PIC_MAX } from '../shared/avatar.js';
 
 // 이 컴퓨터에서 켜는 서버. 인터넷 없이 같은 와이파이끼리 하거나 고친 것을 시험할 때 씁니다.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -48,7 +49,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url === '/wallet' && bank) {
       let text = '';
-      for await (const d of req) if ((text += d).length > 4000) break;
+      for await (const d of req) if ((text += d).length > PIC_MAX + 4000) break;
       const [status, body] = req.method === 'POST' ? await bank.answer(text) : [200, { on: true }];
       res.writeHead(status, { 'content-type': 'application/json' });
       return res.end(JSON.stringify(body));

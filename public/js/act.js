@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { ACTS, HACK_RANGE, KILL_TIME, USE_RANGE } from 'shared/acts.js';
 import { terminals, exit, jail, clampHome } from 'shared/map.js';
-import { SKINS } from 'shared/avatar.js';
+import { styleOf } from 'shared/avatar.js';
 import { Character, drop } from './character.js';
 import { Kill, LYING, killFilm, layTorn } from './kill.js';
 import { sweep } from './world.js';
@@ -36,7 +36,7 @@ export class Act {
   reset() {
     this.role = null; this.acts = []; this.keys = {}; this.mates = new Map(); this.me = { ...HP_NONE }; this.meAt = 0;
     this.w = { bodies: [], guns: [], kits: [], hack: terminals.map(() => 0), open: false };
-    this.stat = new Map(); this.deadInfo = null; this.torn = new Set(); this.marked = new Map(); // 조각난 사람, 모션의 흔적이 남은 사람(색이 변함 등) → 그 모션
+    this.stat = new Map(); this.deadInfo = null; this.torn = new Map(); this.marked = new Map(); // 조각난 사람, 모션의 흔적이 남은 사람(색이 변함 등) → 그 모션
     $('#acts').replaceChildren();
     this.syncWorld();
     for (const d of this.decoys) this.removeChar(d); this.decoys = [];
@@ -47,6 +47,7 @@ export class Act {
 
   get state() { return this.getGame()?.state; }
   get mine() { const g = this.getGame(); return g?.state?.players.find((p) => p.id === g.me); }
+  get perk() { const m = this.mine; return (m && styleOf(m.look).perk) || {}; } // You만 좋은 점이 있음
   get weapon() { return this.acts.find((k) => ACTS[k].aim); } // 무기가 없는 군인·군사경찰은 펀치
   get isMafia() { return this.role?.team === 'Mafia'; }
   get out() { const m = this.mine; return !!m && (!m.alive || m.escaped); }
@@ -101,7 +102,7 @@ export class Act {
       const r = at ?? this.autoAim();
       target = r.target; msg.d = r.point.toArray();
       c.ry = Math.atan2(r.point.x - c.pos.x, r.point.z - c.pos.z);
-    } else if (A.aim) target = this.closest(A.range + 1, foe);
+    } else if (A.aim) target = this.closest(A.range * (this.perk.reach ?? 1) + 1, foe);
     else if (a === 'arrest') { target = this.closest(A.range, foe); if (!target) return this.hint('Get closer to the person you want to arrest'); } else if (a === 'heal') {
       target = this.closest(A.range, (x) => this.stat.get(x.id)?.hp);
       if (!target && this.me.hp >= this.me.max) return this.hint('Get closer to someone who is hurt');
@@ -131,7 +132,7 @@ export class Act {
     let target = null, dist = wall;
     const box = new THREE.Box3(), hit = new THREE.Vector3();
     for (const c of this.others()) {
-      const p = c.root.position, w = 1.5 + p.distanceTo(o) * 0.012; // 멀수록 조금 넉넉하게
+      const p = c.root.position, w = (1.5 + p.distanceTo(o) * 0.012) * (this.perk.reach ?? 1); // 멀수록 조금 넉넉하게
       box.min.set(p.x - w, p.y, p.z - w); box.max.set(p.x + w, p.y + 6, p.z + w);
       if (this.ray.ray.intersectBox(box, hit) && hit.distanceTo(o) < dist) { dist = hit.distanceTo(o); target = c; }
     }
@@ -209,6 +210,8 @@ export class Act {
       c.setGlow(!!s.glow && !gone && !isMe); // 내 화면은 눈부시지 않게
       c.block = !!s.blk;
       c.hurt = !!s.hurt && !gone;
+      const won = g.state.winner?.team, team = p.team;
+      c.mood = g.state.phase === 'end' && won && team && !gone ? (team === won ? 'happy' : 'sad') : (s.jail || p.jailed) && !gone ? 'sad' : null;
       c.setStun(!!s.stun && !gone);
       if (c.busy !== (s.ch ?? null)) { c.busy = s.ch ?? null; c.busyT = 0; }
     }
@@ -221,13 +224,15 @@ export class Act {
     };
     sync(this.bodies, this.w.bodies, (o) => { // 쓰러진 사람
       const p = this.state?.players.find((q) => q.id === o.pid), c = new Character(this.scene, p?.look ?? { skin: 0 });
-      c.animate(0.016);
+      c.mood = 'dead'; c.animate(0.016);
       this.kills.forEach((k) => { if (k.victimId === o.pid) this.leave(k); });
       const marked = this.marked.get(o.pid);
-      if (this.torn.has(o.pid)) layTorn(c); marked?.mark(c);
-      for (const k in LYING) c[k].rotation.set(...LYING[k]);
+      marked?.mark(c);
+      const torn = this.torn.get(o.pid) ?? [];
+      for (const k in LYING) if (!torn.includes(k)) c[k].rotation.set(...LYING[k]);
       c.root.rotation.set(0, o.pos[3], 0); c.body.rotation.x = -Math.PI / 2; c.body.position.set(0, 0.55, 2.5 + c.lift);
       c.root.position.set(o.pos[0], o.pos[1], o.pos[2]);
+      if (torn.length) layTorn(c, torn);
       if (!marked?.pool) return c; // 물약이나 녹은 얼음만 바닥에 번짐
       const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 20), new THREE.MeshLambertMaterial({ color: marked.pool, transparent: true, opacity: 0.85 }));
       pool.rotation.x = -Math.PI / 2; pool.position.y = 0.12; pool.scale.setScalar(0.01); c.root.add(pool); c.pool = pool;
@@ -252,7 +257,7 @@ export class Act {
       this.bits.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * spread, up * (0.3 + Math.random()), (Math.random() - 0.5) * spread), t: 0, life: life * (0.7 + Math.random() * 0.6), g: 20 });
     }
   }
-  leave(k) { if (k.torn) this.torn.add(k.victimId); if (k.film.mark) this.marked.set(k.victimId, k.film); } // 시체에 남는 흔적
+  leave(k) { if (k.torn) this.torn.set(k.victimId, k.torn); if (k.film.mark) this.marked.set(k.victimId, k.film); } // 시체에 남는 흔적
   splash(p, ry) { this.burst({ x: p.x + Math.sin(ry) * 3.2, y: p.y, z: p.z + Math.cos(ry) * 3.2 }, '#4be37a', 12, { y: 3.4, up: 5, spread: 7, size: 0.32, life: 0.5 }); } // 비커의 약이 튐
   poof(pos) { this.burst(pos, '#dfe5f2', 16, { up: 4, spread: 12, size: 1.1, life: 0.55 }); sound.poof(); }
   line(a, b) {
@@ -267,7 +272,7 @@ export class Act {
     const me = m.id === g.me, pos = me ? this.controls.pos : c.root.position, far = near2(this.controls.pos, pos), vol = Math.max(0, 1 - far / 75);
     const say = (f) => { if (vol > 0.03) sound.at(vol, f); };
     switch (m.k) {
-      case 'swing': c.act(m.a); if (m.a === 'knife' && c.hold === 'beaker') setTimeout(() => this.splash(pos, c.root.rotation.y), 170); say(m.a === 'punch' || (m.a === 'knife' && c.fists) ? sound.punch : sound.swing); break;
+      case 'swing': c.act(m.a); if (m.a === 'knife' && c.hold === 'beaker') setTimeout(() => this.splash(pos, c.root.rotation.y), 170); say(m.a === 'punch' || (c.style.fistsOnly && ACTS[m.a]?.aim) || (m.a === 'knife' && c.fists) ? sound.punch : sound.swing); break;
       case 'shot': {
         c.setHold('gun'); c.act('gun'); say(sound.shot);
         const from = new THREE.Vector3(pos.x, pos.y + 4.1, pos.z);
@@ -277,7 +282,7 @@ export class Act {
       case 'hit': c.flinch(); this.burst(pos, HIT, 8); say(sound.hit); break;
       case 'blocked': this.burst(pos, '#ffe066', 14, { spread: 14 }); say(sound.block); break;
       case 'healed': this.burst(pos, '#51cf66', 12, { up: 10, spread: 5 }); say(sound.heal); break;
-      case 'dash': c.act('dash'); say(sound.dash); if (SKINS[c.look.skin].cry) say(sound.cry); if (c.hold === 'bone') setTimeout(() => { const p = c.root.position, ry = c.root.rotation.y; this.burst({ x: p.x + Math.sin(ry) * 3, y: p.y, z: p.z + Math.cos(ry) * 3 }, '#ece8da', 8, { y: 0.4, up: 5, spread: 9, size: 0.3, life: 0.4 }); say(sound.knock); }, 300); break; // 뼈로 내려침
+      case 'dash': c.act('dash'); say(sound.dash); if (c.style.cry) say(sound.cry); if (c.hold === 'bone') setTimeout(() => { const p = c.root.position, ry = c.root.rotation.y; this.burst({ x: p.x + Math.sin(ry) * 3, y: p.y, z: p.z + Math.cos(ry) * 3 }, '#ece8da', 8, { y: 0.4, up: 5, spread: 9, size: 0.3, life: 0.4 }); say(sound.knock); }, 300); break; // 뼈로 내려침
       case 'block': say(sound.click); break;
       case 'throw': c.act('throw'); say(sound.swing); break;
       case 'drink': c.act(m.a); say(sound.drink); break;
@@ -293,7 +298,7 @@ export class Act {
         this.kills.push(new Kill(this.scene, c, m.to, v?.look ?? { skin: 0 }, from, m.dur, (what, at) => {
           const d = Math.max(0, 1 - near2(this.controls.pos, at) / 75), say = (f) => { if (d > 0.03) sound.at(d, f); };
           killFx(what, at, c, (...a) => this.burst(...a), say);
-        }, film));
+        }, film, c.root, m.far));
         if (v) v.hidden = true;
         break;
       }
@@ -318,7 +323,8 @@ export class Act {
     if (!s || !mine) return;
     const jailed = me.jailed && (s.phase === 'day' || s.phase === 'night'), home = s.locked && !this.out && !jailed;
     c.fly = this.out; c.busy = !!me.chan;
-    c.boost = this.out || !s.act ? 1 : (this.left(me.fast) ? 1.35 : 1) * (this.left(me.slow) ? 0.5 : 1);
+    const perk = this.perk; c.breath = perk.stamina ?? 1;
+    c.boost = (this.out ? 1 : perk.speed ?? 1) * (this.out || !s.act ? 1 : (this.left(me.fast) ? 1.35 : 1) * (this.left(me.slow) ? 0.5 : 1));
     c.cola = this.left(me.cola) > 0;
     if (c.cola) c.stamina = Math.min(100, c.stamina + dt * 40);
     c.cage = this.out ? null : jailed ? (x, z) => [Math.min(jail.x + 3.9, Math.max(jail.x - 3.9, x)), Math.min(jail.z + 3.9, Math.max(jail.z - 3.9, z))] : home ? (x, z) => clampHome(mine.seat, x, z) : null;

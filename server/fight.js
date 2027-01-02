@@ -2,11 +2,14 @@
 import { BONUS, CALL_GLOW, HACK, HACK_CUT, KILL_REST, REGEN, REVIVE, ROLES, STUN, PHASES, isMafia } from './rules.js';
 import { ACTS, HACK_RANGE, KILL_TIME, USE_RANGE } from '../shared/acts.js';
 import { HALF, houses, terminals, exit, jailSpot } from '../shared/map.js';
+import { styleOf } from '../shared/avatar.js';
 import { floorAt, sees } from './nav.js';
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 const chest = (p) => [p.pos[0], p.pos[1] + 3, p.pos[2]];
 
+const NEAR = 2.8; // 킬 모션이 끝났을 때 시체까지의 거리
+const perk = (p, k) => styleOf(p.look).perk?.[k] ?? 1; // You만 좋은 점이 있음 (avatar.js)
 const SHOW = 500; // 능력을 쓰는 동안만 손에 보임 (ms)
 
 export class Fight {
@@ -70,7 +73,7 @@ export class Fight {
     if (A.aim) { // 가까이서 휘두르기
       this.cooldown(p, a);
       this.fx('swing', p, { a });
-      if (q && q !== p && this.active(q) && !q.jailed && dist(p.pos, q.pos) < A.range + 2.5 && Math.abs(p.pos[1] - q.pos[1]) < 6 && sees(chest(p), chest(q))) this.hurt(q, A.dmg, p, a);
+      if (q && q !== p && this.active(q) && !q.jailed && dist(p.pos, q.pos) < A.range * perk(p, 'reach') + 2.5 && Math.abs(p.pos[1] - q.pos[1]) < 6 && sees(chest(p), chest(q))) this.hurt(q, A.dmg, p, a);
       return true;
     }
     if (A.chan) { // 붙어 있어야 하는 능력
@@ -84,7 +87,7 @@ export class Fight {
     this.cooldown(p, a);
     switch (a) {
       case 'dash': this.draw(p, 'knife'); p.until.inv = 0; p.until.dash = now + ACTS.dash.dur * 1000 + 150; p.dashHit = new Set(); this.fx('dash', p); break;
-      case 'clone': p.until.inv = now + this.ms(A.dur); p.hold = null; this.fx('clone', p, { pos: p.pos.slice(0, 4), dur: this.ms(A.dur) }); break;
+      case 'clone': { const dur = this.ms(A.dur * perk(p, 'clone')); p.until.inv = now + dur; p.hold = null; this.fx('clone', p, { pos: p.pos.slice(0, 4), dur }); break; }
       case 'call': p.until.glow = now + this.ms(CALL_GLOW); this.room.castTo((v) => !this.mafia(v), { t: 'fx', k: 'call', id: p.id }); break;
       case 'kit': {
         const x = p.pos[0] + Math.sin(p.pos[3]) * 7, z = p.pos[2] + Math.cos(p.pos[3]) * 7, lim = HALF - 2;
@@ -134,7 +137,7 @@ export class Fight {
       const g = this.guns.find((x) => x.id === m.id);
       if (!g || p.role !== 'citizen' || dist(p.pos, g.pos) > USE_RANGE) return;
       this.guns = this.guns.filter((x) => x !== g);
-      this.worldDirty = this.dirty = true;
+      this.worldDirty = this.dirty = this.room.dirty = true;
       p.role = 'hero'; p.cd.gun = Date.now() + this.ms(1); p.meDirty = true;
       this.room.sendRole(p, true); // 싸우는 중이라 카드는 띄우지 않음
       this.room.send(p, { t: 'announce', title: 'You are the Hero', sub: 'Stop the Mafia team with the gun' });
@@ -199,12 +202,20 @@ export class Fight {
     const chestBy = chest(by), clear = (ry) => sees(chestBy, [by.pos[0] + Math.sin(ry) * 7, chestBy[1], by.pos[2] + Math.cos(ry) * 7]);
     const to = Math.atan2(p.pos[0] - by.pos[0], p.pos[2] - by.pos[2]);
     const ry = [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.9, -1.9, 2.5, -2.5, Math.PI].map((d) => to + d).find(clear) ?? to; // 앞이 트인 쪽으로 돌아섬
-    by.pos = [by.pos[0], by.pos[1] > 0.6 ? by.pos[1] : floorAt(by.pos[0], by.pos[2]), by.pos[2], ry, 0, 0, 0];
+    const up = by.pos[1] > 0.6, most = up ? NEAR : styleOf(by.look).far ?? NEAR;
+    by.pos = [by.pos[0], up ? by.pos[1] : floorAt(by.pos[0], by.pos[2]), by.pos[2], ry, 0, 0, 0];
+    by.far = NEAR; // 멀리 날리는 모션은 막히지 않은 곳까지만
+    for (let d = most; d > NEAR; d -= 1) if (this.roomy(by, d)) { by.far = d; break; }
     by.moved = by.meDirty = true; by.chan = null; by.hold = 'knife';
     Object.assign(by.until, { kill: now + this.ms(KILL_TIME), hide: now + this.ms(KILL_TIME), dash: 0, inv: 0 });
-    this.fx('kill', by, { to: p.id, pos: by.pos.slice(0, 4), dur: this.ms(KILL_TIME) });
+    this.fx('kill', by, { to: p.id, pos: by.pos.slice(0, 4), dur: this.ms(KILL_TIME), far: by.far });
   }
-  landing(by) { const [x, y, z, ry] = by.pos, lim = HALF - 1.5, c = (v) => Math.min(lim, Math.max(-lim, v)); return [c(x + Math.sin(ry) * 2.8), y, c(z + Math.cos(ry) * 2.8), ry + Math.PI / 2]; }
+  // 시체가 d만큼 앞에 떨어져도 되는지: 사이에 벽이 없고, 그 자리에 물건이 없음
+  roomy(by, d) {
+    const [x, y, z, ry] = by.pos, s = Math.sin(ry), c = Math.cos(ry), spot = (f, r, h) => [x + s * f + c * r, y + h, z + c * f - s * r], lim = HALF - 3;
+    return [-3, 0, 3].every((r) => { const a = spot(d, r, 3); return Math.abs(a[0]) < lim && Math.abs(a[2]) < lim && sees(chest(by), a) && sees(a, spot(d, r, 0.7)); });
+  }
+  landing(by) { const [x, y, z, ry] = by.pos, far = by.far ?? NEAR, lim = HALF - 1.5, c = (v) => Math.min(lim, Math.max(-lim, v)); return [c(x + Math.sin(ry) * far), y, c(z + Math.cos(ry) * far), ry + Math.PI / 2]; }
   // 죽인 사람이 죽거나 잡히면 모션이 바로 끝남
   stopKill(p) {
     if (!this.on(p, 'kill')) return;
@@ -297,7 +308,7 @@ export class Fight {
       p.lived += dt * room.speed;
       if (p.dashHit) {
         if (!this.on(p, 'dash')) p.dashHit = null;
-        else for (const q of list) if (q !== p && !p.dashHit.has(q.id) && !this.mafia(q) && this.active(q) && dist(p.pos, q.pos) < 5 && Math.abs(p.pos[1] - q.pos[1]) < 5 && sees(chest(p), chest(q))) { p.dashHit.add(q.id); this.hurt(q, ACTS.dash.dmg, p, 'dash'); }
+        else for (const q of list) if (q !== p && !p.dashHit.has(q.id) && !this.mafia(q) && this.active(q) && dist(p.pos, q.pos) < 5 * perk(p, 'reach') && Math.abs(p.pos[1] - q.pos[1]) < 5 && sees(chest(p), chest(q))) { p.dashHit.add(q.id); this.hurt(q, ACTS.dash.dmg, p, 'dash'); }
       }
       if (p.chan) this.runChannel(p, dt, now);
       if (this.open && !this.mafia(p) && Math.abs(p.pos[0] - exit.x) < exit.w && Math.abs(p.pos[2] - exit.z) < exit.d) this.escape(p);

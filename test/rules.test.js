@@ -3,7 +3,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Room } from '../server/room.js';
 import { Bank, Purse } from '../server/wallet.js';
-import { SKINS, onSale, randomLook } from '../shared/avatar.js';
+import { SKINS, cleanLook, onSale, picKey, randomLook } from '../shared/avatar.js';
 import { HACK, HACK_CUT, ROLES, STUN, onPhaseEnd } from '../server/rules.js';
 import { KILL_TIME } from '../shared/acts.js';
 import { ACTS } from '../shared/acts.js';
@@ -300,7 +300,7 @@ test('역할마다 능력이 있고, 봇은 모든 집에서 기계와 탈출구
   houses.forEach((h, i) => { const [x, z] = clampHome(i, 0, 0); assert.ok(Math.abs(x - h.x) < 7 && Math.abs(z - h.z) < 7); });
 });
 
-const RARE = ['Cruel', 'Kid', 'Scientist', 'Ninja', 'Tall', 'Skeleton']; // 운영자가 무료로 입는 캐릭터
+const RARE = ['Cruel', 'Kid', 'Scientist', 'Ninja', 'Tall', 'Skeleton', 'MP', 'Gamester', 'You']; // 운영자가 무료로 입는 캐릭터
 test('지갑: Cruel은 운영자만 무료, 겨울 캐릭터는 겨울에만 팔고, 없앤 캐릭터 값은 돌려준다', async () => {
   const stores = new Map(), purse = (id) => { if (!stores.has(id)) stores.set(id, new Map()); const m = stores.get(id); return new Purse({ get: (k) => structuredClone(m.get(k)), put: (k, v) => { m.set(k, structuredClone(v)); } }); };
   const bank = new Bank(purse, '', 'Boss, other');
@@ -347,4 +347,90 @@ test('안 산 Cruel은 지갑이 없는 서버에서도 입을 수 없다', () =
   r.setPhase('lobby');
   assert.equal(r.add({ name: 'x', look: { skin: SKINS.findIndex((s) => s.rare) }, ws: { readyState: 1, send() {}, close() {} } }).look.skin, 0);
   assert.equal(r.add({ name: 'y', look: { skin: 2 }, ws: { readyState: 1, send() {}, close() {} } }).look.skin, 2);
+});
+
+// ── 새 캐릭터와 스킨 ─────────────────────────────────────
+const indexOf = (name) => SKINS.findIndex((s) => s.name === name), socket = () => ({ readyState: 1, log: [], send(t) { this.log.push(JSON.parse(t)); }, close() {} });
+const PIC = `data:image/jpeg;base64,/9j/${'A'.repeat(400)}`;
+function bankWith(people, gifts = '') {
+  const stores = new Map(Object.entries(people).map(([id, w]) => [id, new Map([['w', { money: 0, skins: [], pass: 'x', ...w }]])]));
+  return new Bank((id) => { const m = stores.get(id); return new Purse({ get: (k) => structuredClone(m.get(k)), put: (k, v) => { m.set(k, structuredClone(v)); } }); }, '', 'boss', gifts);
+}
+
+test('새 캐릭터: 받은 사람과 운영자만 입는 것과 살 수 있는 것', async () => {
+  const bank = bankWith({ boss: {}, guard: {}, prof: {}, rich: { money: 2000 } }, 'prof:Scientist,guard:MP');
+  assert.deepEqual((await bank.check('guard.x')).skins, ['MP']);
+  assert.deepEqual((await bank.check('prof.x')).skins, ['Scientist']);
+  assert.equal((await bank.buy('rich.x', 'MP')).ok, false);
+  assert.deepEqual(await bank.buy('rich.x', 'Gamester'), { money: 1900, skins: ['Gamester'], ok: true });
+  assert.equal((await bank.buy('rich.x', 'You')).money, 900);
+  assert.equal((await bank.buy('rich.x', 'ROK Batter')).money, 600);
+});
+
+test('스킨 c00lkidd: Kid가 있어야 100코인에 사고, 산 사람만 입는다', async () => {
+  const bank = bankWith({ boss: { money: 150 }, friend: { money: 100 }, rich: { money: 500 } }, 'friend:Kid'), kid = indexOf('Kid'), item = 'Kid/c00lkidd';
+  assert.deepEqual(await bank.buy('rich.x', item), { money: 500, skins: [], ok: false });
+  assert.deepEqual(await bank.buy('friend.x', item), { money: 0, skins: [item, 'Kid'], ok: true });
+  assert.equal((await bank.buy('boss.x', item)).money, 50);
+  assert.equal((await bank.buy('boss.x', item)).money, 50, '두 번 빠지지 않는다');
+  const { r } = setup(['mafia', 'citizen']);
+  r.setPhase('lobby'); r.bank = bankWith({ has: { skins: [item] }, not: {} }, 'has:Kid,not:Kid');
+  const wear = async (id, look) => { const p = r.add({ name: id, look, ws: socket() }); await r.openWallet(p, `${id}.x`, cleanLook(look)); return p.look; };
+  assert.deepEqual(await wear('has', { skin: kid, fit: 1 }), { skin: kid, fit: 1 });
+  assert.deepEqual(await wear('not', { skin: kid, fit: 1 }), { skin: kid }, '스킨이 없으면 원래 옷');
+  for (let i = 0; i < 300; i++) { const l = randomLook(); assert.ok(l.fit === undefined && !SKINS[l.skin].rare, '봇은 c00lkidd가 될 수 없다'); }
+  assert.deepEqual(r.add({ bot: true, name: 'b', look: { skin: 0, fit: 1 } }).look, { skin: 0 });
+  assert.deepEqual(cleanLook({ skin: kid, fit: 9 }), { skin: kid });
+  assert.deepEqual(cleanLook({ skin: 0, fit: 1 }), { skin: 0 });
+});
+
+test('You: 가진 사람만 사진을 올리고, 사진은 방의 모두에게, 역할 옷은 게임 중에만 보인다', async () => {
+  const you = indexOf('You'), bank = bankWith({ me: { skins: ['You'] }, no: {} });
+  assert.deepEqual(await bank.setPic('no.x', PIC), { ok: false });
+  assert.equal(await bank.setPic('me.y', PIC), null);
+  for (const bad of ['http://x/a.png', 'data:image/svg+xml;base64,/9j/AA', `${PIC}"><b>`, `data:image/jpeg;base64,/9j/${'A'.repeat(70000)}`]) assert.deepEqual(await bank.setPic('me.x', bad), { ok: false });
+  assert.deepEqual(await bank.setPic('me.x', PIC), { ok: true });
+  assert.equal((await bank.answer(JSON.stringify({ ticket: 'me.x' })))[1].pic, PIC);
+  const { r } = setup(['mafia', 'sheriff', 'citizen']);
+  r.setPhase('lobby'); r.bank = bank;
+  const old = r.list()[0]; old.bot = false; old.ws = socket();
+  const ws = socket(), p = r.add({ name: 'me', look: { skin: you, role: 'mafia', pic: 'x' }, ws });
+  assert.deepEqual(p.look, { skin: 0 });
+  await r.openWallet(p, 'me.x', cleanLook({ skin: you, role: 'mafia', pic: 'x' }));
+  assert.deepEqual(p.look, { skin: you, pic: picKey(PIC) });
+  assert.equal(old.ws.log.find((m) => m.t === 'pic').data, PIC);
+  const late = socket(); r.add({ name: 'late', look: { skin: 0 }, ws: late });
+  assert.ok(late.log.some((m) => m.t === 'pic'), '늦게 온 사람도 사진을 받는다');
+  p.role = 'mafia'; assert.equal(r.shown(p).role, undefined, '대기실');
+  r.phase = 'day';
+  for (const [role, out] of [['mafia', 'mafia'], ['killer', 'mafia'], ['sheriff', 'sheriff'], ['citizen', undefined]]) { p.role = role; assert.equal(r.shown(p).role, out); }
+  p.look = { skin: 0 }; p.role = 'mafia'; assert.equal(r.shown(p).role, undefined, '다른 캐릭터는 옷이 바뀌지 않는다');
+});
+
+test('You의 좋은 점: 칼이 더 멀리 닿고, 분신 뒤에 더 오래 투명하다', () => {
+  for (const [name, hit, sec] of [['Psycop', 200, 6], ['You', 150, 9]]) {
+    const { r, p: all } = setup(['mafia', 'citizen']);
+    r.phase = 'day'; const [m, c] = all;
+    m.look = { skin: Math.max(0, indexOf(name)) }; m.hp = m.maxHp; c.hp = c.maxHp = 200;
+    m.pos = [0, 0, 10, 0, 0, 0, 0]; c.pos = [0, 0, 20, 0, 0, 0, 0]; // 10만큼 떨어짐: 보통은 9까지
+    r.fight.act(m, { a: 'knife', to: c.id, ry: 0 });
+    assert.equal(c.hp, hit, name);
+    r.fight.act(m, { a: 'clone' });
+    const left = m.until.inv - Date.now();
+    assert.ok(Math.abs(left - r.fight.ms(sec)) < 60, `${name} ${left}`);
+  }
+});
+
+test('홈런: 시체는 벽에 막히지 않는 만큼만 날아간다', () => {
+  for (const [name, z, ry] of [['ROK Batter', 0, 0], ['ROK Batter', 82, 0], ['Kid', 0, 0]]) for (let i = 0; i < 6; i++) {
+    const { r, p: all } = setup(['mafia', 'citizen', 'citizen']);
+    r.phase = 'day'; const [m, c] = all;
+    m.look = { skin: indexOf(name) }; m.pos = [-50 + i * 20, 0, z, ry, 0, 0, 0]; c.pos = [-50 + i * 20, 0, z + 3, 0, 0, 0, 0]; c.hp = 1;
+    r.fight.hurt(c, 50, m, 'knife');
+    const b = r.fight.bodies[0], d = Math.hypot(b.pos[0] - m.pos[0], b.pos[2] - m.pos[2]);
+    assert.ok(m.far >= 2.8 && m.far <= 18 && d < m.far + 0.1, `${d}`);
+    if (name === 'Kid') assert.equal(m.far, 2.8);
+    assert.ok(Math.abs(b.pos[0]) < 87 && Math.abs(b.pos[2]) < 87);
+    if (m.far > 3) assert.ok(sees([m.pos[0], m.pos[1] + 3, m.pos[2]], [b.pos[0], 3, b.pos[2]]));
+  }
 });

@@ -6,6 +6,8 @@ import { TILE, textures, litWindows, softDot, cloudPuff } from './textures.js';
 const SKY = {
   day: { top: '#6f93ad', low: '#dcd6c8', sun: '#ffe9c4', sunI: 2.7, hemi: 1.45, hemiSky: '#dbe4ea', hemiLow: '#8a7d68', near: 80, far: 330, glow: 0.25, stars: 0 },
   dusk: { top: '#2f3350', low: '#d98a55', sun: '#ffa564', sunI: 2.2, hemi: 1.1, hemiSky: '#b9aecb', hemiLow: '#6e5a4c', near: 60, far: 300, glow: 0.9, stars: 0.25 },
+  // c00lkidd가 방에 있을 때: 낮에도 하늘이 껌껌함. 땅은 사람이 보일 만큼만 밝게
+  dark: { top: '#000000', low: '#050407', sun: '#c9cdea', sunI: 1.3, hemi: 1.15, hemiSky: '#98a0c0', hemiLow: '#4a4650', near: 45, far: 230, glow: 1, stars: 0 },
   night: { top: '#060810', low: '#1e2636', sun: '#a9bce0', sunI: 0.8, hemi: 0.5, hemiSky: '#7487b0', hemiLow: '#2b2a30', near: 35, far: 210, glow: 1, stars: 1 },
 };
 
@@ -157,12 +159,19 @@ export class World {
 
     // 하늘
     scene.fog = new THREE.Fog('#ffffff', 50, 300);
+    this.picture = null; this.pictures = new Map();
     this.skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() } },
+      uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, pic: { value: null }, on: { value: 0 } },
       vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform vec3 top; uniform vec3 low; varying vec3 p;
-        void main(){ float h = normalize(p).y; gl_FragColor = vec4(mix(low, top, smoothstep(0.02, 0.55, h)), 1.);
+      fragmentShader: `uniform vec3 top; uniform vec3 low; uniform sampler2D pic; uniform float on; varying vec3 p;
+        void main(){ vec3 d = normalize(p); float h = d.y; gl_FragColor = vec4(mix(low, top, smoothstep(0.02, 0.55, h)), 1.);
+        if (on > 0.) { // 그림 하늘: 둘레에 열두 장, 그 위에 여덟 장, 머리 위에 한 장
+          float a = asin(clamp(h, -1., 1.)), row = a > 0.64 ? 1. : 0.;
+          vec2 uv = a > 1.16 ? d.xz / 0.72 + 0.5 : vec2(fract(atan(d.x, -d.z) / 6.28318 * (row > 0. ? 8. : 12.) + 0.5), (a - (row > 0. ? 0.64 : 0.12)) / 0.52);
+          vec4 t = texture2D(pic, clamp(uv, 0., 1.));
+          if (uv.y > 0. && uv.y < 1. && uv.x > 0. && uv.x < 1.) gl_FragColor.rgb = mix(gl_FragColor.rgb, t.rgb * 0.8, t.a * on);
+        }
         #include <colorspace_fragment>
         }`,
     });
@@ -316,10 +325,19 @@ export class World {
     this.gate.visible = !open; this.beacon.visible = open;
   }
 
+  // 하늘을 그림으로 바꿈 (public/img의 파일 이름). null이면 원래 하늘
+  setPicture(name) {
+    if (this.picture === name) return;
+    this.picture = name;
+    this.setSky(this.mode, true);
+    if (!name || this.pictures.has(name)) return;
+    new THREE.TextureLoader().load(new URL(`../img/${name}`, import.meta.url).href, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; this.pictures.set(name, t); });
+  }
+
   setSky(mode, instant = false) {
     if (mode === this.mode && !instant) return;
     this.mode = mode;
-    const s = SKY[mode];
+    const s = SKY[this.picture ? 'dark' : mode];
     this.goal = { ...s, top: new THREE.Color(s.top), low: new THREE.Color(s.low), sun: new THREE.Color(s.sun), hemiSky: new THREE.Color(s.hemiSky), hemiLow: new THREE.Color(s.hemiLow) };
     if (!this.cur) this.cur = Object.fromEntries(Object.entries(this.goal).map(([k, v]) => [k, v.isColor ? v.clone() : v]));
   }
@@ -333,12 +351,16 @@ export class World {
     }
     this.skyMat.uniforms.top.value.copy(c.top);
     this.skyMat.uniforms.low.value.copy(c.low);
+    const U = this.skyMat.uniforms, want = this.picture && this.pictures.get(this.picture);
+    U.on.value = Math.min(1, Math.max(0, U.on.value + (want && U.pic.value === want ? dt : -dt) * 1.4)); // 서서히 바뀜
+    if (want && !U.on.value) U.pic.value = want;
+    this.clouds.visible = U.on.value < 0.5; this.orb.visible = U.on.value < 0.5;
     this.scene.fog.color.copy(c.low);
     this.scene.fog.near = c.near; this.scene.fog.far = c.far;
     this.hemi.color.copy(c.hemiSky); this.hemi.groundColor.copy(c.hemiLow); this.hemi.intensity = c.hemi;
     this.sun.color.copy(c.sun); this.sun.intensity = c.sunI;
     this.stars.material.opacity = c.stars;
-    this.stars.visible = c.stars > 0.02;
+    this.stars.visible = c.stars > 0.02 && U.on.value < 0.5;
     this.orb.material.color.copy(c.sun).lerp(new THREE.Color('#ffffff'), 0.5);
     this.cloudMat.opacity = 0.8 - c.stars * 0.45;
     this.cityMat.opacity = Math.max(0, c.glow - 0.4) * 0.75;

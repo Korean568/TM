@@ -9,6 +9,9 @@ const twist = (c, v) => { c.waist.rotateY(v); c.head.rotateY(-v); };
 export const HOLDS = {
   knife: (c, k, t) => mix(c.armR, -0.75 + Math.sin(t * 2) * 0.05, 0, -0.12, k),
   fists: (c, k, t) => mix(c.armR, -0.95 + Math.sin(t * 2) * 0.05, 0, 0.05, k), // 오른 주먹만 듦
+  fistsL: (c, k, t) => mix(c.armL, -0.95 + Math.sin(t * 2) * 0.05, 0, -0.05, k), // 왼 주먹만 듦
+  katana: (c, k, t) => mix(c.armR, -0.75 + Math.sin(t * 2) * 0.05, 0, -0.12, k),
+  metalbat: (c, k, t) => mix(c.armR, -0.75 + Math.sin(t * 2) * 0.05, 0, -0.12, k),
   beaker: (c, k, t) => mix(c.armR, -1.05 + Math.sin(t * 2) * 0.05, 0, -0.05, k), // 쏟지 않게 듦
   bone: (c, k, t) => mix(c.armR, -0.75 + Math.sin(t * 2) * 0.05, 0, -0.12, k),
   baton: (c, k, t) => mix(c.armR, -0.85 + Math.sin(t * 2) * 0.05, 0, -0.12, k),
@@ -35,6 +38,10 @@ export const ACTIONS = {
   jab: { time: 0.45, pose: (c, t) => { // 오른 주먹 하나만 뒤로 젖혔다가 크게 휘두름. 칼을 휘두르는 시간과 같음
     const pull = ease(0, 0.12, t), hit = ease(0.12, 0.22, t), back = ease(0.31, 0.45, t), a = -0.95 + 1.85 * pull - 2.55 * hit, z = 0.05 - 0.6 * pull + 1.05 * hit;
     mix(c.armR, a + (-0.95 - a) * back, 0, z + (0.05 - z) * back); twist(c, (-0.55 * pull + 1.2 * hit) * (1 - back));
+  } },
+  jabL: { time: 0.45, pose: (c, t) => { // 왼 주먹으로 같은 동작
+    const pull = ease(0, 0.12, t), hit = ease(0.12, 0.22, t), back = ease(0.31, 0.45, t), a = -0.95 + 1.85 * pull - 2.55 * hit, z = -0.05 + 0.6 * pull - 1.05 * hit;
+    mix(c.armL, a + (-0.95 - a) * back, 0, z + (-0.05 - z) * back); twist(c, (0.55 * pull - 1.2 * hit) * (1 - back));
   } },
   gun: { time: 0.35, pose: (c, t) => { const r = Math.exp(-t * 11); mix(c.armR, -1.5 - r * 0.7, 0, 0.12); mix(c.armL, -1.4 - r * 0.6, 0, -0.62); c.waist.rotateX(-r * 0.12); } },
   dash: { time: 0.45, pose: (c, t) => { const k = 1 - ease(0.35, 0.45, t); mix(c.armR, -1.57, 0, 0.05, k); mix(c.armL, 1, 0, 0.2, k); c.waist.rotateX(0.45 * k); c.head.rotateX(-0.4 * k); } },

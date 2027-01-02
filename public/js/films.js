@@ -1,22 +1,15 @@
 // 캐릭터별 킬 모션: Gentleman(지팡이), Hoodie(스프레이와 야구 방망이), Chef(프라이팬), Farmer(쇠스랑), Winter(눈과 얼음), Ninja(목 조르기), Tall(심장과 춤), Skeleton(해골)
 // 모두 KILL_TIME 길이이고 fallen 자리에서 끝남. 보는 법은 film.js와 kill.js에 적혀 있음
 import * as THREE from 'three';
-import { KILL_TIME as END } from 'shared/acts.js';
+import { AWAY, B, END, KNEES, STAND, basic, film, jolt, kneelDown, lit, mesh } from './filmkit.js';
 import { at, clamp, during, fallen, key, pose, ramp, stage, tint } from './film.js';
 import { makeProp } from './props.js';
-
-const basic = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 }), lit = (color, opacity = 1) => new THREE.MeshLambertMaterial({ color, transparent: opacity < 1, opacity });
-const mesh = (geo, mat, parent) => { const m = new THREE.Mesh(geo, mat); parent.add(m); return m; };
-// 몸 한 줄: 숙이기, 비틀기, 고개, 내딛기, 다리 벌리기 + 고개 돌리기, 무릎, 고개 기울이기, 왼발 들기
-const B = (t, bend = 0, twist = 0, head = 0, step = 0, legs = 0.05, look = 0, kneel = 0, tip = 0, foot = 0) => [t, bend, twist, head, step, legs, look, kneel, tip, foot];
-const STAND = [[0, 4, 3.4], [0, 1, 0], [0, 0, -1]], KNEES = [[0, 3, 3.6], [0, 1, 0.05], [0, 0, -1]];
-const jolt = (t, hits, len = 0.35) => hits.reduce((k, s) => Math.max(k, t > s ? clamp(1 - (t - s) / len) : 0), 0); // 맞은 순간 1, 점점 0
-const kneelDown = (d, k) => { pose(d.legR, 1.3, 0, -0.1, k); pose(d.legL, 1.22, 0, 0.12, k); };
-const film = (f) => ({ time: END, bare: true, ...f }); // bare: 칼을 들지 않음. 드는 물건은 things에서 정함
+import { FILMS2 } from './films2.js';
 
 // ── Gentleman: 모자를 들어 인사 → 지팡이로 다리를 걸어 넘어뜨림 → 발로 밟음 → 지팡이에서 칼을 뽑아 찌름 → 다시 넣고 인사
 const TIP = [-2.6, 0, -0.55], DOWN = [-1, 0, 0.45];
 const CANE = film({
+  die: 5.5, mood: [[0, 'happy'], [1.3, 'angry'], [7.2, 'happy']],
   things(c, t) {
     const S = stage(c, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.2, 8), lit('#2a1a12')); m.rotation.x = Math.PI / 2; m.position.set(0, -1.85, 0.7); return { sheath: m }; });
     if (S.sheath.parent !== c.armL) { c.armL.add(S.sheath); S.loose[1] = S.sheath; }
@@ -42,6 +35,7 @@ const PAINT = '#c04dff';
 const paint = (d) => { if (d.paint) return; d.paint = mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.56, 16, 1, true, -1, 2), lit(PAINT), d.head); d.paint.position.y = 0.72; };
 const HIT = [3.5, 4.45], HOMERUN = 6.9;
 const BAT = film({
+  die: HOMERUN, mood: [[0, 'happy'], [2.3, 'angry'], [4.9, 'focus'], [6.4, 'angry'], [7.4, 'happy']],
   mark: paint,
   things(c, t) {
     const S = stage(c, (g) => { const fog = mesh(new THREE.CylinderGeometry(0.62, 0.05, 1, 12), basic(PAINT, 0.4), g); return { fog }; });
@@ -71,6 +65,7 @@ const BAT = film({
 // ── Chef: 달걀을 부쳐서 뒤집음 → 얼굴에 던짐 → 프라이팬으로 왼쪽, 오른쪽, 머리 위 → 납작해졌다가 쓰러짐 → 소금을 뿌림
 const BONKS = [2.65, 3.3], SMASH = 5.1;
 const PAN = film({
+  die: SMASH, mood: [[0, 'focus'], [1.9, 'angry'], [7, 'happy']],
   things(c, t) {
     const S = stage(c, (g) => {
       const egg = new THREE.Group(), w = mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.06, 14), lit('#ffffff'), egg), y = mesh(new THREE.SphereGeometry(0.2, 10, 8), lit('#ffb703'), egg); w.scale.z = 0.85; y.position.y = 0.05; y.scale.y = 0.6; g.add(egg);
@@ -107,6 +102,7 @@ const PAN = film({
 // ── Farmer: 쇠스랑으로 떠서 머리 위로 들어 올림 → 한 바퀴 돎 → 바닥에 내리꽂음 → 건초를 덮음 → 이마를 닦음
 const HELD = [[-2, 7.9, 0.9], [-1, 0, 0], [0, -1, 0]];
 const FORK = film({
+  die: 6.1,
   turn: { until: 4.7, rows: [[0, 0], [2.7, 0], [4.5, Math.PI * 2]] },
   things(c, t) {
     const S = stage(c, (g) => ({ hay: Array.from({ length: 30 }, (_, i) => { const m = mesh(new THREE.BoxGeometry(1.9, 0.16, 0.16), lit(i % 2 ? '#e8c34a' : '#c99a2e'), g); m.rotation.set(0, i * 1.9, 0.25 * Math.sin(i * 5)); m.userData = { x: Math.sin(i * 7.3) * 1.7 + 0.2, z: 2.8 + Math.cos(i * 4.1) * 0.9, y: 0.95 + (i % 4) * 0.14 }; return m; }) }));
@@ -125,6 +121,7 @@ const FORK = film({
 // ── Winter: 눈덩이를 뭉쳐 두 번 던짐 → 손을 대서 얼림 → 얼음을 똑똑 두드림 → 커다란 지팡이 사탕으로 깨뜨림 → 손을 호호 붊
 const ICE = new THREE.Color('#6fc3ee'), THROWS = [1.1, 2.1], CRACK = 5.95, BREAK = 6.95;
 const COLD = film({
+  die: 3.75, mood: [[0, 'happy'], [2.5, 'focus'], [5.4, 'angry'], [8, 'happy']],
   mark: (d) => tint(d, 1, ICE), pool: '#9edcf7',
   things(c, t) {
     const S = stage(c, (g) => {
@@ -154,8 +151,9 @@ const COLD = film({
 });
 
 // ── Ninja (사용자 설명: 목을 잡고 목막히게 하다가 칼로 찌름): 목을 잡아 들어 올림 → 조름 → 등의 칼을 뽑아 찌름 → 떨어뜨리고 칼을 넣음
-const GASP = new THREE.Color('#9a4a78'), OVER = [-3.3, 0, 0.3], HANG = [0, 4.9, 2.4], AWAY = [0, 0, -1];
+const GASP = new THREE.Color('#9a4a78'), OVER = [-3.3, 0, 0.3], HANG = [0, 4.9, 2.4];
 const CHOKE = film({
+  die: 5.56,
   grip: [[0.4, 0], [0.52, 1], [6.85, 1], [7, 0]],
   things(c, t) {
     const out = t > 4.05 && t < 8.92;
@@ -181,6 +179,7 @@ const CHOKE = film({
 const DANCE = [4.85, 8.95], BROW = [-2.12, 0, 0.6];
 const stuck = (d) => { if (d.stuck) return; d.stuck = makeProp.dagger(); d.stuck.position.set(0.35, 0.25, 1.55); d.stuck.rotation.y = Math.PI; d.torso.add(d.stuck); }; // 심장에 꽂힌 칼. 시체에도 남음
 const HEART = film({
+  die: 4.1, mood: [[0, 'angry'], [4.4, 'happy']],
   mark: stuck,
   things(c, t) {
     const S = stage(c, (g) => { const L = new THREE.Group(), a = mesh(new THREE.BoxGeometry(0.26, 1.15, 0.26), lit('#f4efe6'), L), b = mesh(new THREE.BoxGeometry(0.95, 0.26, 0.26), lit('#f4efe6'), L); a.position.y = 0.95; b.position.set(0.36, 0.5, 0); g.add(L); return { L }; });
@@ -210,6 +209,7 @@ const HEART = film({
 const BEATS = [1.45, 1.9, 2.3, 2.65, 2.95, 3.2, 3.45], STOMPS = [7.05, 7.55, 8.15], OFF = [0.55, 4.25];
 const WALK = [[0, 0, 0], [6.1, 0, 0], [6.65, -2.55, 1.75], [8.45, -2.55, 1.75], [9.15, 0, 0]], HEADS = [-2.5, 0, 0.6], spot = [];
 const SKULL = film({
+  die: STOMPS[2],
   grip: [[4.65, 0], [4.85, 1], [5.72, 1], [5.84, 0]],
   things(c, t) {
     const S = stage(c, () => { const s = c.head.clone(); s.visible = true; s.rotation.set(Math.PI, 0, 0); s.position.set(0, -1.75, 0); c.armR.add(s); return { skull: s }; });
@@ -230,4 +230,4 @@ const SKULL = film({
   events: [[0.55, 'pop'], [0.95, 'knock'], [1.08, 'knock'], ...BEATS.flatMap((s, i) => [[s, 'crackle'], [s + 0.01, i > 3 ? 'hit' : 'thud']]), [OFF[1], 'pop'], [4.85, 'swing'], [5.72, 'swing'], [6.05, 'slam'], ...STOMPS.flatMap((s, i) => [[s, 'thud'], [s + 0.01, i === 2 ? 'hit' : 'knock']]), [8.17, 'crackle'], ...[8.5, 8.65, 8.8, 8.95].map((t) => [t, 'knock'])],
 });
 
-export const FILMS = { choke: CHOKE, heart: HEART, skull: SKULL, cane: CANE, bat: BAT, pan: PAN, fork: FORK, ice: COLD };
+export const FILMS = { choke: CHOKE, heart: HEART, skull: SKULL, cane: CANE, bat: BAT, pan: PAN, fork: FORK, ice: COLD, ...FILMS2 };

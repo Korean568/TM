@@ -6,9 +6,11 @@ import { Net, validRoom } from './net.js';
 import { bare, isPub } from 'shared/net.js';
 import { sound } from './sound.js';
 import { $, el, buildSkins, addChat, showPay, render, renderTimer, announce, setRole, showRole, hideRole } from './ui.js';
-import { SKINS, cleanLook } from 'shared/avatar.js';
+import { SKINS, cleanLook, styleOf, uniform } from 'shared/avatar.js';
 import { account, ID } from './account.js';
 import { shop } from './shop.js';
+import { addPic } from './faces.js';
+import { setupPhoto } from './photo.js';
 import { setupTranslate } from './translate.js';
 import { Act } from './act.js';
 import { Intro } from './intro.js';
@@ -50,7 +52,8 @@ try { look = JSON.parse(localStorage.getItem('the-mafia-skin')); } catch { look 
 look = cleanLook(look);
 $('#name').value = localStorage.getItem('the-mafia-name') ?? '';
 let saved = { ...look }; // 마지막으로 고른, 내가 가진 캐릭터. look은 미리 보는 것이라 아직 안 산 것일 수 있음
-const wear = () => (shop.owns(saved.skin) ? saved : { skin: 0 });
+const wear = () => (shop.owns(saved) ? saved : shop.owns({ skin: saved.skin }) ? { skin: saved.skin } : { skin: 0 });
+const face = (l) => (SKINS[l.skin].mine && shop.pic ? { ...l, pic: shop.pic } : l); // You면 올린 사진을 입힘
 
 let game = null; // { me, state, at, chars: Map }
 let doll = null; // 첫 화면의 내 캐릭터
@@ -71,16 +74,20 @@ function openMenu(error = '') {
   $('#log').replaceChildren();
   $('#announce').classList.remove('on');
   $('#error').textContent = error;
-  world.setSky('dusk');
+  world.setSky('dusk'); world.setPicture(null);
   world.setNames([]);
   world.setLocked(false);
-  doll ??= new Character(scene, look);
+  doll ??= new Character(scene, face(look));
   doll.place([0, 0, 13, 0]);
 }
 
 const drawSkins = buildSkins(look, () => {
-  if (shop.owns(look.skin)) { saved = { ...look }; localStorage.setItem('the-mafia-skin', JSON.stringify(look)); }
-  doll?.setLook(look);
+  if (shop.owns(look)) { saved = { ...look }; localStorage.setItem('the-mafia-skin', JSON.stringify(look)); }
+  doll?.setLook(face(look));
+});
+setupPhoto({
+  show: (pic) => doll?.setLook(pic ? { ...look, pic } : face(look)), // 고치는 동안 옆의 캐릭터에 바로 입혀 봄
+  done: () => { drawSkins(); doll?.setLook(face(look)); },
 });
 
 function profile() {
@@ -124,7 +131,7 @@ function drawAuth() {
 // 코인과 산 캐릭터를 받아 옴. 그사이 게임에 들어갔으면 서버에도 알려 줌
 async function openWallet() {
   await shop.refresh();
-  drawSkins();
+  drawSkins(); doll?.setLook(face(look));
   if (game && shop.ticket) net.send({ t: 'ticket', ticket: shop.ticket, look: wear() });
 }
 function setGuest(on) { guest = on; try { sessionStorage.setItem('the-mafia-guest', on ? '1' : '0'); } catch { /* 이번 화면에서만 기억 */ } drawAuth(); }
@@ -243,6 +250,7 @@ net.on('state', (s) => {
   act.dress();
   world.setLocked(!!s.locked);
   world.setSky(s.sky);
+  world.setPicture(s.players.map((p) => styleOf(p.look).sky).find(Boolean) ?? null); // c00lkidd가 방에 있으면 하늘이 바뀜
   world.setNames(s.players);
   render(s, game.me, vote);
   if (before && before.phase !== s.phase) {
@@ -267,6 +275,11 @@ net.on('s', ({ p }) => {
     c.push(pos);
   }
 });
+net.on('pic', async ({ data }) => { // 다른 사람이 You에 입힌 사진
+  await addPic(data).catch(() => null);
+  if (!game) return;
+  act.dress(); if (game.state) render(game.state, game.me, vote);
+});
 net.on('tp', ({ pos }) => controls.teleport(pos));
 net.on('chat', (m) => {
   if (!game) return;
@@ -287,16 +300,17 @@ net.on('bonus', ({ sec }) => act.hint(`A Civilian teammate died: +${sec}s`));
 net.on('pay', (m) => { if (m.money !== null) { shop.money = m.money; drawSkins(); } showPay(m); });
 net.on('cut', ({ sec }) => act.hint(`A machine was hacked: -${sec}s`));
 net.on('announce', (m) => announce(m.title, m.sub));
+const suit = (l, role) => (SKINS[l.skin].mine ? { ...l, role: uniform(role) } : l); // You는 역할이 정해지면 옷이 바뀜
 net.on('role', (m) => {
   if (!game) return;
   const find = (id) => game.state?.players.find((p) => p.id === id);
-  const mates = m.mates.map(([id, r]) => ({ name: find(id)?.name ?? '?', look: find(id)?.look ?? look, role: r }));
+  const mates = m.mates.map(([id, r]) => ({ name: find(id)?.name ?? '?', look: suit(find(id)?.look ?? look, r.toLowerCase()), role: r }));
   act.setRole(m); act.dress();
   setRole(m.role, mates.map((p) => `${p.name} (${p.role})`));
   if (m.quiet) return;
   controls.release();
   document.activeElement?.blur();
-  intro.start({ ...m.role, key: m.key }, find(game.me)?.look ?? look, mates);
+  intro.start({ ...m.role, key: m.key }, suit(find(game.me)?.look ?? look, m.key), mates);
 });
 net.on('error', (m) => { document.body.classList.remove('offline'); openMenu(m.text); });
 net.on('offline', () => document.body.classList.add('offline'));
@@ -365,7 +379,7 @@ addEventListener('pointermove', (e) => { if (doll && dragX !== null) { spin += (
 addEventListener('pointerup', () => { dragX = null; });
 
 // ── 매 프레임 ─────────────────────────────────────────
-const HAT_TOP = { none: 0, psycop: 0.2, fedora: 0.7, beanie: 0.7, chef: 1, straw: 0.5, brown: 0.2, sidecap: 0.4, scientist: 0.2, ninja: 0.3, tall: 0.2 }; // 모자 높이만큼 이름표를 올림
+const HAT_TOP = { none: 0, psycop: 0.2, fedora: 0.7, beanie: 0.7, chef: 1, straw: 0.5, brown: 0.2, sidecap: 0.4, scientist: 0.2, ninja: 0.3, tall: 0.2, mp: 0.45, ballcap: 0.4, fedorablack: 0.7 }; // 모자 높이만큼 이름표를 올림
 const v = new THREE.Vector3();
 let last = performance.now(), sentAt = 0, sentKey = '', stepAt = 0, slow = 0, tick = 0;
 
@@ -380,7 +394,7 @@ function sendMove(now) {
 
 function drawLabel(c) {
   const p = c.root.position, isMe = c.id === game.me;
-  const top = p.y + (c.ghost ? 6.4 : 5.9) + HAT_TOP[SKINS[c.look.skin].hat] + c.lift;
+  const top = p.y + (c.ghost ? 6.4 : 5.9) + HAT_TOP[c.style.hat] + c.lift;
   v.set(p.x, top, p.z);
   const far = v.distanceTo(camera.position);
   let show = c.root.visible && far < 75 && !(isMe && !c.bubble);
